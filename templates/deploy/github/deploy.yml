@@ -1,0 +1,22 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: deploy
+        run: bash deploy/deploy.sh
+        env:
+          APP_ENV_FILE: ${{ vars.APP_ENV_FILE }}
+          HTTP_PORT: ${{ vars.HTTP_PORT || '80' }}

@@ -1,11 +1,11 @@
 ---
 name: railcat-scaffold
-description: Scaffold a frontend project for railcat — React + Vite or Next.js App Router with TypeScript, Tailwind v4 + shadcn/ui, a 4-layer or FSD structure enforced by eslint-plugin-boundaries, prettier, lefthook, Vitest, Playwright, agent rules, and DESIGN.md. Use when the user runs /railcat:scaffold or asks to create or set up the frontend of a new project.
+description: Scaffold a new railcat project — frontend (React + Vite or Next.js App Router, Tailwind v4 + shadcn/ui, 4-layer or FSD) or backend (NestJS feature-module, PostgreSQL + Prisma), with eslint-plugin-boundaries, prettier, lefthook, tests, agent rules, and DESIGN.md. Use when the user runs /railcat:scaffold or asks to create or set up the frontend or backend of a new project.
 ---
 
-# railcat-scaffold (frontend)
+# railcat-scaffold
 
-Official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `../../templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
+Frontend (sections 2–7) and backend (section 8). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `../../templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
 
 ## Output language
 
@@ -14,7 +14,7 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 ## 1. Preconditions
 
 1. The repo MUST be empty except `.git`, `.github`, `.railcat`, `docs`, `README.md`, `LICENSE`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`. Otherwise stop: scaffolding runs only on a new repo. Existing projects get docs, GitHub flow, and agent rules only.
-2. Work through the railcat GitHub flow (`railcat-github` skill): create an issue `[scaffold] FE 프로젝트 생성` (type `chore`, ask first), branch, scaffold, commit, PR. MUST NOT scaffold on the default branch.
+2. Work through the railcat GitHub flow (`railcat-github` skill): create an issue `[scaffold] FE 프로젝트 생성` or `[scaffold] BE 프로젝트 생성` (type `chore`, ask first), branch, scaffold, commit, PR. MUST NOT scaffold on the default branch.
 3. `pnpm` MUST be available (`pnpm -v`). If missing, tell the user to run `corepack enable` and stop.
 
 ## 2. Options
@@ -28,12 +28,18 @@ Read `.railcat/config.yaml` → `repo.packageManager` and `frontend.*`. Ask only
 | CSS | `tailwind-shadcn`, css, scss, emotion, emotion-chakra, other | `tailwind-shadcn` |
 | Design source | `doc` (DESIGN.md), figma, stitch | `doc` |
 | Structure | `four-layer`, `fsd`, `conventional` | `four-layer`, `fsd` |
+| Backend | none, `nestjs`, nestjs-fastify, fastapi, django, spring | `nestjs` |
+| Database (backend only) | `postgres-prisma`, mysql, drizzle, typeorm | `postgres-prisma` |
+
+Ask "프론트엔드와 백엔드 중 무엇을 만들까요?" first; skip the other side's options.
+A repo holds one app until monorepo support lands (M5). If the user wants both, tell them (in Korean) to create two repos for now, or wait for monorepo support.
 
 Write the answers:
 
 ```yaml
 repo: { packageManager: pnpm }
-frontend: { stack: vite-react, css: tailwind-shadcn, design: doc, structure: four-layer }
+frontend: { stack: vite-react, css: tailwind-shadcn, design: doc, structure: four-layer }   # or null
+backend: { stack: nestjs, structure: feature-module, db: postgres-prisma }                  # or null
 ```
 
 If any choice is outside Tier 1, say (in Korean) that it is best-effort, then follow section 6 for it.
@@ -99,3 +105,25 @@ For choices outside Tier 1:
 2. Apply only the common layer: copy `../../templates/frontend/agents/` rules (`AGENTS.md` append, `docs/conventions/`), `lefthook.yml`, `.env.example`, `.gitignore` entries.
 3. `conventional` structure: `src/{routes,pages,components,hooks,apis,libs,utils,providers}`; skip `eslint-plugin-boundaries`.
 4. Tell the user which railcat checks are missing compared with Tier 1.
+
+## 8. Backend (NestJS, Tier 1)
+
+```bash
+bash <this skill dir>/scripts/scaffold-backend.sh .
+```
+
+The script:
+1. Runs `pnpm dlx @nestjs/cli@latest new` (NestJS defaults: ESM, Vitest) in a temp dir and copies it in.
+2. Replaces the sample app with `src/core/config` (Zod env validation via `@nestjs/config`), `src/core/database` (`PrismaService` with `@prisma/adapter-pg`), `src/modules/health` (`GET /api/health` → `{"status":"UP"}`, 503 `{"status":"DOWN"}` when the DB fails).
+3. Swaps oxlint for eslint + `eslint-plugin-boundaries` (`eslint.boundaries.js`), adds prettier sort-imports, lefthook, `prisma.config.ts` + `prisma/schema.prisma` (client generated into `src/core/database/generated/`, gitignored, regenerated on `postinstall`).
+4. Appends railcat rules to `AGENTS.md`, writes `docs/conventions/nestjs.md`, `.env.example`, `.nvmrc`, `packageManager`.
+
+Then:
+1. Handle the git hook warning as in section 3.
+2. Verify: `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e`. Unit and e2e tests need no database (`PrismaService` is mocked; Vitest sets a dummy `DATABASE_URL`).
+3. Boundary check: create `src/common/__boundary-check.ts` importing `../modules/health/health.service.js`, run `pnpm lint`, confirm `boundaries/dependencies` fails, delete it.
+4. Optional live check (ask first; needs Docker): `docker run -d --name app-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17`, copy `.env.example` to `.env.local`, `pnpm build && pnpm start:prod`, `curl localhost:3000/api/health` → `{"status":"UP"}`.
+5. CI: add `e2e` to the matrix and `github.requiredChecks` (section 5). The template skips Playwright install when `playwright.config.ts` is absent.
+6. Commit `chore: BE 프로젝트 생성 (#N)` and continue with `/railcat:pr`.
+
+Tier 2 backends (best-effort): run the official generator (`nest new` + `@nestjs/platform-fastify`, `uv init` for FastAPI, `django-admin startproject`, Spring Initializr), add `lefthook.yml`, `.env.example`, `AGENTS.md` rules adapted to the stack, and tell the user which railcat checks are missing.

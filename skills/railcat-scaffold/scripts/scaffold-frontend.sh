@@ -39,6 +39,7 @@ rm -rf "$(dirname "$ui")" "$lib" hooks
 
 # 3. overlay templates
 cp -R "$T/common/." .
+cp "$T/../git/lefthook.yml" .
 cp -R "$T/$stack/." .
 layers="\"app\", \"$layer2\", \"features\", \"shared\""
 [ "$structure" = fsd ] && layers="\"app\", \"$layer2\", \"widgets\", \"features\", \"entities\", \"shared\""
@@ -59,7 +60,7 @@ printf '  lefthook: true\n' >> pnpm-workspace.yaml
 if [ "$stack" = vite ]; then pnpm add react-router; fi
 pnpm add -D eslint-plugin-boundaries eslint-import-resolver-typescript \
   @trivago/prettier-plugin-sort-imports lefthook vitest @playwright/test
-npm pkg set scripts.test="vitest run" scripts.e2e="playwright test" scripts.prepare="lefthook install" \
+npm pkg set scripts.test="vitest run" scripts.e2e="playwright test" scripts.prepare="lefthook install || echo lefthook-not-installed" \
   scripts.format="prettier --write ." packageManager="pnpm@$(pnpm -v)"
 if [ "$stack" = vite ]; then npm pkg set scripts.typecheck="tsc -b"; else npm pkg set scripts.typecheck="tsc --noEmit"; fi
 

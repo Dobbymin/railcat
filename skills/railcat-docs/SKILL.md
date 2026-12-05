@@ -87,7 +87,7 @@ If a requirement cannot be derived from `idea.md`, ask the user (same round form
 Precondition: `prd.md` has `status: approved`.
 
 Write from `references/mvp.md`:
-- Epic = one user-facing feature = a future parent GitHub issue.
+- Epic = one user-facing feature = a future parent GitHub issue. Every Epic MUST have a `priority` (`HIGH` / `MEDIUM` / `LOW`).
 - Task = one PR-sized unit = a future child issue. One task maps to exactly one issue.
 - Every task MUST have: ID (`T-001`), depends-on task IDs, PRD requirement IDs, related paths, acceptance criteria.
 - Dependencies MUST form a DAG. Include a Mermaid graph of task dependencies.

@@ -20,13 +20,20 @@ jobs:
         task: [lint, typecheck, test, build]
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      # before scaffolding (docs-only repo) there is no package.json: pass without running
+      - id: app
+        run: test -f package.json && echo "exists=true" >> "$GITHUB_OUTPUT" || echo "no package.json, skipped"
+      - if: steps.app.outputs.exists == 'true'
+        uses: pnpm/action-setup@v4
+      - if: steps.app.outputs.exists == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - if: matrix.task == 'e2e'
+      - if: steps.app.outputs.exists == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.app.outputs.exists == 'true' && matrix.task == 'e2e'
         # defined only where Playwright exists (frontend app or monorepo root)
         run: pnpm run --if-present e2e:install
-      - run: pnpm run ${{ matrix.task }}
+      - if: steps.app.outputs.exists == 'true'
+        run: pnpm run ${{ matrix.task }}

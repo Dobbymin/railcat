@@ -32,14 +32,15 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 1. Preconditions: run through the `railcat-github` flow (issue `[deploy] 배포 설정`, type `chore`, ask first; branch; PR). MUST NOT commit to the default branch.
 2. Not a railcat monorepo with both apps → section 6 (Tier 2). Stop here for Tier 1.
 3. Ask once (numbered, recommended first):
-   1. 배포 트리거: `on-merge` (main에 merge되면 자동 배포, 권장) / `manual` (`workflow_dispatch`만)
-   2. 서버 HTTP 포트: `80` (권장)
+   1. 배포 방식: `docker-compose` + `self-hosted` runner (권장) / `build` 파일 + Nginx / `docker-compose` + GitHub-hosted + GHCR + SSH (저사양 서버용). Not the first → section 6 (Tier 2), stop here.
+   2. 배포 트리거: `on-merge` (main에 merge되면 자동 배포 + `workflow_dispatch` 수동, 권장) / `manual` (`workflow_dispatch`만)
+   3. 서버 HTTP 포트: `80` (권장)
 4. Run:
    ```bash
    bash <this skill dir>/scripts/scaffold-deploy.sh <on-merge|manual> .
    ```
    It writes `apps/backend/Dockerfile`, `apps/frontend/Dockerfile` (Vite → nginx static on 80, Next → `next start` on 3000), `docker-compose.prod.yml` (nginx, frontend, backend, postgres with volume `pgdata`), `nginx/templates/default.conf.template` (`/api/` → backend, `/` → frontend), `deploy/deploy.sh`, `.github/workflows/deploy.yml`, `.dockerignore`, `.env.prod.example`.
-5. Record in `.railcat/config.yaml`: `deploy: { target: compose-self-hosted, trigger: <on-merge|manual> }`.
+5. Record in `.railcat/config.yaml`: `deploy: { mode: docker-compose, runner: self-hosted, trigger: <on-merge|manual> }`.
 6. Optional local check (ask first; needs Docker and ~5 GB free disk):
    ```bash
    cp .env.prod.example /tmp/<app>-prod.env   # the user fills POSTGRES_PASSWORD and DATABASE_URL

@@ -19,7 +19,7 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 
 ## 2. Options
 
-Read `.railcat/config.yaml` → `repo.packageManager` and `frontend.*`. Ask only missing values, in one round (numbered, with the recommended answer first so "응" accepts all):
+Read `.railcat/config.yaml` → `repo.*`, `frontend.*`, and `backend.*`. Ask only missing values, in one round (numbered, with the recommended answer first so "응" accepts all):
 
 | Option | Choices (default first) | Tier 1 |
 |---|---|---|
@@ -30,7 +30,6 @@ Read `.railcat/config.yaml` → `repo.packageManager` and `frontend.*`. Ask only
 | Structure | `four-layer`, `fsd`, `conventional` | `four-layer`, `fsd` |
 | Backend | none, `nestjs`, nestjs-fastify, fastapi, django, spring | `nestjs` |
 | Database (backend only) | `postgres-prisma`, mysql, drizzle, typeorm | `postgres-prisma` |
-
 | Repo layout (when both frontend and backend) | `turborepo`, pnpm-workspace, nx, separate repos | `turborepo` |
 
 Ask "프론트엔드, 백엔드, 둘 다 중 무엇을 만들까요?" first; skip the options of a side that is not built.
@@ -39,13 +38,12 @@ One side → single-app repo (sections 3 or 8). Both → monorepo (section 9).
 Write the answers:
 
 ```yaml
-repo: { packageManager: pnpm }
+repo: { layout: turborepo, packageManager: pnpm }                                         # layout: single when one side
 frontend: { stack: vite-react, css: tailwind-shadcn, design: doc, structure: four-layer }   # or null
 backend: { stack: nestjs, structure: feature-module, db: postgres-prisma }                  # or null
-repo: { layout: turborepo }                                                                # single when one side
 ```
 
-If any choice is outside Tier 1, say (in Korean) that it is best-effort, then follow section 6 for it.
+If any choice is outside Tier 1, say (in Korean) that it is best-effort, then follow section 7 for it.
 
 ## 3. Scaffold (Tier 1)
 

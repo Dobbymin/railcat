@@ -10,9 +10,9 @@ has() { printf '%s' "$cmd" | grep -Eq -- "$1"; }
 branch=$(git branch --show-current 2>/dev/null)
 on_main=false; [ "$branch" = main ] || [ "$branch" = master ] && on_main=true
 
-has '--no-verify' && block "--no-verify 금지. git hook 실패 원인을 고친 뒤 다시 커밋하세요."
+has '--no-verify|git[^;&|]* commit[^;&|]* -n( |$)' && block "--no-verify 금지. git hook 실패 원인을 고친 뒤 다시 커밋하세요."
 has 'git[^;&|]* push[^;&|]*(--force([^-]|$)| -f( |$))' && block "force push 금지."
-has 'git[^;&|]* push[^;&|]*[ :](main|master)( |$)' && block "main 직접 push 금지. 이슈 브랜치와 PR을 사용하세요."
+has 'git[^;&|]* push[^;&|]*[ :+](refs/heads/)?(main|master)( |$)' && block "main 직접 push 금지. 이슈 브랜치와 PR을 사용하세요."
 $on_main && has 'git[^;&|]* push' && block "main 브랜치에서 push 금지. /railcat:work 로 이슈 브랜치를 만드세요."
 $on_main && has 'git[^;&|]* commit' && block "main 브랜치에서 commit 금지. /railcat:work 로 이슈 브랜치를 만드세요."
 has 'docker[^;&|]* volume prune' && block "docker volume prune 금지 (DB 볼륨 손실)."

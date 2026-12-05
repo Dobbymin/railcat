@@ -4,14 +4,14 @@
   "owner": { "name": "Dobbymin", "url": "https://github.com/Dobbymin" },
   "metadata": {
     "description": "Idea to PRD to MVP docs, GitHub issue/PR flow, scaffolding, and deploy for AI-agent-driven projects.",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "plugins": [
     {
       "name": "railcat",
       "source": "./",
       "description": "Idea to PRD to MVP docs, GitHub issue/PR flow, scaffolding, and deploy for AI-agent-driven projects.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "category": "productivity",
       "tags": ["prd", "mvp", "docs", "github"]
     }

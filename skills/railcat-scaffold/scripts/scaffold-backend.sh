@@ -32,8 +32,8 @@ sed "s/YYYY-MM-DD/$(date +%F)/" "$T/backend/nest/agents/docs/conventions/nestjs.
 # 3. dependencies and scripts (pnpm 11+ blocks build scripts unless allowed)
 [ -z "$mono" ] && printf 'allowBuilds:\n  lefthook: true\n  prisma: true\n  "@prisma/engines": true\n' >> pnpm-workspace.yaml
 pnpm remove oxlint oxlint-tsgolint >/dev/null 2>&1 || npm pkg delete devDependencies.oxlint devDependencies.oxlint-tsgolint
-pnpm add @nestjs/config zod @prisma/client@7 @prisma/adapter-pg@7
-pnpm add -D prisma@7 eslint @eslint/js typescript-eslint globals eslint-plugin-boundaries \
+pnpm add @nestjs/config zod @prisma/client@7 @prisma/adapter-pg@7 prisma@7  # prisma CLI is a runtime dep: the container runs `prisma migrate deploy`
+pnpm add -D eslint @eslint/js typescript-eslint globals eslint-plugin-boundaries \
   eslint-import-resolver-typescript @trivago/prettier-plugin-sort-imports
 npm pkg set scripts.lint="eslint ." scripts.typecheck="tsc --noEmit" scripts.e2e="vitest run --config ./vitest.config.e2e.ts" \
   scripts.postinstall="prisma generate" scripts.format="prettier --write ."

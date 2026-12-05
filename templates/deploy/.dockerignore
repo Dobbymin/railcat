@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/.env
+**/.env.local
+**/playwright-report
+**/test-results
+apps/backend/src/core/database/generated

@@ -41,7 +41,7 @@ npm pkg delete scripts.test:e2e scripts.deploy
 # 4. Node LTS pin, ignores
 lts=$(curl -fsSL https://nodejs.org/dist/index.json 2>/dev/null | python3 -c 'import json,sys; print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]).lstrip("v").split(".")[0])' 2>/dev/null) || lts=$(node -p 'process.versions.node.split(".")[0]')
 echo "$lts" > .nvmrc
-printf 'node_modules/\ndist/\ncoverage/\n.env\n.env.local\nsrc/core/database/generated/\n' >> .gitignore
+printf 'node_modules/\ndist/\ncoverage/\n.env\n.env.local\nsrc/core/database/generated/\n*.tsbuildinfo\n' >> .gitignore
 
 pnpm install
 pnpm exec prisma generate  # postinstall is skipped when install is a no-op

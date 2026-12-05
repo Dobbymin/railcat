@@ -8,14 +8,15 @@
 /plugin install railcat --marketplace Dobbymin/railcat
 ```
 
-## 커맨드 (v0.2.0 · M2)
+## 커맨드 (v0.3.0 · M3)
 
 | 커맨드 | 산출물 |
 |---|---|
-| `/railcat:init [아이디어]` | idea → PRD → MVP → 이슈 순차 진행 |
+| `/railcat:init [아이디어]` | idea → PRD → MVP → 이슈 → FE 스캐폴딩 순차 진행 |
 | `/railcat:idea [아이디어]` | `docs/idea.md` |
 | `/railcat:prd` | `docs/prd.md` |
 | `/railcat:mvp` | `docs/mvp.md` |
+| `/railcat:scaffold` | Vite/Next + Tailwind v4 + shadcn/ui, 4계층/FSD, lint·test·e2e 설정 |
 | `/railcat:issues` | MVP 기준 부모-자식 GitHub 이슈 |
 | `/railcat:work #N` | `{type}/{N}-{slug}` 브랜치 → 구현 → 커밋 |
 | `/railcat:pr` | PR → 남은 작업 이슈화 → CI 통과 시 squash merge |

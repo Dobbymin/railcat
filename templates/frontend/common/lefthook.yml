@@ -1,0 +1,14 @@
+# Playwright e2e runs in CI only, never here.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: eslint
+      glob: "*.{js,jsx,ts,tsx}"
+      run: pnpm exec eslint --max-warnings=0 {staged_files}
+    - name: prettier
+      glob: "*.{js,jsx,ts,tsx,json,css,md}"
+      run: pnpm exec prettier --write {staged_files}
+      stage_fixed: true
+    - name: typecheck
+      glob: "*.{ts,tsx}"
+      run: pnpm run typecheck

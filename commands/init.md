@@ -1,5 +1,5 @@
 ---
-description: railcat 전체 흐름을 순서대로 진행한다 (idea → PRD → MVP → 이슈)
+description: railcat 전체 흐름을 순서대로 진행한다 (idea → PRD → MVP → 이슈 → FE 스캐폴딩)
 argument-hint: "[아이디어 한 줄]"
 ---
 
@@ -10,8 +10,9 @@ Run the railcat flow in order:
 3. Stage B — PRD.
 4. Stage C — MVP.
 5. GitHub issues — `railcat-github` skill sections 0, 1, 2.
+6. Frontend scaffold — `railcat-scaffold` skill, only on an empty repo. Skip with a note when the repo already has code.
 
 For each stage, skip it if its document already exists with `status: approved`, and tell the user it was skipped.
 Each stage MUST pass its approval gate before the next starts. The user can stop after any stage and resume later with `/railcat:init` or the stage command.
 
-After issues are created, tell the user (in Korean) to start each task with `/railcat:work #N` and finish with `/railcat:pr`. Scaffolding and deploy are not available in this version yet.
+After issues are created, tell the user (in Korean) to start each task with `/railcat:work #N` and finish with `/railcat:pr`. Backend scaffolding and deploy are not available in this version yet.

@@ -1,0 +1,101 @@
+---
+name: railcat-scaffold
+description: Scaffold a frontend project for railcat — React + Vite or Next.js App Router with TypeScript, Tailwind v4 + shadcn/ui, a 4-layer or FSD structure enforced by eslint-plugin-boundaries, prettier, lefthook, Vitest, Playwright, agent rules, and DESIGN.md. Use when the user runs /railcat:scaffold or asks to create or set up the frontend of a new project.
+---
+
+# railcat-scaffold (frontend)
+
+Official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `../../templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
+
+## Output language
+
+Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-is.
+
+## 1. Preconditions
+
+1. The repo MUST be empty except `.git`, `.github`, `.railcat`, `docs`, `README.md`, `LICENSE`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`. Otherwise stop: scaffolding runs only on a new repo. Existing projects get docs, GitHub flow, and agent rules only.
+2. Work through the railcat GitHub flow (`railcat-github` skill): create an issue `[scaffold] FE 프로젝트 생성` (type `chore`, ask first), branch, scaffold, commit, PR. MUST NOT scaffold on the default branch.
+3. `pnpm` MUST be available (`pnpm -v`). If missing, tell the user to run `corepack enable` and stop.
+
+## 2. Options
+
+Read `.railcat/config.yaml` → `repo.packageManager` and `frontend.*`. Ask only missing values, in one round (numbered, with the recommended answer first so "응" accepts all):
+
+| Option | Choices (default first) | Tier 1 |
+|---|---|---|
+| Package manager | `pnpm`, npm, yarn, yarn berry, bun | `pnpm` |
+| Stack | `vite-react` (CSR), `next` (App Router, SSR), other | `vite-react`, `next` |
+| CSS | `tailwind-shadcn`, css, scss, emotion, emotion-chakra, other | `tailwind-shadcn` |
+| Design source | `doc` (DESIGN.md), figma, stitch | `doc` |
+| Structure | `four-layer`, `fsd`, `conventional` | `four-layer`, `fsd` |
+
+Write the answers:
+
+```yaml
+repo: { packageManager: pnpm }
+frontend: { stack: vite-react, css: tailwind-shadcn, design: doc, structure: four-layer }
+```
+
+If any choice is outside Tier 1, say (in Korean) that it is best-effort, then follow section 6 for it.
+
+## 3. Scaffold (Tier 1)
+
+```bash
+bash <this skill dir>/scripts/scaffold-frontend.sh <vite|next> <four-layer|fsd> .
+```
+
+`vite-react` → `vite`. The script:
+1. Runs `pnpm dlx shadcn@latest init -t <vite|next> -b radix -p nova` in a temp dir and copies the result in.
+2. Moves shadcn output into layers: `src/shared/ui/`, `src/shared/lib/utils.ts`, theme provider → `src/app/providers/`.
+3. Copies the overlay: eslint (+ `eslint.boundaries.js` with the right `LAYERS`), prettier (+ `@trivago/prettier-plugin-sort-imports`), `lefthook.yml`, Vitest, Playwright smoke test, `.env.example`, `AGENTS.md` rules, `CLAUDE.md`, `docs/conventions/`.
+4. Adds scripts `typecheck`, `test`, `e2e`, `format`, `prepare`; pins `packageManager` and `.nvmrc` (current Node LTS major).
+5. Appends `.env.local`, `playwright-report/`, `test-results/` to `.gitignore`.
+
+### Git hook
+
+If the script prints `WARN: lefthook hook not installed`, the user has a global `core.hooksPath`. Ask:
+"전역 `core.hooksPath`가 설정되어 있어 lefthook이 설치되지 않았어요. 이 레포에서만 `core.hooksPath`를 `.git/hooks`로 바꾸고 설치할까요?"
+On yes:
+
+```bash
+git config --local core.hooksPath .git/hooks && pnpm exec lefthook install --force
+```
+
+MUST NOT change global git config.
+
+## 4. Verify
+
+1. Ask before downloading the Playwright browser (~150 MB): `pnpm exec playwright install chromium`.
+2. Run and report each result:
+   ```bash
+   pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e
+   ```
+3. Boundary check: create `src/shared/lib/__boundary-check.ts` with `import { HomePage } from "@/<pages|views>/home"`, run `pnpm lint`, confirm it fails with `boundaries/dependencies`, delete the file.
+4. Any failure → fix before committing. MUST NOT weaken lint rules to pass.
+
+## 5. CI and checks
+
+1. In `.github/workflows/ci.yml`, add `e2e` to the matrix `task` list (template already installs Chromium when `task == 'e2e'`).
+2. Add `e2e` to `github.requiredChecks` in `.railcat/config.yaml`.
+3. If branch protection exists, offer to add `e2e` as a required check (same `gh api` command as `railcat-github` section 1, with every required check listed). Run only on yes.
+4. Commit with `chore: FE 프로젝트 생성 (#N)` and continue with `/railcat:pr`.
+
+## 6. Design
+
+`frontend.design`:
+
+| Value | Action |
+|---|---|
+| `doc` | Run a short interview (one round): 톤, 색상, 타이포, 밀도, 레퍼런스 URL. Offer presets from `../../templates/design/` (`editorial`, `minimal`, `playful`, `dense-dashboard`) as starting points. Write `DESIGN.md` at the repo root with a token table (OKLCH colors, fonts, radius, spacing, motion) and MUST / MUST NOT rules. Map colors into `src/index.css` (Vite) or `app/globals.css` (Next) CSS variables. |
+| `figma` | Tell the user how to connect the Figma MCP server; do not add it to config files. |
+| `stitch` | Tell the user how to connect the Stitch MCP server; do not add it to config files. |
+
+UI quality filter (all values): recommend antislop in During mode — `npx antislop-ai --mode during` (https://github.com/miqdadbadjuber/anti-slop). Run only if the user agrees.
+
+## 7. Tier 2 (best-effort)
+
+For choices outside Tier 1:
+1. Run the official CLI for the choice (e.g. `pnpm create vite@latest . --template react-ts`, `pnpm create next-app@latest .`, `npm create vite@latest`) without shadcn.
+2. Apply only the common layer: copy `../../templates/frontend/agents/` rules (`AGENTS.md` append, `docs/conventions/`), `lefthook.yml`, `.env.example`, `.gitignore` entries.
+3. `conventional` structure: `src/{routes,pages,components,hooks,apis,libs,utils,providers}`; skip `eslint-plugin-boundaries`.
+4. Tell the user which railcat checks are missing compared with Tier 1.

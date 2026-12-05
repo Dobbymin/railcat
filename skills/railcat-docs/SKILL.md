@@ -1,0 +1,108 @@
+---
+name: railcat-docs
+description: Turn a raw product idea into three AI-agent-readable documents — idea, PRD, MVP — through a round-based interview and staged approval. Use when the user runs /railcat:idea, /railcat:prd, /railcat:mvp, /railcat:init, or asks to refine an idea, write a PRD, or plan an MVP for a new project.
+---
+
+# railcat-docs
+
+Produce `idea.md` → `prd.md` → `mvp.md`. Each stage reads the previous stage's approved document.
+
+## Output language
+
+All generated documents and all questions to the user MUST be written in Korean. Keep code, paths, symbols, and `MUST` / `MUST NOT` / `SHOULD` keywords as-is.
+
+## 1. Resolve the docs path
+
+1. If `.railcat/config.yaml` exists and has `docs.path`, use it.
+2. Otherwise ask the user once: "문서를 저장할 경로가 있나요? (기본: `docs/`)". An Obsidian vault path is allowed.
+3. Write the answer to `.railcat/config.yaml`:
+   ```yaml
+   version: 1
+   docs: { path: docs }
+   ```
+   If the file exists, update only `docs.path` and keep every other key.
+
+Paths below are relative to the resolved docs path (`<docs>`).
+
+## 2. Writing rules (every document)
+
+| Rule | Requirement |
+|---|---|
+| Frontmatter | MUST start with the schema below. `updated` = today (YYYY-MM-DD). |
+| Structure | Conditions/specs → table. Ordered steps → numbered list. Flows/states → Mermaid. Prose paragraphs SHOULD be at most 3 sentences. |
+| Strength | Replace vague adjectives ("fast", "clean", "appropriate") with `MUST` / `MUST NOT` / `SHOULD` and a measurable value. |
+| Precision | Paths, files, functions, types, commands in backticks. MUST NOT write "the auth hook" when the symbol is known. |
+| Acceptance | Every requirement or task MUST have `- [ ]` acceptance criteria that a command or observable check can verify. |
+
+Frontmatter schema:
+
+```yaml
+type: idea | prd | mvp | adr
+status: draft | approved | superseded
+version: 1
+related: []        # paths of related docs or code
+updated: YYYY-MM-DD
+```
+
+## 3. Stages
+
+### Stage A — idea (`<docs>/idea.md`)
+
+Run a round-based interview, then write the doc from `references/idea.md`.
+
+Interview protocol:
+1. Keep a design tree: every decision branches into dependent sub-decisions.
+2. Each round asks the whole **frontier**: every question whose prerequisites are already answered. A question that depends on an open question waits for the next round.
+3. Number each question and give a recommended answer, so a plain "응" accepts all recommendations.
+4. MUST NOT ask facts you can find yourself (files, repo, docs, the web). Only decisions and trade-offs go to the user.
+5. Stop when the frontier is empty and the user confirms shared understanding. No round limit.
+
+Round format:
+
+```markdown
+❓ **Q1** - **<제목>**: <질문과 선택지>
+
+➡️ **권장 답변**: <구체적 결정>
+```
+
+Minimum branches to cover: 문제, 대상 사용자, 핵심 가치, 주요 기능, 제약(기간, 예산, 플랫폼), 성공 지표, 범위 밖.
+
+### Stage B — PRD (`<docs>/prd.md`)
+
+Precondition: `idea.md` has `status: approved`. If not, stop and tell the user to finish `/railcat:idea`.
+
+Write from `references/prd.md`. Sections in this order:
+1. 문제 정의
+2. 대상 사용자
+3. 사용자 스토리 (Given/When/Then)
+4. 기능 요구사항 표 (`FR-001`…, MUST/SHOULD)
+5. 비기능 요구사항 표 (`NFR-001`…)
+6. 범위 밖 (MUST NOT)
+7. 미결 질문
+
+If a requirement cannot be derived from `idea.md`, ask the user (same round format). MUST NOT invent requirements.
+
+### Stage C — MVP (`<docs>/mvp.md`)
+
+Precondition: `prd.md` has `status: approved`.
+
+Write from `references/mvp.md`:
+- Epic = one user-facing feature = a future parent GitHub issue.
+- Task = one PR-sized unit = a future child issue. One task maps to exactly one issue.
+- Every task MUST have: ID (`T-001`), depends-on task IDs, PRD requirement IDs, related paths, acceptance criteria.
+- Dependencies MUST form a DAG. Include a Mermaid graph of task dependencies.
+- Every `MUST` FR in the PRD MUST be covered by at least one task, or listed under 범위 밖 with a reason.
+
+### ADR (`<docs>/adr/NNNN-<slug>.md`)
+
+When a stage settles an architecture decision with real trade-offs, write an ADR from `references/adr.md`. `NNNN` = next 4-digit number.
+
+## 4. Approval gate
+
+After writing each document:
+1. Show the user a short summary: path, section list, open items.
+2. Ask: "이 문서를 승인할까요?"
+3. On approval set `status: approved`. On change requests edit, bump nothing, ask again.
+4. MUST NOT start the next stage before approval.
+
+Editing an approved document: bump `version`, set `status: draft`, re-run the gate. Downstream documents built from the old version SHOULD be re-checked.

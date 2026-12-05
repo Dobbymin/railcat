@@ -1,0 +1,5 @@
+---
+description: 승인된 mvp.md로 부모-자식 GitHub 이슈를 생성한다
+---
+
+Use the `railcat-github` skill: section 0 (preflight), section 1 (repo setup, first run only), then section 2 (issues from MVP).

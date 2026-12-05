@@ -1,0 +1,125 @@
+---
+name: railcat-github
+description: Run the railcat GitHub flow — create parent/child issues from an approved mvp.md, branch per issue, commit, open a PR, turn unfinished acceptance criteria into follow-up issues, and squash-merge when required CI checks pass. Use when the user runs /railcat:issues, /railcat:work, /railcat:pr, or asks to create issues from the MVP, start work on an issue, or open and merge a PR.
+---
+
+# railcat-github
+
+Flow: issue → branch → commit → push → PR → CI → follow-up issues → squash merge → issue closed.
+
+## Output language
+
+Issue titles and bodies, PR titles and bodies, commit subjects, and messages to the user MUST be written in Korean. Commit `type`, branch names, labels, code, and paths stay in English.
+
+## 0. Preflight (every command)
+
+1. Run `gh auth status`.
+   - Not authenticated → tell the user to run `gh auth login` in their own terminal, then stop.
+   - MUST NOT ask for, accept, or store a token in chat.
+2. Run `gh repo view --json nameWithOwner,defaultBranchRef`. No GitHub remote → tell the user, stop.
+3. Read `.railcat/config.yaml` if present. Defaults when missing:
+   ```yaml
+   github: { autoMerge: true, requiredChecks: [lint, typecheck, test] }
+   ```
+
+## 1. Repo setup (first run only)
+
+Do this when `.github/ISSUE_TEMPLATE/feature.md` is missing. First show the user what steps 1–2 will add and ask once; steps 3–5 each ask separately.
+
+1. Copy templates from `../../templates/github/` (relative to this SKILL.md) into the repo's `.github/`:
+   - `ISSUE_TEMPLATE/{feature,bug,chore}.md`
+   - `pull_request_template.md`
+   - `workflows/ci.yml` — only if `.github/workflows/` has no CI yet. Every `github.requiredChecks` entry MUST be a matrix task; extra tasks (e.g. `build`) MAY run without being required.
+2. Labels. Create each only if missing (`gh label list`), with `gh label create <name> --color <hex>`:
+
+   | Label | Color |
+   |---|---|
+   | `feat` | `1D76DB` |
+   | `fix` | `D73A4A` |
+   | `refactor` | `A2EEEF` |
+   | `chore` | `C5DEF5` |
+   | `docs` | `0075CA` |
+   | `test` | `BFD4F2` |
+   | `HIGH` | `B60205` |
+   | `MEDIUM` | `FBCA04` |
+   | `LOW` | `0E8A16` |
+
+   Labels have no prefix (`fix`, not `type:fix`).
+3. Ask once: "GitHub 기본 라벨(`bug`, `enhancement` 등)을 삭제할까요?" Delete only on yes. Record the answer in `.railcat/config.yaml` as `github.defaultLabelsAsked: true`.
+4. Branch protection. Check with `gh api repos/{owner}/{repo}/branches/{default}/protection`. If required status checks are missing, show the user this command and run it only on yes:
+   ```bash
+   gh api -X PUT repos/{owner}/{repo}/branches/{default}/protection \
+     -F required_status_checks[strict]=true \
+     -f 'required_status_checks[contexts][]=lint' \
+     -f 'required_status_checks[contexts][]=typecheck' \
+     -f 'required_status_checks[contexts][]=test' \
+     -F enforce_admins=false -F required_pull_request_reviews=null -F restrictions=null
+   ```
+   Use one `contexts[]` line per entry in `github.requiredChecks`.
+5. Auto-merge. If `gh repo view --json autoMergeAllowed` is false, ask before running `gh repo edit --enable-auto-merge`.
+
+Commit setup files via the normal flow (issue → branch → PR). MUST NOT commit them to the default branch directly.
+
+## 2. `/railcat:issues` — issues from MVP
+
+Precondition: `<docs>/mvp.md` has `status: approved`. Otherwise stop and point to `/railcat:mvp`.
+
+1. Parse every Epic (`E-NN`) and Task (`T-NNN`).
+2. Build the issue list:
+   - Epic → parent issue, label `feat` + its priority.
+   - Task → child issue, labels = the task's `type` and `priority`.
+   - Body follows `feature.md` / `bug.md` / `chore.md` (by type) section order: 배경 / 목표 / 작업 범위(MUST, MUST NOT) / 관련 파일 / 완료 조건 / 의존 이슈 / 상위 이슈. Carry the task's acceptance criteria verbatim as `- [ ]` items.
+   - Title: `[T-001] <task 제목>` for tasks, `[E-01] <epic 제목>` for epics.
+3. Show the user a preview table (ID, title, labels, parent, depends-on) and ask: "이 N개 이슈를 생성할까요?" MUST NOT create anything before yes.
+4. Create epics first, then tasks in topological order of the dependency DAG, so 의존 이슈 can reference real `#N`.
+5. Link each task to its epic:
+   ```bash
+   gh api graphql -f query='mutation($p:ID!,$c:ID!){addSubIssue(input:{issueId:$p,subIssueId:$c}){issue{number}}}' \
+     -f p=<parent node id> -f c=<child node id>
+   ```
+   Node ids: `gh issue view <N> --json id --jq .id`.
+   On failure, fall back: append `- [ ] #<child>` to the parent body under a `## 하위 이슈` section.
+6. Write the mapping back into `mvp.md` (add `이슈: #N` to each Epic and Task table). Bump nothing; this is not a content change.
+7. Report created issue numbers.
+
+## 3. `/railcat:work #N` — branch and implement
+
+1. `gh issue view N --json title,body,labels,state`. Closed → stop.
+2. Branch name: `{type}/{N}-{slug}`.
+   - `type` = the issue's type label (`feat` if none).
+   - `slug` = English kebab-case summary of the title, at most 4 words. Example: issue #12 "대시보드 UI 구현" → `feat/12-dashboard-ui`.
+3. `git fetch origin && git switch -c <branch> origin/<default>`. If the branch exists, switch to it.
+4. Implement against the issue's 작업 범위 and 완료 조건. MUST NOT touch files outside 관련 파일 without saying why.
+5. Commit per logical unit:
+   - Format: `<type>: <한글 요약> (#N)`. Example: `feat: 대시보드 레이아웃 구현 (#12)`.
+   - `type` ∈ `feat` `fix` `refactor` `chore` `docs` `test`.
+   - MUST NOT use `--no-verify`. If a git hook fails, fix the cause and commit again.
+6. Tick the 완료 조건 items in the issue body that are now verifiably done (`gh issue edit N --body-file`).
+
+## 4. `/railcat:pr` — PR, follow-ups, merge
+
+Run on the issue branch.
+
+1. Extract `N` from the branch name. Push: `git push -u origin HEAD`.
+2. Follow-ups: read the issue's 완료 조건. For each unchecked item:
+   - Create a follow-up issue (same type label, same parent via `addSubIssue`, body references `#N`).
+   - Show the list to the user first and create only on yes.
+3. Create the PR with `pull_request_template.md` sections: 요약 / 관련 이슈 (`Closes #N`) / 변경 사항 / 검증 (commands actually run and their result) / 남은 작업 (follow-up links or "없음") / 스크린샷.
+   - Title = the main commit subject.
+4. Merge gate — all MUST hold for automatic merge:
+   - `github.autoMerge` is `true`.
+   - Branch protection on the default branch lists every `github.requiredChecks` entry as a required status check.
+   If either fails, do not auto-merge: tell the user which condition failed and ask "PR #M을 squash merge할까요?".
+5. Merge: `gh pr merge <M> --squash --auto --delete-branch`. `--auto` waits for required checks; GitHub merges when they pass.
+6. CI fails → read `gh run view <id> --log-failed`, fix on the same branch, push. MUST NOT bypass checks or merge with failing checks.
+7. After merge: `git switch <default> && git pull`, delete the local branch, confirm issue `N` is closed.
+
+## 5. MUST NOT
+
+| Action | Reason |
+|---|---|
+| Commit or push to the default branch | Every change goes through a PR |
+| `git push --force` / `-f`, `--no-verify` | Destroys history / skips checks |
+| Create issues, labels, protection rules without the user's yes | Outward-facing writes |
+| Merge with failing or missing required checks | Breaks the auto-merge safety contract |
+| Ask for or print tokens | Secrets stay out of chat |

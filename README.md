@@ -8,13 +8,26 @@
 /plugin install railcat --marketplace Dobbymin/railcat
 ```
 
-## 커맨드 (v0.1.0 · M1)
+## 커맨드 (v0.2.0 · M2)
 
 | 커맨드 | 산출물 |
 |---|---|
-| `/railcat:init [아이디어]` | idea → PRD → MVP 순차 진행 |
+| `/railcat:init [아이디어]` | idea → PRD → MVP → 이슈 순차 진행 |
 | `/railcat:idea [아이디어]` | `docs/idea.md` |
 | `/railcat:prd` | `docs/prd.md` |
 | `/railcat:mvp` | `docs/mvp.md` |
+| `/railcat:issues` | MVP 기준 부모-자식 GitHub 이슈 |
+| `/railcat:work #N` | `{type}/{N}-{slug}` 브랜치 → 구현 → 커밋 |
+| `/railcat:pr` | PR → 남은 작업 이슈화 → CI 통과 시 squash merge |
 
 문서 경로는 `.railcat/config.yaml`의 `docs.path`를 따르며 기본값은 `docs/`입니다.
+
+## 안전 장치 (hook)
+
+`PreToolUse(Bash)` hook이 다음을 차단합니다: main에서 commit/push, main 직접 push, force push, `--no-verify`, `docker volume prune`, `docker system prune --volumes`, `docker compose down -v`.
+
+```bash
+bash hooks/scripts/guard-bash.test.sh
+```
+
+GitHub 인증은 `gh auth login`으로 직접 진행하세요. railcat은 토큰을 받지 않습니다.

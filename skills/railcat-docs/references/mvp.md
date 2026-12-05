@@ -12,9 +12,9 @@ updated: YYYY-MM-DD
 <MVP로 검증할 가설 한 줄>
 
 ## Epic 목록
-| Epic | 설명 | PRD 요구사항 |
-|---|---|---|
-| E-01 | | FR-001 |
+| Epic | 설명 | PRD 요구사항 | priority |
+|---|---|---|---|
+| E-01 | | FR-001 | HIGH |
 
 ## Task 의존 그래프
 ```mermaid

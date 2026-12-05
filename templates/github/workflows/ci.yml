@@ -26,6 +26,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - if: matrix.task == 'e2e' && hashFiles('playwright.config.ts') != ''
-        run: pnpm exec playwright install --with-deps chromium
+      - if: matrix.task == 'e2e'
+        # defined only where Playwright exists (frontend app or monorepo root)
+        run: pnpm run --if-present e2e:install
       - run: pnpm run ${{ matrix.task }}

@@ -10,9 +10,9 @@ Run the railcat flow in order:
 3. Stage B — PRD.
 4. Stage C — MVP.
 5. GitHub issues — `railcat-github` skill sections 0, 1, 2.
-6. Scaffold (frontend or backend) — `railcat-scaffold` skill, only on an empty repo. Skip with a note when the repo already has code.
+6. Scaffold (frontend, backend, or a monorepo with both) — `railcat-scaffold` skill, only on an empty repo. Skip with a note when the repo already has code.
 
 For each stage, skip it if its document already exists with `status: approved`, and tell the user it was skipped.
 Each stage MUST pass its approval gate before the next starts. The user can stop after any stage and resume later with `/railcat:init` or the stage command.
 
-After issues are created, tell the user (in Korean) to start each task with `/railcat:work #N` and finish with `/railcat:pr`. Monorepo and deploy are not available in this version yet.
+After issues are created, tell the user (in Korean) to start each task with `/railcat:work #N` and finish with `/railcat:pr`. Deploy is not available in this version yet.

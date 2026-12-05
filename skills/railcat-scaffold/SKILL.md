@@ -5,7 +5,7 @@ description: Scaffold a new railcat project — frontend (React + Vite or Next.j
 
 # railcat-scaffold
 
-Frontend (sections 2–7) and backend (section 8). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `../../templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
+Frontend (sections 2–7), backend (section 8), Turborepo monorepo with both (section 9). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `../../templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
 
 ## Output language
 
@@ -31,8 +31,10 @@ Read `.railcat/config.yaml` → `repo.packageManager` and `frontend.*`. Ask only
 | Backend | none, `nestjs`, nestjs-fastify, fastapi, django, spring | `nestjs` |
 | Database (backend only) | `postgres-prisma`, mysql, drizzle, typeorm | `postgres-prisma` |
 
-Ask "프론트엔드와 백엔드 중 무엇을 만들까요?" first; skip the other side's options.
-A repo holds one app until monorepo support lands (M5). If the user wants both, tell them (in Korean) to create two repos for now, or wait for monorepo support.
+| Repo layout (when both frontend and backend) | `turborepo`, pnpm-workspace, nx, separate repos | `turborepo` |
+
+Ask "프론트엔드, 백엔드, 둘 다 중 무엇을 만들까요?" first; skip the options of a side that is not built.
+One side → single-app repo (sections 3 or 8). Both → monorepo (section 9).
 
 Write the answers:
 
@@ -40,6 +42,7 @@ Write the answers:
 repo: { packageManager: pnpm }
 frontend: { stack: vite-react, css: tailwind-shadcn, design: doc, structure: four-layer }   # or null
 backend: { stack: nestjs, structure: feature-module, db: postgres-prisma }                  # or null
+repo: { layout: turborepo }                                                                # single when one side
 ```
 
 If any choice is outside Tier 1, say (in Korean) that it is best-effort, then follow section 6 for it.
@@ -127,3 +130,24 @@ Then:
 6. Commit `chore: BE 프로젝트 생성 (#N)` and continue with `/railcat:pr`.
 
 Tier 2 backends (best-effort): run the official generator (`nest new` + `@nestjs/platform-fastify`, `uv init` for FastAPI, `django-admin startproject`, Spring Initializr), add `lefthook.yml`, `.env.example`, `AGENTS.md` rules adapted to the stack, and tell the user which railcat checks are missing.
+
+## 9. Monorepo (Turborepo, Tier 1)
+
+```bash
+bash <this skill dir>/scripts/scaffold-monorepo.sh <vite|next|none> <four-layer|fsd> <nestjs|none> .
+```
+
+The script:
+1. Writes the root: `package.json` (`turbo run <task>` scripts, `packageManager`), `pnpm-workspace.yaml` (`apps/*`, `packages/*`, `allowBuilds`), `turbo.json`, `.nvmrc`, `.gitignore`, `AGENTS.md` (monorepo rules), `CLAUDE.md`.
+2. Creates `packages/shared` (`@<project>/shared`): zod schemas + types, compiled to `dist/` (`tsc`). Turbo builds it before dependent tasks (`dependsOn: ["^build"]`).
+3. Runs the frontend and backend scripts in monorepo mode (`RAILCAT_MONOREPO=1`) into `apps/frontend` (`@<project>/frontend`) and `apps/backend` (`@<project>/backend`). Apps get no lockfile, workspace file, lefthook, or `.nvmrc` of their own.
+4. Wires the shared schema: backend `HealthService.check()` returns `HealthResponse`; frontend `src/shared/api/health.ts` parses with `healthResponseSchema`.
+5. Writes a root `lefthook.yml` with per-app jobs (`root: apps/<app>/`): eslint, prettier, typecheck.
+
+Then:
+1. Handle the git hook warning as in section 3.
+2. Verify at the root: `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e`.
+3. CI as in section 5 (`e2e` in matrix and `requiredChecks`). The template runs `pnpm run --if-present e2e:install`, which the root forwards to the frontend.
+4. Commit `chore: 모노레포 생성 (#N)` and continue with `/railcat:pr`.
+
+Tier 2 layouts: `pnpm-workspace` = the same without turbo (root scripts become `pnpm -r run <task>`); `nx` and separate repos: tell the user they are best-effort and run the single-app scripts per app.

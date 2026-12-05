@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm 11+ runs dependency build scripts only when allowed here
+allowBuilds:
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
+  lefthook: true
+  prisma: true
+  "@prisma/engines": true
+  msw: false

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Usage: scaffold-frontend.sh <vite|next> <four-layer|fsd> <target-dir>
+# RAILCAT_MONOREPO=1: app only (no lockfile, workspace file, lefthook, .nvmrc); the monorepo root owns those.
 # Tier 1 frontend: official CLI (shadcn init → Vite/Next + Tailwind v4 + shadcn/ui) + railcat overlay.
 set -euo pipefail
 stack=$1 structure=$2 target=$3
+mono=${RAILCAT_MONOREPO:-}
 case $stack in vite|next) ;; *) echo "stack must be vite|next" >&2; exit 1;; esac
 case $structure in four-layer|fsd) ;; *) echo "structure must be four-layer|fsd" >&2; exit 1;; esac
 
@@ -20,6 +22,7 @@ rm -rf "$tmp/app/.git" "$tmp/app/node_modules"
 if [ -f "$target/.gitignore" ]; then cat "$tmp/app/.gitignore" >> "$target/.gitignore"; rm "$tmp/app/.gitignore"; fi
 cp -R "$tmp/app/." "$target/"
 cd "$target"
+[ -n "$mono" ] && rm -f pnpm-workspace.yaml pnpm-lock.yaml
 
 # 2. move shadcn output into layers
 if [ "$stack" = vite ]; then
@@ -39,7 +42,7 @@ rm -rf "$(dirname "$ui")" "$lib" hooks
 
 # 3. overlay templates
 cp -R "$T/common/." .
-cp "$T/../git/lefthook.yml" .
+[ -z "$mono" ] && cp "$T/../git/lefthook.yml" .
 cp -R "$T/$stack/." .
 layers="\"app\", \"$layer2\", \"features\", \"shared\""
 [ "$structure" = fsd ] && layers="\"app\", \"$layer2\", \"widgets\", \"features\", \"entities\", \"shared\""
@@ -55,24 +58,30 @@ for f in "$T/agents/docs/conventions/"*.md; do sed "s/YYYY-MM-DD/$(date +%F)/" "
 
 # 4. dependencies and scripts
 # pnpm 11+ blocks dependency build scripts unless allowed; lefthook needs its postinstall
-grep -q '^allowBuilds:' pnpm-workspace.yaml 2>/dev/null || printf 'allowBuilds:\n' >> pnpm-workspace.yaml
-printf '  lefthook: true\n' >> pnpm-workspace.yaml
+if [ -z "$mono" ]; then
+  grep -q '^allowBuilds:' pnpm-workspace.yaml 2>/dev/null || printf 'allowBuilds:\n' >> pnpm-workspace.yaml
+  printf '  lefthook: true\n' >> pnpm-workspace.yaml
+fi
 if [ "$stack" = vite ]; then pnpm add react-router; fi
 pnpm add -D eslint-plugin-boundaries eslint-import-resolver-typescript \
-  @trivago/prettier-plugin-sort-imports lefthook vitest @playwright/test
-npm pkg set scripts.test="vitest run" scripts.e2e="playwright test" scripts.prepare="lefthook install || echo lefthook-not-installed" \
-  scripts.format="prettier --write ." packageManager="pnpm@$(pnpm -v)"
+  @trivago/prettier-plugin-sort-imports vitest @playwright/test
+npm pkg set scripts.test="vitest run" scripts.e2e="playwright test" scripts.e2e:install="playwright install --with-deps chromium" \
+  scripts.format="prettier --write ."
+if [ -z "$mono" ]; then
+  pnpm add -D lefthook
+  npm pkg set scripts.prepare="lefthook install || echo lefthook-not-installed" packageManager="pnpm@$(pnpm -v)"
+fi
 if [ "$stack" = vite ]; then npm pkg set scripts.typecheck="tsc -b"; else npm pkg set scripts.typecheck="tsc --noEmit"; fi
 
 # 5. Node LTS pin, env, ignores
 lts=$(curl -fsSL https://nodejs.org/dist/index.json 2>/dev/null | python3 -c 'import json,sys; print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]).lstrip("v").split(".")[0])' 2>/dev/null) || lts=$(node -p 'process.versions.node.split(".")[0]')
-echo "$lts" > .nvmrc
+[ -z "$mono" ] && echo "$lts" > .nvmrc
 printf '\n# railcat\n.env.local\nplaywright-report/\ntest-results/\n' >> .gitignore
 
-pnpm install
+[ -z "$mono" ] && pnpm install
 pnpm exec prettier --write . >/dev/null
 # prepare does not always run on pnpm install; install the git hook explicitly
-if git rev-parse --git-dir >/dev/null 2>&1; then
+if [ -z "$mono" ] && git rev-parse --git-dir >/dev/null 2>&1; then
   pnpm exec lefthook install || echo "WARN: lefthook hook not installed (core.hooksPath is set). See railcat-scaffold SKILL.md." >&2
 fi
 echo "scaffold-frontend: $stack $structure done in $target"

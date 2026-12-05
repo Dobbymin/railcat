@@ -8,7 +8,7 @@
 /plugin install railcat --marketplace Dobbymin/railcat
 ```
 
-## 커맨드 (v0.4.0 · M4)
+## 커맨드 (v0.5.0 · M5)
 
 | 커맨드 | 산출물 |
 |---|---|
@@ -16,7 +16,7 @@
 | `/railcat:idea [아이디어]` | `docs/idea.md` |
 | `/railcat:prd` | `docs/prd.md` |
 | `/railcat:mvp` | `docs/mvp.md` |
-| `/railcat:scaffold` | FE: Vite/Next + Tailwind v4 + shadcn/ui, 4계층/FSD · BE: NestJS + PostgreSQL + Prisma · lint·test·e2e 설정 |
+| `/railcat:scaffold` | FE: Vite/Next + Tailwind v4 + shadcn/ui, 4계층/FSD · BE: NestJS + PostgreSQL + Prisma · 둘 다: Turborepo(`apps/frontend`, `apps/backend`, `packages/shared`) · lint·test·e2e 설정 |
 | `/railcat:issues` | MVP 기준 부모-자식 GitHub 이슈 |
 | `/railcat:work #N` | `{type}/{N}-{slug}` 브랜치 → 구현 → 커밋 |
 | `/railcat:pr` | PR → 남은 작업 이슈화 → CI 통과 시 squash merge |

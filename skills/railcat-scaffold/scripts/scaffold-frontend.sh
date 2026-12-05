@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Usage: scaffold-frontend.sh <vite|next> <four-layer|fsd> <target-dir>
+# Tier 1 frontend: official CLI (shadcn init → Vite/Next + Tailwind v4 + shadcn/ui) + railcat overlay.
+set -euo pipefail
+stack=$1 structure=$2 target=$3
+case $stack in vite|next) ;; *) echo "stack must be vite|next" >&2; exit 1;; esac
+case $structure in four-layer|fsd) ;; *) echo "structure must be four-layer|fsd" >&2; exit 1;; esac
+
+T="$(cd "$(dirname "$0")/../../../templates/frontend" && pwd)"
+mkdir -p "$target"; target="$(cd "$target" && pwd)"
+if [ -n "$(ls -A "$target" | grep -vE '^(\.git|\.github|\.railcat|docs|README\.md|LICENSE|AGENTS\.md|CLAUDE\.md|\.gitignore)$' || true)" ]; then
+  echo "target is not empty: $target" >&2; exit 1
+fi
+
+# 1. official CLI into a temp dir, then copy without its .git / node_modules
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+(cd "$tmp" && CI=1 pnpm dlx shadcn@latest init -t "$stack" -n app -b radix -p nova --no-monorepo -y)
+rm -rf "$tmp/app/.git" "$tmp/app/node_modules"
+[ -f "$target/README.md" ] && rm -f "$tmp/app/README.md"
+if [ -f "$target/.gitignore" ]; then cat "$tmp/app/.gitignore" >> "$target/.gitignore"; rm "$tmp/app/.gitignore"; fi
+cp -R "$tmp/app/." "$target/"
+cd "$target"
+
+# 2. move shadcn output into layers
+if [ "$stack" = vite ]; then
+  ui=src/components/ui; lib=src/lib; layer2=pages
+  mkdir -p src/app/providers src/shared/ui src/shared/lib
+  mv src/components/theme-provider.tsx src/app/providers/
+  rm -f src/App.tsx
+else
+  ui=components/ui; lib=lib; layer2=views
+  mkdir -p src/app/providers src/shared/ui src/shared/lib
+  mv components/theme-provider.tsx src/app/providers/
+  # Next keeps routes in root app/; layers live in src/, so "@/*" points to src
+  node -e 'const f="tsconfig.json",fs=require("fs"),c=JSON.parse(fs.readFileSync(f));c.compilerOptions.paths={"@/*":["./src/*"]};fs.writeFileSync(f,JSON.stringify(c,null,2)+"\n")'
+fi
+mv "$ui"/* src/shared/ui/; mv "$lib"/utils.ts src/shared/lib/
+rm -rf "$(dirname "$ui")" "$lib" hooks
+
+# 3. overlay templates
+cp -R "$T/common/." .
+cp -R "$T/$stack/." .
+layers="\"app\", \"$layer2\", \"features\", \"shared\""
+[ "$structure" = fsd ] && layers="\"app\", \"$layer2\", \"widgets\", \"features\", \"entities\", \"shared\""
+sed "s/^const LAYERS = .*/const LAYERS = [$layers]/" "$T/structure/eslint.boundaries.js" > eslint.boundaries.js
+for d in features $( [ "$structure" = fsd ] && echo widgets entities ); do mkdir -p "src/$d"; touch "src/$d/.gitkeep"; done
+sed -i.bak 's#"src/index.css"#"'"$( [ "$stack" = vite ] && echo src/index.css || echo app/globals.css )"'"#' .prettierrc && rm .prettierrc.bak
+
+# agent rules: keep any existing AGENTS.md (Next ships one) and append railcat rules
+cat "$T/agents/AGENTS.railcat.md" >> AGENTS.md
+[ -f CLAUDE.md ] || echo "@AGENTS.md" > CLAUDE.md
+mkdir -p docs/conventions
+for f in "$T/agents/docs/conventions/"*.md; do sed "s/YYYY-MM-DD/$(date +%F)/" "$f" > "docs/conventions/$(basename "$f")"; done
+
+# 4. dependencies and scripts
+# pnpm 11+ blocks dependency build scripts unless allowed; lefthook needs its postinstall
+grep -q '^allowBuilds:' pnpm-workspace.yaml 2>/dev/null || printf 'allowBuilds:\n' >> pnpm-workspace.yaml
+printf '  lefthook: true\n' >> pnpm-workspace.yaml
+if [ "$stack" = vite ]; then pnpm add react-router; fi
+pnpm add -D eslint-plugin-boundaries eslint-import-resolver-typescript \
+  @trivago/prettier-plugin-sort-imports lefthook vitest @playwright/test
+npm pkg set scripts.test="vitest run" scripts.e2e="playwright test" scripts.prepare="lefthook install" \
+  scripts.format="prettier --write ." packageManager="pnpm@$(pnpm -v)"
+if [ "$stack" = vite ]; then npm pkg set scripts.typecheck="tsc -b"; else npm pkg set scripts.typecheck="tsc --noEmit"; fi
+
+# 5. Node LTS pin, env, ignores
+lts=$(curl -fsSL https://nodejs.org/dist/index.json 2>/dev/null | python3 -c 'import json,sys; print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]).lstrip("v").split(".")[0])' 2>/dev/null) || lts=$(node -p 'process.versions.node.split(".")[0]')
+echo "$lts" > .nvmrc
+printf '\n# railcat\n.env.local\nplaywright-report/\ntest-results/\n' >> .gitignore
+
+pnpm install
+pnpm exec prettier --write . >/dev/null
+# prepare does not always run on pnpm install; install the git hook explicitly
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  pnpm exec lefthook install || echo "WARN: lefthook hook not installed (core.hooksPath is set). See railcat-scaffold SKILL.md." >&2
+fi
+echo "scaffold-frontend: $stack $structure done in $target"

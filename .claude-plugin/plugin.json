@@ -1,6 +1,6 @@
 {
   "name": "railcat",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Idea to PRD to MVP docs, GitHub issue/PR flow, scaffolding, and deploy for AI-agent-driven projects.",
   "author": { "name": "Dobbymin", "url": "https://github.com/Dobbymin" },
   "homepage": "https://github.com/Dobbymin/railcat",

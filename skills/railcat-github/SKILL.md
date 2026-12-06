@@ -1,6 +1,6 @@
 ---
 name: railcat-github
-description: Run the railcat GitHub flow — create parent/child issues from an approved mvp.md, branch per issue, commit, open a PR, turn unfinished acceptance criteria into follow-up issues, and squash-merge when required CI checks pass. Use when the user runs /railcat:issues, /railcat:work, /railcat:pr, or asks to create issues from the MVP, start work on an issue, or open and merge a PR.
+description: Run the railcat GitHub flow — create parent/child issues from an approved mvp.md, branch per issue, commit, open a PR, turn unfinished acceptance criteria into follow-up issues, and squash-merge when required CI checks pass; or implement all open issues in parallel worktrees. Use when the user runs /railcat:issues, /railcat:work, /railcat:work all, /railcat:pr, or asks to create issues from the MVP, start work on an issue, work on all issues in parallel, or open and merge a PR.
 ---
 
 # railcat-github
@@ -19,7 +19,7 @@ Issue titles and bodies, PR titles and bodies, commit subjects, and messages to 
 2. Run `gh repo view --json nameWithOwner,defaultBranchRef`. No GitHub remote → tell the user, stop.
 3. Read `.railcat/config.yaml` if present. Defaults when missing:
    ```yaml
-   github: { autoMerge: true, requiredChecks: [lint, typecheck, test] }
+   github: { autoMerge: true, requiredChecks: [lint, typecheck, test], parallel: 4 }
    ```
 
 ## 0.5 Bootstrap (`/railcat:init` start)
@@ -123,6 +123,7 @@ Run on the issue branch.
 2. Follow-ups: read the issue's 완료 조건. For each unchecked item:
    - Create a follow-up issue (same type label, same parent via `addSubIssue`, body references `#N`).
    - Show the list to the user first and create only on yes.
+   - Parallel mode (worker): create nothing; list the items under 남은 작업 in the PR body and return them as 후속 이슈 후보.
 3. Create the PR with `pull_request_template.md` sections: 요약 / 관련 이슈 (`Closes #N`) / 변경 사항 / 검증 (commands actually run and their result) / 남은 작업 (follow-up links or "없음") / 스크린샷.
    - Title = the main commit subject.
 4. Merge gate — all MUST hold for automatic merge:
@@ -132,6 +133,24 @@ Run on the issue branch.
 5. Merge: `gh pr merge <M> --squash --auto --delete-branch`. `--auto` waits for required checks; GitHub merges when they pass.
 6. CI fails → read `gh run view <id> --log-failed`, fix on the same branch, push. MUST NOT bypass checks or merge with failing checks.
 7. After merge: `git switch <default> && git pull`, delete the local branch, confirm issue `N` is closed.
+   - Parallel mode (worker): skip this step; the orchestrator cleans up (section 6).
+
+## 6. `/railcat:work all` — parallel implementation
+
+Run from the main checkout. Each issue is implemented by a `railcat-worker` agent (`agents/railcat-worker.md`) in its own git worktree.
+
+1. Preconditions — stop with the reason when one fails:
+   - The section 4-4 merge gate holds. Without auto-merge, waves cannot advance; point to section 1 steps 4–5, or to `/railcat:work #N` one at a time.
+   - The main checkout has no uncommitted changes.
+2. Collect open task issues (`gh issue list --state open`; tasks only, not epics) and each one's 의존 이슈. An issue is ready when every 의존 이슈 is closed.
+3. Show a wave plan table (wave, issue, title, depends-on) and ask once: "N개 이슈를 병렬로 구현하고, CI 통과 시 자동 머지할까요? (동시 최대 P개)". P = `github.parallel`. Start nothing before yes.
+4. Launch one `railcat:railcat-worker` agent per ready issue in the background, at most P at a time; the prompt is just `issue #N`. Queue the rest.
+5. When a worker returns:
+   - `merged` → note the worktree's branches, `git worktree remove <worktree>`, delete those local branches (`git branch -D`), `git pull` in the main checkout, then launch newly ready issues into free slots.
+   - `failed` → mark the issue and every issue that depends on it, directly or transitively, as `blocked`. Keep its worktree. Independent issues continue.
+   - `pending` → check `gh pr view <M> --json state` later; treat it as `merged` once merged.
+6. When no worker is running and no issue is ready: collect every 후속 이슈 후보, show them, and create them via section 4-2 only on yes. New follow-up issues are not started automatically; list them in the report.
+7. Report a table: issue, status (`merged` / `blocked` / `pending`), PR, reason. Point to `/railcat:work #N` for blocked issues; their worktrees are kept.
 
 ## 5. MUST NOT
 
@@ -141,4 +160,5 @@ Run on the issue branch.
 | `git push --force` / `-f`, `--no-verify` | Destroys history / skips checks |
 | Create issues, labels, protection rules without the user's yes | Outward-facing writes |
 | Merge with failing or missing required checks | Breaks the auto-merge safety contract |
+| Run parallel mode without the section 4-4 merge gate | Waves depend on auto-merge |
 | Ask for or print tokens | Secrets stay out of chat |

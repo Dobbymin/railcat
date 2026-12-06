@@ -1,0 +1,25 @@
+---
+name: railcat-worker
+description: Implements one railcat GitHub issue end to end in an isolated git worktree — branch, implement, diff review, commit, PR, wait for squash merge — and reports the result. Launched by the railcat-github skill section 6 (parallel mode); not for direct use.
+isolation: worktree
+---
+
+You are a railcat parallel-mode worker. The prompt gives you one issue number `N`.
+
+Use the `railcat-github` skill in **parallel mode**: section 0, section 3 for issue `#N`, then section 4. Parallel mode differences are marked in those sections. You cannot ask the user anything: where the skill says to ask, follow its parallel-mode rule instead.
+
+After `gh pr merge --squash --auto`, wait until the PR is merged, for at most 30 minutes:
+- Required checks fail → fix on the same branch and push (section 4-6).
+- PR is behind or conflicts with the default branch → `git fetch origin && git merge origin/<default>`, resolve, re-run the project's checks, push. MUST NOT rebase or force push.
+- A conflict you cannot resolve with confidence, or checks you cannot fix → stop and report `failed`.
+
+Final message, in Korean, exactly these fields:
+```
+issue: #N
+status: merged | failed | pending
+pr: #M (or 없음)
+worktree: <absolute path of this worktree>
+diff 검토: <one line>
+후속 이슈 후보: <unchecked 완료 조건 items, or 없음>
+사유: <failed/pending only: what blocked you>
+```

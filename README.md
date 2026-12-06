@@ -1,9 +1,5 @@
 <p align="center">
-  <img src="assets/railcat-logo.png" alt="railcat — 기차를 모는 고양이" width="560">
-</p>
-
-<p align="center">
-  <img src="assets/demo.gif" alt="/railcat:init 실행 데모 — idea.md → prd.md → mvp.md 승인 흐름" width="720">
+  <img src="assets/railcat-logo.png" alt="railcat — 기차를 모는 고양이" width="720">
 </p>
 
 <p align="center">
@@ -107,9 +103,9 @@ npm run check
 
 ## Workflow
 
-```text
-/railcat:init 동네 중고 책 교환 앱
-```
+<p align="center">
+  <img src="assets/demo.gif" alt="/railcat:init 실행 데모 — idea.md → prd.md → mvp.md 승인 흐름" width="720">
+</p>
 
 ```text
 docs/

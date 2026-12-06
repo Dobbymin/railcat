@@ -144,9 +144,14 @@ Tell the user, in Korean, each step and who does it. Steps marked **user** MUST 
    ```
    실패 시: Permission denied → 사용자 이름·키 권한(600/400) 확인, timeout → 4번 확인.
 4. **user** — 포트 개방 (콘솔에서):
-   - AWS: EC2 → 보안 그룹 → 인바운드 규칙: SSH 22 (내 IP 권장), 앱 포트(80 또는 section 2에서 고른 `HTTP_PORT`) 허용.
-   - GCP: VPC 네트워크 → 방화벽 규칙: `tcp:22`, `tcp:<HTTP_PORT>` 허용 (또는 인스턴스에서 "HTTP 트래픽 허용" 체크).
-5. **user** — GitHub secret 등록 (값은 사용자가 직접 입력; 에이전트는 값을 보지 않는다):
+   - AWS: EC2 → 보안 그룹 → 인바운드 규칙: SSH 22 (전체 허용 `0.0.0.0/0`), 앱 포트(80 또는 section 2에서 고른 `HTTP_PORT`) 허용. 22번을 내 IP로 제한하면 배포가 깨진다: 접속 주체가 내 PC가 아니라 IP가 매번 바뀌는 GitHub-hosted runner이기 때문이다. 대신 키 인증만 쓴다 (서버 `/etc/ssh/sshd_config`에 `PasswordAuthentication no`, 이후 `sudo systemctl reload ssh`).
+   - GCP: VPC 네트워크 → 방화벽 규칙: `tcp:22` (소스 `0.0.0.0/0`; runner IP가 가변이라 제한 불가, 위 AWS와 같이 키 인증만 사용), `tcp:<HTTP_PORT>` 허용. 인스턴스의 "HTTP 트래픽 허용" 체크는 80번만 열므로 `HTTP_PORT`가 80이 아니면 방화벽 규칙에 `tcp:<HTTP_PORT>`를 직접 추가한다.
+5. **user** — GHCR 이미지가 private이면 서버에서 로그인 (`read:packages` 권한 PAT은 사용자가 직접 입력; 에이전트는 토큰을 보지 않는다):
+   ```bash
+   docker login ghcr.io -u <GitHub 사용자명>
+   ```
+   로그인하지 않으면 서버의 `docker compose pull`이 실패한다.
+6. **user** — GitHub secret 등록 (값은 사용자가 직접 입력; 에이전트는 값을 보지 않는다):
    ```bash
    gh secret set SSH_PRIVATE_KEY < ~/.ssh/<app>-deploy
    gh secret set SSH_HOST --body <서버 IP>

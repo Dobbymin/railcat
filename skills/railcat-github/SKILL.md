@@ -22,6 +22,17 @@ Issue titles and bodies, PR titles and bodies, commit subjects, and messages to 
    github: { autoMerge: true, requiredChecks: [lint, typecheck, test] }
    ```
 
+## 0.5 Bootstrap (`/railcat:init` start)
+
+Run before preflight when `/railcat:init` starts. Each step is skipped when already satisfied.
+
+1. `gh` missing (`command -v gh` fails; on Windows `where gh`) → ask: "gh가 설치되어 있지 않습니다. 설치할까요?". Only on yes, run the OS command: macOS `brew install gh`, Windows `winget install --id GitHub.cli`. Other OS → point to https://cli.github.com and stop. Then tell the user to run `gh auth login` in their own terminal and stop (MUST NOT handle tokens).
+2. Not a git repo → ask, then `git init -b main`.
+3. No `origin` remote → ask: "원격 저장소를 연결할까요? (기존 원격 레포 연결 / `gh repo create`로 새로 만들기)".
+   - Existing: ask for the URL, `git remote add origin <url>`.
+   - New: ask name and public/private, then `gh repo create <name> --<public|private> --source=. --remote=origin`.
+4. No commits yet (`git rev-parse HEAD` fails) → write the default `.railcat/config.yaml` (section 0 defaults), then `git add .railcat && git commit -m "chore: railcat 설정 추가"` and `git push -u origin <default>`. This first commit and its first push are the ONLY allowed default-branch commit/push (guard hook allows them only while the repo has no commit / the remote has no default branch). Everything after goes through issue → branch → PR.
+
 ## 1. Repo setup (first run only)
 
 Do this when `.github/ISSUE_TEMPLATE/feature.md` is missing. First show the user what steps 1–2 will add and ask once; steps 3–5 each ask separately.

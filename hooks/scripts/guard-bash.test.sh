@@ -31,5 +31,15 @@ check 0 feat/1-x 'docker image prune -af'
 check 0 feat/1-x 'docker compose down'
 check 0 main 'git status && git pull'
 check 0 main 'git switch -c feat/2-y'
+# empty repo (no commits): first commit on main allowed, push still blocked
+empty=$(mktemp -d); git -C "$empty" init -q -b main; cd "$empty"
+check 0 main 'git commit -m "chore: railcat 설정 추가"'
+git -c user.email=t@t -c user.name=t commit -q --allow-empty -m first
+git init -q --bare "$empty.git"; git remote add origin "$empty.git"
+check 0 main 'git push -u origin main'
+check 2 main 'git commit -m "feat: x"'
+git push -q origin main
+check 2 main 'git push -u origin main'
+rm -rf "$empty.git"; cd "$tmp"
 [ $fail = 0 ] && echo "guard-bash: all checks passed"
 exit $fail

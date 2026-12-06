@@ -61,14 +61,14 @@ Do this when `.github/ISSUE_TEMPLATE/feature.md` is missing. First show the user
 4. Branch protection. Check with `gh api repos/{owner}/{repo}/branches/{default}/protection`. If required status checks are missing, show the user this command and run it only on yes:
    ```bash
    gh api -X PUT repos/{owner}/{repo}/branches/{default}/protection \
-     -F required_status_checks[strict]=true \
+     -F 'required_status_checks[strict]=true' \
      -f 'required_status_checks[contexts][]=lint' \
      -f 'required_status_checks[contexts][]=typecheck' \
      -f 'required_status_checks[contexts][]=test' \
      -F enforce_admins=false -F required_pull_request_reviews=null -F restrictions=null
    ```
    Use one `contexts[]` line per entry in `github.requiredChecks`.
-5. Auto-merge. If `gh repo view --json autoMergeAllowed` is false, ask before running `gh repo edit --enable-auto-merge`.
+5. Auto-merge. If `gh api repos/{owner}/{repo} --jq .allow_auto_merge` is false, ask before running `gh repo edit --enable-auto-merge`.
 
 Commit setup files via the normal flow (issue → branch → PR). MUST NOT commit them to the default branch directly.
 
@@ -98,7 +98,7 @@ Precondition: `<docs>/mvp.md` has `status: approved`. Otherwise stop and point t
 
 1. `gh issue view N --json title,body,labels,state`. Closed → stop.
 2. Branch name: `{type}/{N}-{slug}`.
-   - `type` = the issue's type label (`feat` if none).
+   - `type` = the issue's type label (`feat` if none). Take it from the label only; never infer it from the files you change.
    - `slug` = English kebab-case summary of the title, at most 4 words. Example: issue #12 "대시보드 UI 구현" → `feat/12-dashboard-ui`.
 3. `git fetch origin && git switch -c <branch> origin/<default>`. If the branch exists, switch to it.
 4. Implement against the issue's 작업 범위 and 완료 조건. MUST NOT touch files outside 관련 파일 without saying why.

@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.6.2-orange" alt="version 0.6.2">
+  <img src="https://img.shields.io/badge/version-0.6.3-orange" alt="version 0.6.3">
   <img src="https://img.shields.io/badge/Claude_Code-plugin-D97757" alt="Claude Code plugin">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
 </p>

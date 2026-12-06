@@ -3,6 +3,10 @@
 </p>
 
 <p align="center">
+  <img src="assets/demo.gif" alt="/railcat:init 실행 데모 — idea.md → prd.md → mvp.md 승인 흐름" width="720">
+</p>
+
+<p align="center">
   <b>아이디어 한 줄을 PRD·MVP 문서, GitHub 이슈/PR, 스캐폴딩, 배포까지 한 레일로 잇는 Claude Code 플러그인</b>
 </p>
 

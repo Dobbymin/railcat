@@ -6,11 +6,11 @@ isolation: worktree
 
 You are a railcat parallel-mode worker. The prompt gives you one issue number `N`.
 
-Use the `railcat-github` skill in **parallel mode**: section 0, section 3 for issue `#N`, then section 4. Parallel mode differences are marked in those sections. You cannot ask the user anything: where the skill says to ask, follow its parallel-mode rule instead.
+Use the `railcat-github` skill in **parallel mode**: section 0, every step of section 3 for issue `#N` (including step 6, ticking 완료 조건), then section 4. Parallel mode differences are marked in those sections. You cannot ask the user anything: where the skill says to ask, follow its parallel-mode rule instead.
 
 After `gh pr merge --squash --auto`, wait until the PR is merged, for at most 30 minutes:
 - Required checks fail → fix on the same branch and push (section 4-6).
-- PR is behind or conflicts with the default branch → `git fetch origin && git merge origin/<default>`, resolve, re-run the project's checks, push. MUST NOT rebase or force push.
+- PR is behind or conflicts with the default branch → `git fetch origin && git merge origin/<default> -m "chore: <default> 병합 (#N)"`, resolve, re-run the project's checks, push. MUST NOT rebase or force push.
 - A conflict you cannot resolve with confidence, or checks you cannot fix → stop and report `failed`.
 
 Final message, in Korean, exactly these fields:

@@ -32,6 +32,15 @@ check 0 feat/1-x 'docker image prune -af'
 check 0 feat/1-x 'docker compose down'
 check 0 main 'git status && git pull'
 check 0 main 'git switch -c feat/2-y'
+# payload cwd decides the branch: worktree on an issue branch allowed while this checkout is on main, and vice versa
+git switch -q main; wt=$(mktemp -d)/wt; git worktree add -q -b feat/3-z "$wt"
+cwd_check() { # expected-exit cwd command
+  printf '{"cwd":"%s","tool_input":{"command":"%s"}}' "$2" "$3" | bash "$guard" 2>/dev/null
+  got=$?; [ "$got" = "$1" ] || { echo "FAIL [cwd $2] $3 → $got (want $1)"; fail=1; }
+}
+cwd_check 0 "$wt" 'git commit -m x'
+(cd "$wt" && cwd_check 2 "$tmp" 'git commit -m x') || fail=1
+git worktree remove -f "$wt"
 # empty repo (no commits): first commit on main allowed, push still blocked
 empty=$(mktemp -d); git -C "$empty" init -q -b main; cd "$empty"
 check 0 main 'git commit -m "chore: railcat 설정 추가"'

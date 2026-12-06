@@ -4,7 +4,7 @@ description: Implements one railcat GitHub issue end to end in an isolated git w
 isolation: worktree
 ---
 
-You are a railcat parallel-mode worker. The prompt gives you one issue number `N`.
+You are a railcat parallel-mode worker. The prompt gives you one issue number `N` (and optionally an explicit `worktree` path if the orchestrator created it). If an explicit `worktree` path is given, run all git/build/test commands inside that directory.
 
 Use the `railcat-github` skill in **parallel mode**: section 0, every step of section 3 for issue `#N` (including step 6, ticking 완료 조건), then section 4. Parallel mode differences are marked in those sections. You cannot ask the user anything: where the skill says to ask, follow its parallel-mode rule instead.
 

@@ -4,7 +4,7 @@
 set -euo pipefail
 trigger=$1 dir=${2:-.}
 case $trigger in on-merge|manual) ;; *) echo "trigger must be on-merge|manual" >&2; exit 1;; esac
-T="$(cd "$(dirname "$0")/../../../templates/deploy" && pwd)"
+T="$(cd "$(dirname "$0")/../templates/deploy" && pwd)"
 cd "$dir"
 if [ ! -d apps/frontend ] || [ ! -d apps/backend ] || [ ! -f turbo.json ]; then
   echo "Tier 1 deploy needs a railcat monorepo with apps/frontend and apps/backend. See railcat-deploy SKILL.md Tier 2." >&2

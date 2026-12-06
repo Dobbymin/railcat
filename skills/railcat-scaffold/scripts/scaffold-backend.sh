@@ -5,7 +5,7 @@
 set -euo pipefail
 target=$1
 mono=${RAILCAT_MONOREPO:-}
-T="$(cd "$(dirname "$0")/../../../templates" && pwd)"
+T="$(cd "$(dirname "$0")/../templates" && pwd)"
 mkdir -p "$target"; target="$(cd "$target" && pwd)"
 if [ -n "$(ls -A "$target" | grep -vE '^(\.git|\.github|\.railcat|docs|README\.md|LICENSE|AGENTS\.md|CLAUDE\.md|\.gitignore)$' || true)" ]; then
   echo "target is not empty: $target" >&2; exit 1

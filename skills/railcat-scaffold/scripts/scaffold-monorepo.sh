@@ -4,7 +4,7 @@
 set -euo pipefail
 fe=$1 structure=$2 be=$3 target=$4
 D="$(cd "$(dirname "$0")" && pwd)"
-T="$(cd "$D/../../../templates" && pwd)"
+T="$(cd "$D/../templates" && pwd)"
 mkdir -p "$target"; target="$(cd "$target" && pwd)"
 if [ -n "$(ls -A "$target" | grep -vE '^(\.git|\.github|\.railcat|docs|README\.md|LICENSE|AGENTS\.md|CLAUDE\.md|\.gitignore)$' || true)" ]; then
   echo "target is not empty: $target" >&2; exit 1

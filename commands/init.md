@@ -3,7 +3,7 @@ description: railcat 전체 흐름을 순서대로 진행한다 (idea → PRD �
 argument-hint: "[아이디어 한 줄]"
 ---
 
-Run the railcat flow in order:
+Run the `railcat` skill full pipeline (steps 1–9) in order:
 
 1. Git/GitHub bootstrap — `railcat-github` skill section 0.5 (gh 설치, 원격 연동, 첫 커밋). Do it before any stage.
 2. Resolve the docs path (`railcat-docs` skill section 1).
@@ -11,7 +11,7 @@ Run the railcat flow in order:
 4. Stage B — PRD.
 5. Stage C — MVP.
 6. GitHub issues — `railcat-github` skill sections 0, 1, 2.
-7. Scaffold (frontend, backend, or a monorepo with both) — `railcat-scaffold` skill, only on an empty repo. When the repo already has code, skip scaffolding with a note and ask: "기존 레포에 railcat 에이전트 규칙(`AGENTS.md`, `docs/conventions/`)을 추가할까요? (프론트엔드 / 백엔드 / 둘 다 / 안 함)". On yes, append the matching `templates/{frontend,backend/nest}/agents/AGENTS.railcat.md` to `AGENTS.md`, copy its `docs/conventions/`, and ensure `CLAUDE.md` contains `@AGENTS.md`, through the `railcat-github` flow.
+7. Scaffold (frontend, backend, or a monorepo with both) — `railcat-scaffold` skill, only on an empty repo. When the repo already has code, skip scaffolding with a note and ask: "기존 레포에 railcat 에이전트 규칙(`AGENTS.md`, `docs/conventions/`)을 추가할까요? (프론트엔드 / 백엔드 / 둘 다 / 안 함)". On yes, append the matching `skills/railcat-scaffold/templates/{frontend,backend/nest}/agents/AGENTS.railcat.md` to `AGENTS.md`, copy its `docs/conventions/`, and ensure `CLAUDE.md` contains `@AGENTS.md`, through the `railcat-github` flow.
 8. Deploy setup — `railcat-deploy` skill sections 2–3. Ask first; skip when the user wants to deploy later.
 9. Parallel implementation — ask: "모든 이슈를 병렬로 구현을 시작할까요?". On yes, run `railcat-github` section 6. On no, skip.
 

@@ -1,7 +1,7 @@
 {
   "name": "railcat",
-  "version": "0.7.1",
-  "description": "Idea to PRD to MVP docs, GitHub issue/PR flow, scaffolding, and deploy for AI-agent-driven projects.",
+  "version": "0.8.0",
+  "description": "Idea to PRD to MVP docs, GitHub issue/PR flow, scaffolding, and deploy for AI-agent-driven projects (Claude Code, Antigravity, Codex, Hermes Agent, Cursor, Gemini CLI).",
   "author": { "name": "Dobbymin", "url": "https://github.com/Dobbymin" },
   "homepage": "https://github.com/Dobbymin/railcat",
   "repository": "https://github.com/Dobbymin/railcat",

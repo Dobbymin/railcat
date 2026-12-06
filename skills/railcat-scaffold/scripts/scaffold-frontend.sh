@@ -8,7 +8,7 @@ mono=${RAILCAT_MONOREPO:-}
 case $stack in vite|next) ;; *) echo "stack must be vite|next" >&2; exit 1;; esac
 case $structure in four-layer|fsd) ;; *) echo "structure must be four-layer|fsd" >&2; exit 1;; esac
 
-T="$(cd "$(dirname "$0")/../../../templates/frontend" && pwd)"
+T="$(cd "$(dirname "$0")/../templates/frontend" && pwd)"
 mkdir -p "$target"; target="$(cd "$target" && pwd)"
 if [ -n "$(ls -A "$target" | grep -vE '^(\.git|\.github|\.railcat|docs|README\.md|LICENSE|AGENTS\.md|CLAUDE\.md|\.gitignore)$' || true)" ]; then
   echo "target is not empty: $target" >&2; exit 1

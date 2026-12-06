@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.6.3-orange" alt="version 0.6.3">
+  <img src="https://img.shields.io/badge/version-0.7.0-orange" alt="version 0.7.0">
   <img src="https://img.shields.io/badge/Claude_Code-plugin-D97757" alt="Claude Code plugin">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
 </p>
@@ -50,17 +50,18 @@ Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 
 | 커맨드 | 이렇게 말해도 발동 | 산출물 |
 |---|---|---|
-| `/railcat:init [아이디어]` | — | idea → PRD → MVP → 이슈 → 스캐폴딩 → 배포 설정을 순서대로, 단계마다 승인 |
+| `/railcat:init [아이디어]` | — | idea → PRD → MVP → 이슈 → 스캐폴딩 → 배포 설정 → 병렬 구현을 순서대로, 단계마다 승인 |
 | `/railcat:idea [아이디어]` | "아이디어 정리해줘" | `docs/idea.md` |
 | `/railcat:prd` | "PRD 써줘" | `docs/prd.md` |
 | `/railcat:mvp` | "MVP 범위 잡아줘" | `docs/mvp.md` |
 | `/railcat:issues` | "MVP로 이슈 만들어줘" | MVP 기준 부모-자식 GitHub 이슈 |
 | `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | FE: Vite/Next + Tailwind v4 + shadcn/ui, 4계층/FSD · BE: NestJS + PostgreSQL + Prisma · 둘 다: Turborepo(`apps/frontend`, `apps/backend`, `packages/shared`) · lint·test·e2e 설정 |
-| `/railcat:work #N` | "#N 작업 시작해줘" | `{type}/{N}-{slug}` 브랜치 → 구현 → 커밋 |
+| `/railcat:work #N` | "#N 작업 시작해줘" | `{type}/{N}-{slug}` 브랜치 → 구현 → diff 검토 → 커밋 |
+| `/railcat:work all` | "모든 이슈 병렬로 진행해줘" | 의존 순서대로 이슈마다 worktree 워커가 구현 → PR → 자동 머지 (동시 최대 4) |
 | `/railcat:pr` | "PR 올려줘" | PR → 남은 작업 이슈화 → CI 통과 시 squash merge |
 | `/railcat:deploy [setup\|run\|status]` | "배포 설정해줘", "배포 상태 봐줘" | Docker Compose + Nginx + self-hosted runner 배포, 헬스체크 실패 시 이전 이미지로 롤백 |
 
-내부 스킬: `railcat-docs`, `railcat-github`, `railcat-scaffold`, `railcat-deploy`.
+내부 스킬: `railcat-docs`, `railcat-github`, `railcat-scaffold`, `railcat-deploy`. 내부 에이전트: `railcat-worker` (병렬 모드).
 
 ## Safety Hooks
 
@@ -90,7 +91,7 @@ apps/backend
 .github/workflows  # CI·배포
 ```
 
-이후 이슈마다 `/railcat:work #N`으로 시작하고 `/railcat:pr`로 마칩니다.
+이후 이슈마다 `/railcat:work #N`으로 시작하고 `/railcat:pr`로 마칩니다. `/railcat:work all`은 의존 이슈가 닫힌 이슈부터 worktree에서 병렬로 구현하고, CI가 통과하면 머지한 뒤 다음 웨이브로 넘어갑니다. 브랜치 보호와 auto-merge가 켜져 있어야 합니다.
 
 ## Requirements
 
@@ -114,7 +115,7 @@ docs: { path: docs }                                    # Obsidian vault 경로�
 repo: { layout: turborepo, packageManager: pnpm }
 frontend: { stack: vite-react, css: tailwind-shadcn, design: doc, structure: four-layer }
 backend: { stack: nestjs, structure: feature-module, db: postgres-prisma }
-github: { autoMerge: true, requiredChecks: [lint, typecheck, test] }
+github: { autoMerge: true, requiredChecks: [lint, typecheck, test], parallel: 4 }
 ```
 
 - 문서 작성 규칙(`MUST`/`MUST NOT`): `skills/railcat-docs/SKILL.md`

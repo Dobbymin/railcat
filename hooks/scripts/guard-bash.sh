@@ -4,6 +4,10 @@ input=$(cat)
 # fall back to the raw payload (stricter) when python3 is unavailable
 cmd=$(printf '%s' "$input" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null) || cmd=$input
 
+# judge the branch where the command runs (a worktree subagent's cwd), not where the hook process started
+dir=$(printf '%s' "$input" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("cwd",""))' 2>/dev/null)
+[ -n "$dir" ] && [ -d "$dir" ] && cd "$dir"
+
 block() { echo "railcat guard: $1" >&2; exit 2; }
 has() { printf '%s' "$cmd" | grep -Eq -- "$1"; }
 

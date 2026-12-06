@@ -5,7 +5,7 @@ description: Set up and run production deploys for a railcat project — Docker 
 
 # railcat-deploy
 
-Tier 1: a railcat Turborepo monorepo (`apps/frontend` Vite or Next, `apps/backend` NestJS + Prisma) deployed to one Linux server with Docker. Templates live in `../../templates/deploy/` (relative to this SKILL.md).
+Tier 1: a railcat Turborepo monorepo (`apps/frontend` Vite or Next, `apps/backend` NestJS + Prisma) deployed to one Linux server with Docker. Templates live in `templates/deploy/` (relative to this SKILL.md).
 
 ## Output language
 

@@ -1,0 +1,16 @@
+{
+  "name": "railcat",
+  "displayName": "Railcat",
+  "version": "0.8.0",
+  "description": "Idea to PRD to MVP docs, GitHub issue/PR flow, scaffolding, and deploy for AI-agent-driven projects.",
+  "logo": "assets/railcat-logo.png",
+  "category": "Developer Tools",
+  "keywords": ["prd", "mvp", "docs", "github", "scaffold", "deploy", "agent-skill"],
+  "author": {
+    "name": "Dobbymin",
+    "url": "https://github.com/Dobbymin"
+  },
+  "homepage": "https://github.com/Dobbymin/railcat",
+  "repository": "https://github.com/Dobbymin/railcat",
+  "license": "MIT"
+}

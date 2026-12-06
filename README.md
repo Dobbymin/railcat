@@ -7,12 +7,12 @@
 </p>
 
 <p align="center">
-  <b>아이디어 한 줄을 PRD·MVP 문서, GitHub 이슈/PR, 스캐폴딩, 배포까지 한 레일로 잇는 Claude Code 플러그인</b>
+  <b>아이디어 한 줄을 PRD·MVP 문서, GitHub 이슈/PR, 스캐폴딩, 배포까지 한 레일로 잇는 다중 AI 에이전트 플러그인</b>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.7.1-orange" alt="version 0.7.1">
-  <img src="https://img.shields.io/badge/Claude_Code-plugin-D97757" alt="Claude Code plugin">
+  <img src="https://img.shields.io/badge/version-0.8.0-orange" alt="version 0.8.0">
+  <img src="https://img.shields.io/badge/Multi_Agent-Claude%20%7C%20Antigravity%20%7C%20Codex%20%7C%20Hermes-D97757" alt="Multi-Agent plugin">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
 </p>
 
@@ -27,6 +27,8 @@
 
 ## Quick Start
 
+### 1. Claude Code
+
 Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 
 ```text
@@ -40,7 +42,34 @@ Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 /plugin install railcat@railcat
 ```
 
-설치 후 바로 시작합니다.
+### 2. Antigravity / Codex / Cursor / Gemini CLI
+
+저장소 루트에 플랫폼별 매니페스트와 훅 진입점이 포함되어 있습니다.
+
+- **Antigravity**: `.antigravity-plugin/plugin.json`, `hooks.json`
+- **Codex**: `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json`
+- **Cursor**: `.cursor-plugin/plugin.json`, `hooks/hooks.json`
+- **Gemini CLI**: `gemini-extension.json` (`skills/railcat/SKILL.md`)
+
+### 3. Hermes Agent 및 범용 스킬 설치 (`install.sh` / `scripts/install.mjs`)
+
+`skills/` 아래 5개 스킬(`railcat`, `railcat-docs`, `railcat-github`, `railcat-scaffold`, `railcat-deploy`)은 템플릿을 내부에 포함해 단독 설치에서도 바로 동작합니다.
+
+```bash
+# Hermes Agent (~/.hermes/skills 로 복사 설치)
+./install.sh --target hermes --copy
+
+# 범용 .agents/skills/ 심링크 설치 (프로젝트 범위)
+./install.sh --target agents
+
+# 변경 없이 예상 작업 확인 / 제거
+./install.sh --target hermes --copy --dry-run
+./uninstall.sh --target hermes
+```
+
+> `context7` MCP는 `.mcp.json`을 읽는 런타임(Claude Code, Cursor 등)에서 자동 로드됩니다. Codex/Hermes 등 별도 MCP 설정을 쓰는 런타임은 `https://mcp.context7.com/mcp`를 에이전트 설정에 직접 추가하세요.
+
+설치 후 바로 시작합니다 (`commands/` 미지원 런타임에서는 `railcat` 스킬로 자연어 호출).
 
 ```text
 /railcat:init 동네 중고 책 교환 앱
@@ -61,17 +90,19 @@ Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 | `/railcat:pr` | "PR 올려줘" | PR → 남은 작업 이슈화 → CI 통과 시 squash merge |
 | `/railcat:deploy [setup\|run\|status]` | "배포 설정해줘", "배포 상태 봐줘" | Docker Compose + Nginx + self-hosted runner 배포, 헬스체크 실패 시 이전 이미지로 롤백 |
 
-내부 스킬: `railcat-docs`, `railcat-github`, `railcat-scaffold`, `railcat-deploy`. 내부 에이전트: `railcat-worker` (병렬 모드).
+상위 오케스트레이터: `railcat`. 내부 스킬: `railcat-docs`, `railcat-github`, `railcat-scaffold`, `railcat-deploy`. 내부 에이전트: `railcat-worker` (병렬 모드).
 
 ## Safety Hooks
 
-`PreToolUse(Bash)` hook이 다음 명령을 차단합니다.
+Node.js 22+ 기반 `PreToolUse` 훅(`hooks/guard-bash.mjs`, Claude Code/Cursor `hooks/hooks.json` 및 Antigravity 루트 `hooks.json`)이 다음 명령을 차단합니다.
 
 - main에서 commit/push, main 직접 push, force push, `--no-verify`
 - `docker volume prune`, `docker system prune --volumes`, `docker compose down -v`
 
+> Codex, Hermes Agent 등 `PreToolUse` 훅이 없는 런타임에서는 스킬 규칙(`MUST NOT`)과 `lefthook` git hook이 안전 가드를 보완합니다.
+
 ```bash
-bash hooks/scripts/guard-bash.test.sh
+npm run check
 ```
 
 ## Workflow
@@ -97,11 +128,10 @@ apps/backend
 
 | 항목 | 용도 |
 |---|---|
-| Claude Code | 플러그인 실행 |
+| Node.js 22+ | 훅(`guard-bash.mjs`, `session-start.mjs`) 및 `install.mjs` 실행 |
 | `gh` CLI + `gh auth login` | 이슈·PR. railcat은 토큰을 받지 않습니다. |
 | `pnpm` (`corepack enable`) | `/railcat:scaffold` |
 | Docker + 배포 서버의 self-hosted runner | `/railcat:deploy` |
-| `python3` (권장) | hook의 명령 파싱 |
 
 운영 `.env`는 서버에만 둡니다 (경로는 repo variable `APP_ENV_FILE`). 레포에는 `.env.prod.example`만 커밋합니다.
 

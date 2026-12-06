@@ -38,7 +38,7 @@ Run before preflight when `/railcat:init` starts. Each step is skipped when alre
 
 Do this when `.github/ISSUE_TEMPLATE/feature.md` is missing. First show the user what steps 1–2 will add and ask once; steps 3–5 each ask separately.
 
-1. Copy templates from `../../templates/github/` (relative to this SKILL.md) into the repo's `.github/`:
+1. Copy templates from `templates/github/` (relative to this SKILL.md) into the repo's `.github/`:
    - `ISSUE_TEMPLATE/{feature,bug,chore}.md`
    - `pull_request_template.md`
    - `workflows/ci.yml` — only if `.github/workflows/` has no CI yet. Every `github.requiredChecks` entry MUST be a matrix task; extra tasks (e.g. `build`) MAY run without being required.
@@ -137,15 +137,21 @@ Run on the issue branch.
 
 ## 6. `/railcat:work all` — parallel implementation
 
-Run from the main checkout. Each issue is implemented by a `railcat-worker` agent (`agents/railcat-worker.md`) in its own git worktree.
+Run from the main checkout. Choose the execution mode matching the current runtime's capabilities:
+
+| Tier | Runtime capability | Worker isolation & dispatch |
+|---|---|---|
+| 1 | Native worktree subagent (e.g., Claude Code `railcat:railcat-worker` with `isolation: worktree`) | Launch up to `P` background workers (`issue #N`). |
+| 2 | General subagent without built-in worktree isolation (e.g., Antigravity `invoke_subagent`, Codex CLI multi-agent `spawn_agent`) | Orchestrator runs `git worktree add ../<repo>-wt-<N> -b <type>/<N>-<slug>` (or `Workspace: "share"`/`"branch"`), then launches up to `P` subagents passing both `issue #N` and `worktree: <absolute path>`. |
+| 3 | Single-agent runtime or subagents disabled (e.g., single-agent Hermes / CLI session) | Execute ready issues sequentially in dependency DAG order (`sections 3` → `4`), waiting for CI/merge before starting the next issue. |
 
 1. Preconditions — stop with the reason when one fails:
    - The section 4-4 merge gate holds. Without auto-merge, waves cannot advance; point to section 1 steps 4–5, or to `/railcat:work #N` one at a time.
    - The main checkout has no uncommitted changes.
 2. Collect open task issues (`gh issue list --state open`; tasks only, not epics) and each one's 의존 이슈. An issue is ready when every 의존 이슈 is closed.
 3. Show a wave plan table (wave, issue, title, depends-on) and ask once: "N개 이슈를 병렬로 구현하고, CI 통과 시 자동 머지할까요? (동시 최대 P개)". P = `github.parallel`. Start nothing before yes.
-4. Launch one `railcat:railcat-worker` agent per ready issue in the background, at most P at a time; the prompt is just `issue #N`. Queue the rest.
-5. When a worker returns:
+4. Launch ready issues using Tier 1, Tier 2, or Tier 3 above (at most `P` concurrently for Tiers 1–2; 1 at a time for Tier 3). Queue the rest.
+5. When a worker (or sequential issue) returns:
    - `merged` → note the worktree's branches, `git worktree remove <worktree>`, delete those local branches (`git branch -D`), `git pull` in the main checkout, then launch newly ready issues into free slots.
    - `failed` → mark the issue and every issue that depends on it, directly or transitively, as `blocked`. Keep its worktree. Independent issues continue.
    - `pending` → check `gh pr view <M> --json state` later; treat it as `merged` once merged.

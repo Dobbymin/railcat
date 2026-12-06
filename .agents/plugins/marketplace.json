@@ -1,0 +1,20 @@
+{
+  "name": "railcat",
+  "interface": {
+    "displayName": "Railcat"
+  },
+  "plugins": [
+    {
+      "name": "railcat",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

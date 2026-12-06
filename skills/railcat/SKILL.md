@@ -1,0 +1,49 @@
+---
+name: railcat
+description: End-to-end railcat orchestrator connecting a raw product idea to PRD, MVP, GitHub issues, project scaffolding, parallel/sequential issue implementation, PRs, and deployment. Use when the user invokes /railcat:init, asks to start a project with railcat ("railcat 시작해줘", "아이디어부터 배포까지"), or wants to route any railcat stage on Claude Code, Antigravity, Codex, Hermes Agent, Cursor, or Gemini CLI.
+---
+
+# railcat
+
+Orchestrates the full railcat pipeline across AI agent runtimes.
+
+## Output language
+
+Questions, summaries, and reports MUST be in Korean. Code, file paths, branch names, and commands stay as-is.
+
+## Full pipeline (`init` flow)
+
+Run these stages in order when starting from scratch or running `/railcat:init`:
+
+1. **Git/GitHub bootstrap** — `railcat-github` skill section 0.5 (`gh` install, remote setup, first commit). MUST run before any stage.
+2. **Docs path** — `railcat-docs` skill section 1.
+3. **Idea** — `railcat-docs` Stage A (`docs/idea.md`).
+4. **PRD** — `railcat-docs` Stage B (`docs/prd.md`).
+5. **MVP** — `railcat-docs` Stage C (`docs/mvp.md`).
+6. **GitHub issues** — `railcat-github` skill sections 0, 1, 2.
+7. **Scaffold** — `railcat-scaffold` skill, only on an empty repo. When the repo already has code, skip scaffolding with a note and ask: `"기존 레포에 railcat 에이전트 규칙(\`AGENTS.md\`, \`docs/conventions/\`)을 추가할까요? (프론트엔드 / 백엔드 / 둘 다 / 안 함)"`. On yes, append the matching `skills/railcat-scaffold/templates/{frontend,backend/nest}/agents/AGENTS.railcat.md` to `AGENTS.md`, copy its `docs/conventions/`, and ensure `CLAUDE.md` contains `@AGENTS.md`, through the `railcat-github` flow.
+8. **Deploy setup** — `railcat-deploy` skill sections 2–3. Ask first; skip when the user wants to deploy later.
+9. **Implementation** — ask: `"모든 이슈를 병렬로 구현을 시작할까요?"`. On yes, run `railcat-github` section 6 (uses native worktree subagents, manual worktrees, or sequential DAG execution depending on runtime). On no, skip.
+
+Rules:
+- Skip any stage whose document already exists with `status: approved`, and tell the user it was skipped.
+- Each stage MUST pass its approval gate before the next starts.
+- After step 9 (if skipped), tell the user in Korean to work issue-by-issue (`railcat-github` sections 3–4, or `/railcat:work #N` → `/railcat:pr`), run all issues (`railcat-github` section 6, or `/railcat:work all`), or deploy (`railcat-deploy`, or `/railcat:deploy`).
+
+## Stage routing
+
+| User intent / command | Sub-skill | Target section |
+|---|---|---|
+| Idea, PRD, MVP (`/railcat:idea`, `/railcat:prd`, `/railcat:mvp`) | `railcat-docs` | Stage A / B / C |
+| Create issues (`/railcat:issues`) | `railcat-github` | Sections 0, 1, 2 |
+| Work on issue `#N` (`/railcat:work #N`) | `railcat-github` | Section 3 |
+| Work all open issues (`/railcat:work all`) | `railcat-github` | Section 6 |
+| Open/merge PR (`/railcat:pr`) | `railcat-github` | Section 4 |
+| Scaffold FE / BE / monorepo (`/railcat:scaffold`) | `railcat-scaffold` | Sections 1–9 |
+| Deploy setup / run / status (`/railcat:deploy`) | `railcat-deploy` | Sections 1–5 |
+
+## Runtime portability & safety
+
+- **Hooks available (Claude Code, Antigravity, Cursor)**: `PreToolUse` (`hooks/guard-bash.mjs`) deterministically blocks direct `main`/`master` commits & pushes, `--force`, `--no-verify`, and destructive `docker` volume prunes.
+- **Hooks unavailable (Codex, Hermes Agent, CLI-only skills)**: Enforce the `MUST NOT` tables in `railcat-github` and `railcat-deploy` strictly in agent reasoning, and rely on `lefthook` git hooks for pre-commit checks.
+- **Interaction**: Use the host runtime's native question tool when available, or ask directly in concise Korean prose.

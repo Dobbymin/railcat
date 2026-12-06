@@ -5,7 +5,7 @@ description: Scaffold a new railcat project — frontend (React + Vite or Next.j
 
 # railcat-scaffold
 
-Frontend (sections 2–7), backend (section 8), Turborepo monorepo with both (section 9). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `../../templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
+Frontend (sections 2–7), backend (section 8), Turborepo monorepo with both (section 9). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
 
 ## Output language
 
@@ -93,7 +93,7 @@ MUST NOT change global git config.
 
 | Value | Action |
 |---|---|
-| `doc` | Run a short interview (one round): 톤, 색상, 타이포, 밀도, 레퍼런스 URL. Offer presets from `../../templates/design/` (`editorial`, `minimal`, `playful`, `dense-dashboard`) as starting points. Write `DESIGN.md` at the repo root with a token table (OKLCH colors, fonts, radius, spacing, motion) and MUST / MUST NOT rules. Map colors into `src/index.css` (Vite) or `app/globals.css` (Next) CSS variables. |
+| `doc` | Run a short interview (one round): 톤, 색상, 타이포, 밀도, 레퍼런스 URL. Offer presets from `templates/design/` (`editorial`, `minimal`, `playful`, `dense-dashboard`) as starting points. Write `DESIGN.md` at the repo root with a token table (OKLCH colors, fonts, radius, spacing, motion) and MUST / MUST NOT rules. Map colors into `src/index.css` (Vite) or `app/globals.css` (Next) CSS variables. |
 | `figma` | Tell the user how to connect the Figma MCP server; do not add it to config files. |
 | `stitch` | Tell the user how to connect the Stitch MCP server; do not add it to config files. |
 
@@ -103,7 +103,7 @@ UI quality filter (all values): recommend antislop in During mode — `npx antis
 
 For choices outside Tier 1:
 1. Run the official CLI for the choice (e.g. `pnpm create vite@latest . --template react-ts`, `pnpm create next-app@latest .`, `npm create vite@latest`) without shadcn.
-2. Apply only the common layer: copy `../../templates/frontend/agents/` rules (`AGENTS.md` append, `docs/conventions/`), `lefthook.yml`, `.env.example`, `.gitignore` entries.
+2. Apply only the common layer: copy `templates/frontend/agents/` rules (`AGENTS.md` append, `docs/conventions/`), `lefthook.yml`, `.env.example`, `.gitignore` entries.
 3. `conventional` structure: `src/{routes,pages,components,hooks,apis,libs,utils,providers}`; skip `eslint-plugin-boundaries`.
 4. Tell the user which railcat checks are missing compared with Tier 1.
 

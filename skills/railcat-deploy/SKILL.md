@@ -31,10 +31,18 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 
 1. Preconditions: run through the `railcat-github` flow (issue `[deploy] 배포 설정`, type `chore`, ask first; branch; PR). MUST NOT commit to the default branch.
 2. Not a railcat monorepo with both apps → section 6 (Tier 2). Stop here for Tier 1.
-3. Ask once (numbered, recommended first):
-   1. 배포 방식: `docker-compose` + `self-hosted` runner (권장) / `build` 파일 + Nginx / `docker-compose` + GitHub-hosted + GHCR + SSH (저사양 서버용). Not the first → section 6 (Tier 2), stop here.
+3. Ask once (numbered, recommended first). 배포가 처음인 사용자를 가정하고 각 선택지를 쉬운 말로 설명한다:
+   1. 배포 방식 (잘 모르겠으면 1번):
+      1. `docker-compose` + `self-hosted` runner (권장) — 내 서버(라즈베리파이·집 서버·VPS)에 GitHub runner를 설치하면, 서버가 직접 이미지를 빌드해 띄운다. 서버에 SSH 키를 줄 필요 없고, 서버 RAM 2GB 이상이면 가장 간단하다.
+      2. `build` 파일 + Nginx — 프론트엔드만 빌드해 서버의 기존 Nginx로 정적 파일을 서빙한다. 백엔드/DB 없는 정적 사이트에 맞다.
+      3. `docker-compose` + GitHub-hosted + GHCR + SSH — GitHub 서버가 빌드해 이미지를 올리고, SSH로 접속해 받아 실행한다. 서버 RAM이 작아 빌드가 버거운 AWS EC2/GCP Compute Engine 소형 인스턴스에 맞다. SSH 키 secret 설정이 필요하다 (section 6).
+      Not the first → section 6 (Tier 2), stop here.
    2. 배포 트리거: `on-merge` (main에 merge되면 자동 배포 + `workflow_dispatch` 수동, 권장) / `manual` (`workflow_dispatch`만)
-   3. 서버 HTTP 포트: `80` (권장)
+   3. 서버 HTTP 포트: 서버에서 80 사용 여부를 먼저 확인한다 (사용자가 서버에서 실행; 에이전트는 서버에 접속하지 않는다):
+      ```bash
+      ss -ltn 'sport = :80'   # 또는: sudo lsof -i :80
+      ```
+      출력에 LISTEN 줄이 없으면 `80` (권장). 있으면(기존 nginx가 도는 라즈베리파이 등) 충돌하므로 `8080`을 권장하고, 사용 중인지 같은 방식으로 `:8080`도 확인한다. 선택한 포트는 section 3 step 4의 `HTTP_PORT`로 설정한다. 외부 접속은 `http://<서버 IP>:<포트>`.
 4. Run:
    ```bash
    bash <this skill dir>/scripts/scaffold-deploy.sh <on-merge|manual> .
@@ -72,7 +80,7 @@ Tell the user, in Korean, each step and who does it. Steps marked **user** MUST 
 4. Agent, ask first — repo variable (a path, not a secret):
    ```bash
    gh variable set APP_ENV_FILE --body /home/<user>/<app>-prod.env
-   gh variable set HTTP_PORT --body 80     # only when not 80
+   gh variable set HTTP_PORT --body 8080   # only when not 80 (section 2 step 3)
    ```
 5. Agent, ask first — environment `production`:
    ```bash
@@ -116,7 +124,35 @@ Tell the user, in Korean, each step and who does it. Steps marked **user** MUST 
 |---|---|
 | Single-app repo (FE or BE only) | Best-effort: adapt the templates by hand (drop the missing service from compose and nginx). |
 | Static FE build + host Nginx | Build with `pnpm build`, rsync `dist/` to the server, serve with the host Nginx. |
-| GHCR + SSH | Build and push images in GitHub-hosted CI, `ssh` to the server and `docker compose pull && up -d`. Needs an SSH key secret set by the user. |
+| GHCR + SSH | Build and push images in GitHub-hosted CI, `ssh` to the server and `docker compose pull && up -d`. Needs an SSH key secret set by the user (아래). |
+
+### SSH 접속 설정 (AWS EC2 / GCP Compute Engine)
+
+각 단계를 한국어로 안내한다. 키 파일 내용은 MUST NOT 읽거나 출력한다.
+
+1. **user** — 배포 전용 키 생성 (비밀번호 없는 키, 로컬에서):
+   ```bash
+   ssh-keygen -t ed25519 -f ~/.ssh/<app>-deploy -N "" -C "<app>-deploy"
+   chmod 600 ~/.ssh/<app>-deploy
+   ```
+2. **user** — 공개키(`~/.ssh/<app>-deploy.pub`)를 서버에 등록:
+   - AWS EC2: 인스턴스 접속 후 `~/.ssh/authorized_keys`에 한 줄 추가. 또는 콘솔에서 받은 `.pem` 키를 `chmod 400`으로 쓴다. 기본 사용자: Ubuntu `ubuntu`, Amazon Linux `ec2-user`.
+   - GCP Compute Engine: 콘솔 → Compute Engine → 메타데이터 → SSH 키에 공개키 추가 (형식 `<사용자>:<공개키 한 줄>`). 사용자 이름은 공개키 끝 주석이 아니라 이 `<사용자>` 값이다.
+3. **user** — 접속 확인:
+   ```bash
+   ssh -i ~/.ssh/<app>-deploy <user>@<서버 IP> 'docker --version && docker compose version'
+   ```
+   실패 시: Permission denied → 사용자 이름·키 권한(600/400) 확인, timeout → 4번 확인.
+4. **user** — 포트 개방 (콘솔에서):
+   - AWS: EC2 → 보안 그룹 → 인바운드 규칙: SSH 22 (내 IP 권장), 앱 포트(80 또는 section 2에서 고른 `HTTP_PORT`) 허용.
+   - GCP: VPC 네트워크 → 방화벽 규칙: `tcp:22`, `tcp:<HTTP_PORT>` 허용 (또는 인스턴스에서 "HTTP 트래픽 허용" 체크).
+5. **user** — GitHub secret 등록 (값은 사용자가 직접 입력; 에이전트는 값을 보지 않는다):
+   ```bash
+   gh secret set SSH_PRIVATE_KEY < ~/.ssh/<app>-deploy
+   gh secret set SSH_HOST --body <서버 IP>
+   gh secret set SSH_USER --body <user>
+   ```
+   등록 후 `gh secret list`로 이름만 확인한다. 개인키 파일은 repo에 두거나 커밋하지 않는다.
 
 ## 7. MUST NOT
 

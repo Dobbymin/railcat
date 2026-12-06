@@ -31,7 +31,7 @@ Run before preflight when `/railcat:init` starts. Each step is skipped when alre
 3. No `origin` remote → ask: "원격 저장소를 연결할까요? (기존 원격 레포 연결 / `gh repo create`로 새로 만들기)".
    - Existing: ask for the URL, `git remote add origin <url>`.
    - New: ask name and public/private, then `gh repo create <name> --<public|private> --source=. --remote=origin`.
-4. No commits yet (`git rev-parse HEAD` fails) → write the default `.railcat/config.yaml` (section 0 defaults), then `git add .railcat && git commit -m "chore: railcat 설정 추가"` and `git push -u origin <default>`. This first commit and its first push are the ONLY allowed default-branch commit/push (guard hook allows them only while the repo has no commit / the remote has no default branch). Everything after goes through issue → branch → PR.
+4. No commits yet (`git rev-parse HEAD` fails) → write the default `.railcat/config.yaml` (section 0 defaults), then `git add .railcat && git commit -m "chore: railcat 설정 추가"` and `git push -u origin <default>`. This first commit and its first push are the ONLY allowed default-branch commit/push (guard hook allows the commit only while the repo has no commit, and the push only while the repo has exactly 1 commit and no `origin` remote refs). Everything after goes through issue → branch → PR.
 
 ## 1. Repo setup (first run only)
 

@@ -3,6 +3,7 @@
 guard="$(cd "$(dirname "$0")" && pwd)/guard-bash.sh"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 cd "$tmp" && git init -q -b main && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+git update-ref refs/remotes/origin/main HEAD
 fail=0
 check() { # expected-exit branch command
   git switch -q "$2" 2>/dev/null || git switch -q -c "$2"
@@ -40,6 +41,17 @@ check 0 main 'git push -u origin main'
 check 2 main 'git commit -m "feat: x"'
 git push -q origin main
 check 2 main 'git push -u origin main'
+# unreachable remote: main push blocked after 2nd commit, non-git command fast
+u=$(mktemp -d); cd "$u"; git init -q -b main; git remote add origin https://nonexistent.invalid/x.git
+git -c user.email=t@t -c user.name=t commit -q --allow-empty -m a
+git -c user.email=t@t -c user.name=t commit -q --allow-empty -m b
+check 2 main 'git push origin main'
+s0=$SECONDS; check 0 main 'ls'; [ $((SECONDS-s0)) -lt 3 ] || { echo "FAIL slow guard"; fail=1; }
+# origin has only develop: main push blocked (1 commit, but origin ref exists)
+d=$(mktemp -d); cd "$d"; git init -q -b main; git -c user.email=t@t -c user.name=t commit -q --allow-empty -m a
+git init -q --bare "$d.git"; git remote add origin "$d.git"; git push -q origin main:develop
+check 2 main 'git push origin main'
+rm -rf "$u" "$d" "$d.git"; cd "$empty"
 rm -rf "$empty.git"; cd "$tmp"
 [ $fail = 0 ] && echo "guard-bash: all checks passed"
 exit $fail

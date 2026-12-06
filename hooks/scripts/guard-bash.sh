@@ -12,9 +12,9 @@ on_main=false; [ "$branch" = main ] || [ "$branch" = master ] && on_main=true
 
 has '--no-verify|git[^;&|]* commit[^;&|]* -n( |$)' && block "--no-verify 금지. git hook 실패 원인을 고친 뒤 다시 커밋하세요."
 has 'git[^;&|]* push[^;&|]*(--force([^-]|$)| -f( |$))' && block "force push 금지."
-# first push of the first commit (remote has no default branch yet) is the only allowed default-branch push
+# first push (exactly 1 commit, no origin remote refs yet) is the only allowed default-branch push; local checks only
 first=false
-git rev-parse --verify -q HEAD >/dev/null 2>&1 && ! git ls-remote --exit-code --heads origin main >/dev/null 2>&1 && ! git ls-remote --exit-code --heads origin master >/dev/null 2>&1 && git remote | grep -q . && first=true
+if has 'git[^;&|]* push' && [ "$(git rev-list --count HEAD 2>/dev/null)" = 1 ] && [ -z "$(git for-each-ref refs/remotes/origin 2>/dev/null)" ]; then first=true; fi
 ! $first && has 'git[^;&|]* push[^;&|]*[ :+](refs/heads/)?(main|master)( |$)' && block "main 직접 push 금지. 이슈 브랜치와 PR을 사용하세요."
 ! $first && $on_main && has 'git[^;&|]* push' && block "main 브랜치에서 push 금지. /railcat:work 로 이슈 브랜치를 만드세요."
 # first commit in an empty repo is the only allowed default-branch commit (creates the branch)

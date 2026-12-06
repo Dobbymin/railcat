@@ -103,6 +103,13 @@ Precondition: `<docs>/mvp.md` has `status: approved`. Otherwise stop and point t
 3. `git fetch origin && git switch -c <branch> origin/<default>`. If the branch exists, switch to it.
 4. Implement against the issue's 작업 범위 and 완료 조건. MUST NOT touch files outside 관련 파일 without saying why.
 5. Commit per logical unit:
+   - Before each commit, review `git diff --staged` yourself. Check:
+     1. Changes outside the issue's 작업 범위 or 관련 파일
+     2. Secrets: `.env`, tokens, keys, credentials
+     3. Debug leftovers: `console.log`, commented-out code, stray TODO
+     4. Unintended files: lockfile churn unrelated to the change, build output, binaries
+     5. More than one logical unit in this commit
+   - Fix what you find, re-stage, and review again. Then tell the user the result in one line (e.g. "diff 검토: 이상 없음" or "diff 검토: 디버그 로그 2건 제거"). No user approval gate.
    - Format: `<type>: <한글 요약> (#N)`. Example: `feat: 대시보드 레이아웃 구현 (#12)`.
    - `type` ∈ `feat` `fix` `refactor` `chore` `docs` `test`.
    - MUST NOT use `--no-verify`. If a git hook fails, fix the cause and commit again.
@@ -112,7 +119,7 @@ Precondition: `<docs>/mvp.md` has `status: approved`. Otherwise stop and point t
 
 Run on the issue branch.
 
-1. Extract `N` from the branch name. Push: `git push -u origin HEAD`.
+1. Extract `N` from the branch name. Before pushing, review the whole branch once with `git diff origin/<default>...HEAD` against the §3-5 checklist; this catches problems that span commits (code added then removed, scope creep). Fix with a new commit. Push: `git push -u origin HEAD`.
 2. Follow-ups: read the issue's 완료 조건. For each unchecked item:
    - Create a follow-up issue (same type label, same parent via `addSubIssue`, body references `#N`).
    - Show the list to the user first and create only on yes.

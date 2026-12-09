@@ -99,6 +99,15 @@ describe("guard-bash.mjs", () => {
       const resBlocked = runGuard({ cwd: repo, tool_input: { command: "git commit -m x" } }, wt);
       assert.equal(resBlocked.status, 2);
 
+      const resGitCBlocked = runGuard({ cwd: wt, tool_input: { command: `git -C "${repo}" commit -m x` } }, wt);
+      assert.equal(resGitCBlocked.status, 2);
+
+      const resGitCPushBlocked = runGuard({ cwd: wt, tool_input: { command: `git -C ${repo} push` } }, wt);
+      assert.equal(resGitCPushBlocked.status, 2);
+
+      const resGitCAllowed = runGuard({ cwd: repo, tool_input: { command: `git -C "${wt}" commit -m x` } }, repo);
+      assert.equal(resGitCAllowed.status, 0);
+
       git(["worktree", "remove", "-f", wt], repo);
     } finally {
       fs.rmSync(wtParent, { recursive: true, force: true });

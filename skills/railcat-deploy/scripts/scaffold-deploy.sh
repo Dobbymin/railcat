@@ -24,7 +24,16 @@ sub "$T/deploy/deploy.sh" > deploy/deploy.sh
 chmod +x deploy/deploy.sh
 cp "$T/.dockerignore" "$T/.env.prod.example" .
 if [ "$trigger" = manual ]; then
-  sed -e '/^  push:$/d' -e '/^    branches: \[main\]$/d' "$T/github/deploy.yml" > .github/workflows/deploy.yml
+  node -e '
+    const fs = require("fs");
+    const src = fs.readFileSync(process.argv[1], "utf8");
+    const out = src.replace(/^  push:\r?\n(?:    .*\r?\n)*/m, "");
+    if (!/^\s*workflow_dispatch:/m.test(out) || /^\s*push:/m.test(out)) {
+      console.error("Failed to strip push trigger from deploy.yml template");
+      process.exit(1);
+    }
+    fs.writeFileSync(process.argv[2], out);
+  ' "$T/github/deploy.yml" .github/workflows/deploy.yml
 else
   cp "$T/github/deploy.yml" .github/workflows/deploy.yml
 fi

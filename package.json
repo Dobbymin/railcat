@@ -11,6 +11,8 @@
   "scripts": {
     "validate": "node scripts/validate.mjs",
     "test": "node --test scripts/tests/*.test.mjs",
-    "check": "npm run validate && npm test"
+    "check": "npm run validate && npm test",
+    "test:e2e": "node scripts/e2e-sandbox.mjs",
+    "test:matrix": "node scripts/e2e-matrix-bookmark.mjs"
   }
 }

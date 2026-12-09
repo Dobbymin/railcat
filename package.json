@@ -1,6 +1,6 @@
 {
   "name": "railcat",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "private": true,
   "type": "module",
   "description": "Multi-runtime AI agent plugin: idea -> PRD -> MVP -> GitHub issues/PR -> scaffold -> deploy.",

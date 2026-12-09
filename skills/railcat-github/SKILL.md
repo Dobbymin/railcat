@@ -68,6 +68,7 @@ Do this when `.github/ISSUE_TEMPLATE/feature.md` is missing. First show the user
      -F enforce_admins=false -F required_pull_request_reviews=null -F restrictions=null
    ```
    Use one `contexts[]` line per entry in `github.requiredChecks`.
+   If the check returns HTTP 403 with "Upgrade to GitHub Pro or make this repository public", protection is unavailable on this plan (private repo, free plan). Tell the user once, skip this step and step 5, and record `github.branchProtection: unavailable` in `.railcat/config.yaml`. Section 4-4 then uses the local check gate.
 5. Auto-merge. If `gh api repos/{owner}/{repo} --jq .allow_auto_merge` is false, ask before running `gh repo edit --enable-auto-merge`.
 
 Commit setup files via the normal flow (issue → branch → PR). MUST NOT commit them to the default branch directly.
@@ -130,7 +131,9 @@ Run on the issue branch.
    - `github.autoMerge` is `true`.
    - Branch protection on the default branch lists every `github.requiredChecks` entry as a required status check.
    If either fails, do not auto-merge: tell the user which condition failed and ask "PR #M을 squash merge할까요?".
+   Exception — protection unavailable: if the protection API returns the plan-limit 403 (or `github.branchProtection: unavailable` is set), replace the second condition with the local check gate: run `gh pr checks <M> --watch`, then `gh pr checks <M> --json name,bucket`. Every `github.requiredChecks` entry MUST appear with `bucket` = `pass`. Any entry missing, failing, or cancelled → no merge (go to step 6, or ask the user if the check never ran). Any other 403/401/404 or network error is not this exception: stop and ask.
 5. Merge: `gh pr merge <M> --squash --auto --delete-branch`. `--auto` waits for required checks; GitHub merges when they pass.
+   Local check gate: merge only after it passes, with `gh pr merge <M> --squash --delete-branch --match-head-commit <sha the checks ran on>` (no `--auto`), so a push after the checks cannot slip in.
 6. CI fails → read `gh run view <id> --log-failed`, fix on the same branch, push. MUST NOT bypass checks or merge with failing checks.
 7. After merge: `git switch <default> && git pull`, delete the local branch, confirm issue `N` is closed.
    - Parallel mode (worker): skip this step; the orchestrator cleans up (section 6).

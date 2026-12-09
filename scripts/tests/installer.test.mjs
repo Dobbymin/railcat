@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { listSkills, MANIFEST_FILE, MARKER_FILE, resolveDestDir, runInstaller } from "../install.mjs";
+import { listSkills, MANIFEST_FILE, MARKER_FILE, REPO_ROOT, resolveDestDir, runInstaller, VERSION } from "../install.mjs";
 
 describe("install.mjs", () => {
   it("lists all 5 railcat skills", () => {
@@ -58,6 +58,29 @@ describe("install.mjs", () => {
       runInstaller({ dest: tmp, uninstall: true });
       assert.equal(fs.existsSync(path.join(tmp, "railcat-scaffold")), false);
       assert.equal(fs.existsSync(path.join(tmp, "railcat-deploy")), false);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("matches package.json version", () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
+    assert.equal(VERSION, pkg.version);
+  });
+
+  it("removes stale symlink manifest when switching to --copy", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-inst-switch-"));
+    try {
+      runInstaller({ dest: tmp });
+      assert.equal(fs.existsSync(path.join(tmp, MANIFEST_FILE)), true);
+
+      runInstaller({ dest: tmp, copy: true });
+      assert.equal(fs.existsSync(path.join(tmp, MANIFEST_FILE)), false);
+      assert.equal(fs.lstatSync(path.join(tmp, "railcat")).isSymbolicLink(), false);
+      assert.equal(fs.existsSync(path.join(tmp, "railcat", MARKER_FILE)), true);
+
+      runInstaller({ dest: tmp, uninstall: true });
+      assert.equal(fs.existsSync(path.join(tmp, "railcat")), false);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

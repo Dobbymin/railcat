@@ -21,7 +21,7 @@ Run these stages in order when starting from scratch or running `/railcat:init`:
 4. **PRD** — `railcat-docs` Stage B (`docs/prd.md`).
 5. **MVP** — `railcat-docs` Stage C (`docs/mvp.md`).
 6. **GitHub issues** — `railcat-github` skill sections 0, 1, 2.
-7. **Scaffold** — `railcat-scaffold` skill, only on an empty repo. When the repo already has code, skip scaffolding with a note and ask: `"기존 레포에 railcat 에이전트 규칙(\`AGENTS.md\`, \`docs/conventions/\`)을 추가할까요? (프론트엔드 / 백엔드 / 둘 다 / 안 함)"`. On yes, append the matching `skills/railcat-scaffold/templates/{frontend,backend/nest}/agents/AGENTS.railcat.md` to `AGENTS.md`, copy its `docs/conventions/`, and ensure `CLAUDE.md` contains `@AGENTS.md`, through the `railcat-github` flow.
+7. **Scaffold** — `railcat-scaffold` skill, only on an empty repo. When the repo already has code, skip scaffolding with a note and ask: `"기존 레포에 railcat 에이전트 규칙(\`AGENTS.md\`, \`docs/conventions/\`)을 추가할까요? (프론트엔드 / 백엔드 / 둘 다 / 안 함)"`. On yes, create a setup issue (e.g. `[chore] railcat 에이전트 규칙 추가`, label `chore`, ask first) and branch via `railcat-github`: append `<railcat-scaffold skill dir>/templates/{frontend,backend/nest}/agents/AGENTS.railcat.md` to the matching `AGENTS.md` (for monorepos with both, put `templates/monorepo/AGENTS.md` at root and each app's `AGENTS.railcat.md` in its app dir), copy `<railcat-scaffold skill dir>/templates/{frontend,backend/nest}/agents/docs/conventions/` into `docs/conventions/`, and ensure `CLAUDE.md` contains `@AGENTS.md`, then merge via PR.
 8. **Deploy setup** — `railcat-deploy` skill sections 2–3. Ask first; skip when the user wants to deploy later.
 9. **Implementation** — ask: `"모든 이슈를 병렬로 구현을 시작할까요?"`. On yes, run `railcat-github` section 6 (uses native worktree subagents, manual worktrees, or sequential DAG execution depending on runtime). On no, skip.
 
@@ -36,14 +36,14 @@ Rules:
 |---|---|---|
 | Idea, PRD, MVP (`/railcat:idea`, `/railcat:prd`, `/railcat:mvp`) | `railcat-docs` | Stage A / B / C |
 | Create issues (`/railcat:issues`) | `railcat-github` | Sections 0, 1, 2 |
-| Work on issue `#N` (`/railcat:work #N`) | `railcat-github` | Section 3 |
-| Work all open issues (`/railcat:work all`) | `railcat-github` | Section 6 |
-| Open/merge PR (`/railcat:pr`) | `railcat-github` | Section 4 |
+| Work on issue `#N` (`/railcat:work #N`) | `railcat-github` | Sections 0, 3 |
+| Work all open issues (`/railcat:work all`) | `railcat-github` | Sections 0, 6 |
+| Open/merge PR (`/railcat:pr`) | `railcat-github` | Sections 0, 4 |
 | Scaffold FE / BE / monorepo (`/railcat:scaffold`) | `railcat-scaffold` | Sections 1–9 |
-| Deploy setup / run / status (`/railcat:deploy`) | `railcat-deploy` | Sections 1–5 |
+| Deploy setup / run / status (`/railcat:deploy`) | `railcat-deploy` | Sections 0–7 |
 
 ## Runtime portability & safety
 
 - **Hooks available (Claude Code, Antigravity, Cursor)**: `PreToolUse` (`hooks/guard-bash.mjs`) deterministically blocks direct `main`/`master` commits & pushes, `--force`, `--no-verify`, and destructive `docker` volume prunes.
-- **Hooks unavailable (Codex, Hermes Agent, CLI-only skills)**: Enforce the `MUST NOT` tables in `railcat-github` and `railcat-deploy` strictly in agent reasoning, and rely on `lefthook` git hooks for pre-commit checks.
+- **Hooks unavailable (Codex, Hermes Agent, CLI-only skills)**: Enforce the `MUST NOT` tables in `railcat-github` and `railcat-deploy` strictly in agent reasoning, and rely on `lefthook` (or the existing repo's pre-commit/lint scripts) for pre-commit checks. Never commit `docs/` or `.railcat/` directly to `main`/`master` once an initial commit exists.
 - **Interaction**: Use the host runtime's native question tool when available, or ask directly in concise Korean prose.

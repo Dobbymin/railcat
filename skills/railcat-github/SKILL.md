@@ -57,8 +57,8 @@ Do this when `.github/ISSUE_TEMPLATE/feature.md` is missing. First show the user
    | `LOW` | `0E8A16` |
 
    Labels have no prefix (`fix`, not `type:fix`).
-3. Ask once: "GitHub 기본 라벨(`bug`, `enhancement` 등)을 삭제할까요?" Delete only on yes. Record the answer in `.railcat/config.yaml` as `github.defaultLabelsAsked: true`.
-4. Branch protection. Check with `gh api repos/{owner}/{repo}/branches/{default}/protection`. If required status checks are missing, show the user this command and run it only on yes:
+3. If `github.defaultLabelsAsked` is not `true` in `.railcat/config.yaml`, ask once: "GitHub 기본 라벨(`bug`, `enhancement` 등)을 삭제할까요?" Delete only on yes. Record `github.defaultLabelsAsked: true` in `.railcat/config.yaml`.
+4. Branch protection. Check with `gh api repos/{owner}/{repo}/branches/{default}/protection`. If existing protection exists, warn before changing reviews/restrictions; if required status checks are missing, show the user this command and run it only on yes:
    ```bash
    gh api -X PUT repos/{owner}/{repo}/branches/{default}/protection \
      -F 'required_status_checks[strict]=true' \
@@ -135,6 +135,17 @@ Run on the issue branch.
 7. After merge: `git switch <default> && git pull`, delete the local branch, confirm issue `N` is closed.
    - Parallel mode (worker): skip this step; the orchestrator cleans up (section 6).
 
+## 5. MUST NOT
+
+| Action | Reason |
+|---|---|
+| Commit or push to the default branch | Every change goes through a PR |
+| `git push --force` / `-f`, `--no-verify` | Destroys history / skips checks |
+| Create issues, labels, protection rules without the user's yes | Outward-facing writes |
+| Merge with failing or missing required checks | Breaks the auto-merge safety contract |
+| Run parallel mode without the section 4-4 merge gate | Waves depend on auto-merge |
+| Ask for or print tokens | Secrets stay out of chat |
+
 ## 6. `/railcat:work all` — parallel implementation
 
 Run from the main checkout. Choose the execution mode matching the current runtime's capabilities:
@@ -142,7 +153,7 @@ Run from the main checkout. Choose the execution mode matching the current runti
 | Tier | Runtime capability | Worker isolation & dispatch |
 |---|---|---|
 | 1 | Native worktree subagent (e.g., Claude Code `railcat:railcat-worker` with `isolation: worktree`) | Launch up to `P` background workers (`issue #N`). |
-| 2 | General subagent without built-in worktree isolation (e.g., Antigravity `invoke_subagent`, Codex CLI multi-agent `spawn_agent`) | Orchestrator runs `git worktree add ../<repo>-wt-<N> -b <type>/<N>-<slug>` (or `Workspace: "share"`/`"branch"`), then launches up to `P` subagents passing both `issue #N` and `worktree: <absolute path>`. |
+| 2 | General subagent without built-in worktree isolation (e.g., Antigravity `invoke_subagent`, Codex CLI multi-agent `spawn_agent`) | Orchestrator runs `git worktree add ../<repo>-wt-<N> -b <type>/<N>-<slug>` (or `Workspace: "share"`/`"branch"`), then launches up to `P` subagents passing `issue #N`, `worktree: <absolute path>`, and section 5 `MUST NOT` rules. |
 | 3 | Single-agent runtime or subagents disabled (e.g., single-agent Hermes / CLI session) | Execute ready issues sequentially in dependency DAG order (`sections 3` → `4`), waiting for CI/merge before starting the next issue. |
 
 1. Preconditions — stop with the reason when one fails:
@@ -157,14 +168,3 @@ Run from the main checkout. Choose the execution mode matching the current runti
    - `pending` → check `gh pr view <M> --json state` later; treat it as `merged` once merged.
 6. When no worker is running and no issue is ready: collect every 후속 이슈 후보, show them, and create them via section 4-2 only on yes. New follow-up issues are not started automatically; list them in the report.
 7. Report a table: issue, status (`merged` / `blocked` / `pending`), PR, reason. Point to `/railcat:work #N` for blocked issues; their worktrees are kept.
-
-## 5. MUST NOT
-
-| Action | Reason |
-|---|---|
-| Commit or push to the default branch | Every change goes through a PR |
-| `git push --force` / `-f`, `--no-verify` | Destroys history / skips checks |
-| Create issues, labels, protection rules without the user's yes | Outward-facing writes |
-| Merge with failing or missing required checks | Breaks the auto-merge safety contract |
-| Run parallel mode without the section 4-4 merge gate | Waves depend on auto-merge |
-| Ask for or print tokens | Secrets stay out of chat |

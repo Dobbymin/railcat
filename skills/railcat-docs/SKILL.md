@@ -101,8 +101,8 @@ When a stage settles an architecture decision with real trade-offs, write an ADR
 
 After writing each document:
 1. Show the user a short summary: path, section list, open items.
-2. Ask: "이 문서를 승인할까요?"
+2. Ask: "이 문서를 승인할까요?" and end your turn to wait for explicit user approval.
 3. On approval set `status: approved`. On change requests edit, bump nothing, ask again.
 4. MUST NOT start the next stage before approval.
 
-Editing an approved document: bump `version`, set `status: draft`, re-run the gate. Downstream documents built from the old version SHOULD be re-checked.
+Resuming a `status: draft` document: do not overwrite it silently; ask whether to review/approve the existing draft or revise it. Editing an approved document: bump `version`, set `status: draft`, re-run the gate. Downstream documents built from the old version SHOULD be re-checked.

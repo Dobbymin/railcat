@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, "..");
 export const SKILLS_ROOT = path.join(REPO_ROOT, "skills");
 export const PLUGIN_NAME = "railcat";
-export const VERSION = "0.8.0";
+export const VERSION = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8")).version;
 export const MANIFEST_FILE = ".railcat-install-manifest";
 export const MARKER_FILE = ".railcat-script-managed";
 
@@ -165,14 +165,19 @@ export function runInstaller(rawOpts) {
     }
   }
 
-  if (!rawOpts.copy && !rawOpts.dryRun) {
-    const manifest = {
-      plugin: PLUGIN_NAME,
-      version: VERSION,
-      mode: "symlink",
-      skills,
-    };
-    fs.writeFileSync(path.join(destDir, MANIFEST_FILE), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  if (!rawOpts.dryRun) {
+    const manifestPath = path.join(destDir, MANIFEST_FILE);
+    if (rawOpts.copy) {
+      fs.rmSync(manifestPath, { force: true });
+    } else {
+      const manifest = {
+        plugin: PLUGIN_NAME,
+        version: VERSION,
+        mode: "symlink",
+        skills,
+      };
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+    }
   }
 
   return { destDir, skills, actions };

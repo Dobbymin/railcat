@@ -38,9 +38,21 @@ export function extractPayload(rawInput) {
   }
 }
 
+function resolveGitCwd(cmd, cwd) {
+  const match = cmd.match(/\bgit\s+-C\s+(?:"([^"]+)"|'([^']+)'|(\S+))/);
+  const target = match?.[1] ?? match?.[2] ?? match?.[3];
+  if (!target) return cwd;
+  const resolved = path.resolve(cwd, target);
+  if (fs.existsSync(resolved) && fs.statSync(resolved).isDirectory()) {
+    return resolved;
+  }
+  return cwd;
+}
+
 export function evaluateGuard({ command, cwd = process.cwd() }) {
   const cmd = String(command ?? "");
   const has = (pattern) => pattern.test(cmd);
+  const gitCwd = resolveGitCwd(cmd, cwd);
 
   if (has(/--no-verify|git[^;&|]* commit[^;&|]* -n( |$)/)) {
     return { blocked: true, reason: "--no-verify 금지. git hook 실패 원인을 고친 뒤 다시 커밋하세요." };
@@ -49,14 +61,14 @@ export function evaluateGuard({ command, cwd = process.cwd() }) {
     return { blocked: true, reason: "force push 금지." };
   }
 
-  const branch = runGit(["branch", "--show-current"], cwd) ?? "";
+  const branch = runGit(["branch", "--show-current"], gitCwd) ?? "";
   let onMain = branch === "main" || branch === "master";
 
   // First push (exactly 1 commit, no origin remote refs yet) is the only allowed default-branch push
   let firstPush = false;
   if (has(/git[^;&|]* push/)) {
-    const revCount = runGit(["rev-list", "--count", "HEAD"], cwd);
-    const originRefs = runGit(["for-each-ref", "refs/remotes/origin"], cwd);
+    const revCount = runGit(["rev-list", "--count", "HEAD"], gitCwd);
+    const originRefs = runGit(["for-each-ref", "refs/remotes/origin"], gitCwd);
     if (revCount === "1" && originRefs === "") {
       firstPush = true;
     }
@@ -70,7 +82,7 @@ export function evaluateGuard({ command, cwd = process.cwd() }) {
   }
 
   // First commit in an empty repo is the only allowed default-branch commit
-  if (runGit(["rev-parse", "--verify", "-q", "HEAD"], cwd) === null) {
+  if (runGit(["rev-parse", "--verify", "-q", "HEAD"], gitCwd) === null) {
     onMain = false;
   }
   if (onMain && has(/git[^;&|]* commit/)) {

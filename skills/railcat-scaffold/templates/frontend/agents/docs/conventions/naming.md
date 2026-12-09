@@ -18,3 +18,18 @@ updated: YYYY-MM-DD
 | Types | `<name>.types.ts` | `PascalCase` | `user.types.ts` → `User` |
 | Test | `<file>.test.ts(x)` | — | `format-date.test.ts` |
 | Slice / folder | `kebab-case` | — | `src/features/user-profile/` |
+
+## Exports
+- Screens `src/{pages,views}/**/<Name>Page.tsx`: `export default function <Name>Page() {}`. Their `index.ts` re-exports by name: `export { default as <Name>Page } from "./<Name>Page"`.
+- Next route files in root `app/` default-export (framework requirement).
+- Everything else: named export (`export const LoginForm = () => {}`). `pnpm lint` fails on other default exports.
+
+## Events vs functions
+| Kind | Means | Name | Example |
+|---|---|---|---|
+| Event prop | Something happened inside the component | `on` + what happened | `onClose`, `onSubmit` |
+| Event handler | Reacts to an event | `handle` + event | `handleModalClose` |
+| Function | Does work | verb phrase | `closeModal`, `logout` |
+
+- A component calls `on*` props only after the thing happened. MUST NOT name an action prop `on*` (`onClick={onClose}` that closes is a function, name it `close`).
+- Pass handlers, not raw actions, when the caller reacts: `<Modal onClose={handleModalClose} />`.

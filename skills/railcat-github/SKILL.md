@@ -102,6 +102,11 @@ Precondition: `<docs>/mvp.md` has `status: approved`. Otherwise stop and point t
    - `slug` = English kebab-case summary of the title, at most 4 words. Example: issue #12 "대시보드 UI 구현" → `feat/12-dashboard-ui`.
 3. `git fetch origin && git switch -c <branch> origin/<default>`. If the branch exists, switch to it.
 4. Implement against the issue's 작업 범위 and 완료 조건. MUST NOT touch files outside 관련 파일 without saying why.
+   - **Assumptions**: State them before coding. If the issue reads more than one way, ask; never pick silently. Parallel mode (worker): pick the most conservative reading inside 작업 범위 and record it under `가정` in the PR body; if the reading changes 작업 범위 or has an outward effect, stop and report `failed`.
+   - **Simplicity**: Only what the issue asks. No options, interfaces, or config "for later"; no error handling for impossible cases. Extracting a function or hook that separates mixed abstraction levels in code you are writing is allowed.
+   - **Surgical**: Do not reformat, rename, or refactor code the issue does not need. In an existing file, match that file's style; new files follow `docs/conventions/`. Never rewrite files only to match conventions; note the mismatch under 남은 작업. Remove only what your change made unused.
+   - **Scope**: A simpler approach that changes 작업 범위 goes to 남은 작업 / 후속 이슈 후보, not into this branch.
+   - **Verify**: Turn each 완료 조건 into a check you run. `bug` issues: commit a failing regression test before the fix.
 5. Commit per logical unit:
    - Before each commit, review `git diff --staged` yourself. Check:
      1. Changes outside the issue's 작업 범위 or 관련 파일
@@ -124,7 +129,7 @@ Run on the issue branch.
    - Create a follow-up issue (same type label, same parent via `addSubIssue`, body references `#N`).
    - Show the list to the user first and create only on yes.
    - Parallel mode (worker): create nothing; list the items under 남은 작업 in the PR body and return them as 후속 이슈 후보.
-3. Create the PR with `pull_request_template.md` sections: 요약 / 관련 이슈 (`Closes #N`) / 변경 사항 / 검증 (commands actually run and their result) / 남은 작업 (follow-up links or "없음") / 스크린샷.
+3. Create the PR with `pull_request_template.md` sections: 요약 / 관련 이슈 (`Closes #N`) / 변경 사항 / 검증 (commands actually run and their result) / 가정 (or "없음") / 남은 작업 (follow-up links or "없음") / 스크린샷.
    - Title = the main commit subject.
 4. Merge gate — all MUST hold for automatic merge:
    - `github.autoMerge` is `true`.

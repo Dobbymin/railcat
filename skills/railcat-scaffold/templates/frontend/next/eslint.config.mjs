@@ -18,4 +18,16 @@ export default defineConfig([
     },
     rules: boundariesRules,
   },
+  {
+    // Named exports only; screens in the pages/views layer are the one default export.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/{pages,views}/**/*Page.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "ExportDefaultDeclaration", message: "Use a named export. Only src/{pages,views}/**/*Page.tsx default-exports." },
+        { selector: "ExportSpecifier[exported.name='default']", message: "Use a named export. Only src/{pages,views}/**/*Page.tsx default-exports." },
+      ],
+    },
+  },
 ])

@@ -16,7 +16,8 @@ Done means all five pass. Git `pre-commit` (lefthook) runs eslint, prettier, typ
 ## MUST
 - Follow `docs/conventions/architecture.md` (layers, slices, public API) and `docs/conventions/naming.md`.
 - Import other slices only through their `index.ts` using the `@/` alias: `@/features/auth`, never `@/features/auth/api/login`.
-- Use named exports (`export const HomePage = () => …`). Next route files re-export: `export { HomePage as default } from "@/views/home"`.
+- Use named exports (`export const LoginForm = () => …`). Only screens `src/{pages,views}/**/*Page.tsx` use `export default function`; Next route files re-export: `export { HomePage as default } from "@/views/home"`.
+- Name event props `on` + what happened, handlers `handle` + event, functions with a verb (`docs/conventions/naming.md`).
 - Add shadcn components with `pnpm dlx shadcn@latest add <name>`; they land in `src/shared/ui/`. Re-export them from `src/shared/ui/index.ts`.
 - Put local env values in `.env.local`; add every new key to `.env.example` without its value.
 

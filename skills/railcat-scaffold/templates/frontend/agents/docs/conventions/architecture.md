@@ -2,13 +2,13 @@
 type: convention
 status: approved
 version: 1
-related: [eslint.boundaries.js]
+related: [oxlint.boundaries.js]
 updated: YYYY-MM-DD
 ---
 
 # Architecture
 
-Source of truth for layer order: `LAYERS` in `eslint.boundaries.js`.
+Source of truth for layer order: `LAYERS` in `oxlint.boundaries.js`.
 
 | Structure | Layers (top → bottom) |
 |---|---|

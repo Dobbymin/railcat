@@ -1,6 +1,6 @@
 ---
 name: railcat-scaffold
-description: Scaffold a new railcat project — frontend (React + Vite or Next.js App Router, Tailwind v4 + shadcn/ui, 4-layer or FSD) or backend (NestJS feature-module, PostgreSQL + Prisma), with eslint-plugin-boundaries, prettier, lefthook, tests, agent rules, and DESIGN.md. Use when the user runs /railcat:scaffold or asks to create or set up the frontend or backend of a new project.
+description: Scaffold a new railcat project — frontend (React + Vite or Next.js App Router, Tailwind v4 + shadcn/ui, 4-layer or FSD) or backend (NestJS feature-module, PostgreSQL + Prisma), with oxlint (type-aware + layer boundaries), prettier, lefthook, tests, agent rules, and DESIGN.md. Use when the user runs /railcat:scaffold or asks to create or set up the frontend or backend of a new project.
 ---
 
 # railcat-scaffold
@@ -54,7 +54,7 @@ bash <this skill dir>/scripts/scaffold-frontend.sh <vite|next> <four-layer|fsd> 
 `vite-react` → `vite`. The script:
 1. Runs `pnpm dlx shadcn@latest init -t <vite|next> -b radix -p nova` in a temp dir and copies the result in.
 2. Moves shadcn output into layers: `src/shared/ui/`, `src/shared/lib/utils.ts`, theme provider → `src/app/providers/`.
-3. Copies the overlay: eslint (+ `eslint.boundaries.js` with the right `LAYERS`), prettier (+ `@trivago/prettier-plugin-sort-imports`), `lefthook.yml`, Vitest, Playwright smoke test, `.env.example`, `AGENTS.md` rules, `CLAUDE.md`, `docs/conventions/`.
+3. Replaces eslint with oxlint: `oxlint.config.ts` + `oxlint.boundaries.js` with the right `LAYERS` (typescript-eslint does not support TypeScript 7). Copies the overlay: prettier (+ `@trivago/prettier-plugin-sort-imports`), `lefthook.yml`, Vitest, Playwright smoke test, `.env.example`, `AGENTS.md` rules, `CLAUDE.md`, `docs/conventions/`.
 4. Adds scripts `typecheck`, `test`, `e2e`, `format`, `prepare`; pins `packageManager` and `.nvmrc` (current Node LTS major).
 5. Appends `.env.local`, `playwright-report/`, `test-results/` to `.gitignore`.
 
@@ -77,7 +77,7 @@ MUST NOT change global git config.
    ```bash
    pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e
    ```
-3. Boundary check: create `src/shared/lib/__boundary-check.ts` with `import { HomePage } from "@/<pages|views>/home"`, run `pnpm lint`, confirm it fails with `boundaries/dependencies`, delete the file.
+3. Boundary check: create `src/shared/lib/__boundary-check.ts` with `import { HomePage } from "@/<pages|views>/home"`, run `pnpm lint`, confirm it fails with `no-restricted-imports` (`boundaries:` message), delete the file.
 4. Any failure → fix before committing. MUST NOT weaken lint rules to pass.
 
 ## 5. CI and checks
@@ -104,7 +104,7 @@ UI quality filter (all values): recommend antislop in During mode — `npx antis
 For choices outside Tier 1:
 1. Run the official CLI for the choice (e.g. `pnpm create vite@latest . --template react-ts`, `pnpm create next-app@latest .`, `npm create vite@latest`) without shadcn.
 2. Apply only the common layer: copy `templates/frontend/agents/` rules (`AGENTS.md` append, `docs/conventions/`), `lefthook.yml`, `.env.example`, `.gitignore` entries.
-3. `conventional` structure: `src/{routes,pages,components,hooks,apis,libs,utils,providers}`; skip `eslint-plugin-boundaries`.
+3. `conventional` structure: `src/{routes,pages,components,hooks,apis,libs,utils,providers}`; skip `oxlint.boundaries.js`.
 4. Tell the user which railcat checks are missing compared with Tier 1.
 
 ## 8. Backend (NestJS, Tier 1)
@@ -116,13 +116,13 @@ bash <this skill dir>/scripts/scaffold-backend.sh .
 The script:
 1. Runs `pnpm dlx @nestjs/cli@latest new` (NestJS defaults: ESM, Vitest) in a temp dir and copies it in.
 2. Replaces the sample app with `src/core/config` (Zod env validation via `@nestjs/config`), `src/core/database` (`PrismaService` with `@prisma/adapter-pg`), `src/modules/health` (`GET /api/health` → `{"status":"UP"}`, 503 `{"status":"DOWN"}` when the DB fails).
-3. Swaps oxlint for eslint + `eslint-plugin-boundaries` (`eslint.boundaries.js`), adds prettier sort-imports, lefthook, `prisma.config.ts` + `prisma/schema.prisma` (client generated into `src/core/database/generated/`, gitignored, regenerated on `postinstall`).
+3. Replaces Nest's `.oxlintrc.json` with `oxlint.config.ts` (type-aware, module boundaries), adds prettier sort-imports, lefthook, `prisma.config.ts` + `prisma/schema.prisma` (client generated into `src/core/database/generated/`, gitignored, regenerated on `postinstall`).
 4. Appends railcat rules to `AGENTS.md`, writes `docs/conventions/nestjs.md`, `.env.example`, `.nvmrc`, `packageManager`.
 
 Then:
 1. Handle the git hook warning as in section 3.
 2. Verify: `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e`. Unit and e2e tests need no database (`PrismaService` is mocked; Vitest sets a dummy `DATABASE_URL`).
-3. Boundary check: create `src/common/__boundary-check.ts` importing `../modules/health/health.service.js`, run `pnpm lint`, confirm `boundaries/dependencies` fails, delete it.
+3. Boundary check: create `src/common/__boundary-check.ts` importing `../modules/health/health.service.js`, run `pnpm lint`, confirm `no-restricted-imports` fails, delete it.
 4. Optional live check (ask first; needs Docker): `docker run -d --name app-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17`, copy `.env.example` to `.env.local`, `pnpm build && pnpm start:prod`, `curl localhost:3000/api/health` → `{"status":"UP"}`.
 5. CI: add `e2e` to the matrix and `github.requiredChecks` (section 5). The template skips Playwright install when `playwright.config.ts` is absent.
 6. Commit `chore: BE 프로젝트 생성 (#N)` and continue with `/railcat:pr`.
@@ -140,7 +140,7 @@ The script:
 2. Creates `packages/shared` (`@<project>/shared`): zod schemas + types, compiled to `dist/` (`tsc`). Turbo builds it before dependent tasks (`dependsOn: ["^build"]`).
 3. Runs the frontend and backend scripts in monorepo mode (`RAILCAT_MONOREPO=1`) into `apps/frontend` (`@<project>/frontend`) and `apps/backend` (`@<project>/backend`). Apps get no lockfile, workspace file, lefthook, or `.nvmrc` of their own.
 4. Wires the shared schema: backend `HealthService.check()` returns `HealthResponse`; frontend `src/shared/api/health.ts` parses with `healthResponseSchema`.
-5. Writes a root `lefthook.yml` with per-app jobs (`root: apps/<app>/`): eslint, prettier, typecheck.
+5. Writes a root `lefthook.yml` with per-app jobs (`root: apps/<app>/`): oxlint, prettier, typecheck.
 
 Then:
 1. Handle the git hook warning as in section 3.

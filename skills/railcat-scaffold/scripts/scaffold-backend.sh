@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: scaffold-backend.sh <target-dir>
 # RAILCAT_MONOREPO=1: app only (no lockfile, workspace file, lefthook, .nvmrc); the monorepo root owns those.
-# Tier 1 backend: official CLI (nest new) + railcat overlay (feature-module, PostgreSQL + Prisma, eslint boundaries).
+# Tier 1 backend: official CLI (nest new) + railcat overlay (feature-module, PostgreSQL + Prisma, oxlint boundaries).
 set -euo pipefail
 target=$1
 mono=${RAILCAT_MONOREPO:-}
@@ -20,7 +20,7 @@ rm -rf "$tmp/app/node_modules"
 cp -R "$tmp/app/." "$target/"
 cd "$target"
 
-# 2. replace the sample app with the railcat structure; oxlint → eslint (boundaries)
+# 2. replace the sample app with the railcat structure; .oxlintrc.json → oxlint.config.ts (boundaries)
 rm -f src/app.controller.ts src/app.controller.spec.ts src/app.service.ts test/app.e2e-spec.ts .oxlintrc.json
 rsync -a --exclude agents "$T/backend/nest/" .
 [ -z "$mono" ] && cp "$T/git/lefthook.yml" .
@@ -31,11 +31,9 @@ sed "s/YYYY-MM-DD/$(date +%F)/" "$T/backend/nest/agents/docs/conventions/nestjs.
 
 # 3. dependencies and scripts (pnpm 11+ blocks build scripts unless allowed)
 [ -z "$mono" ] && printf 'allowBuilds:\n  lefthook: true\n  prisma: true\n  "@prisma/engines": true\n' >> pnpm-workspace.yaml
-pnpm remove oxlint oxlint-tsgolint >/dev/null 2>&1 || npm pkg delete devDependencies.oxlint devDependencies.oxlint-tsgolint
 pnpm add @nestjs/config zod @prisma/client@7 @prisma/adapter-pg@7 prisma@7  # prisma CLI is a runtime dep: the container runs `prisma migrate deploy`
-pnpm add -D eslint @eslint/js typescript-eslint globals eslint-plugin-boundaries \
-  eslint-import-resolver-typescript @trivago/prettier-plugin-sort-imports
-npm pkg set scripts.lint="eslint ." scripts.typecheck="tsc --noEmit" scripts.e2e="vitest run --config ./vitest.config.e2e.ts" \
+pnpm add -D oxlint@latest oxlint-tsgolint@latest @trivago/prettier-plugin-sort-imports  # Nest pins an older oxlint; oxlint.config.ts needs a recent one
+npm pkg set scripts.lint="oxlint" scripts.typecheck="tsc --noEmit" scripts.e2e="vitest run --config ./vitest.config.e2e.ts" \
   scripts.postinstall="prisma generate" scripts.format="prettier --write ."
 if [ -z "$mono" ]; then
   pnpm add -D lefthook

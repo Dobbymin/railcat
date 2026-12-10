@@ -35,12 +35,12 @@ pnpm --filter "@$project/shared" add zod
 pnpm --filter "@$project/shared" add -D typescript
 
 # 3. apps (monorepo mode: no own lockfile/workspace/lefthook/.nvmrc)
-hook_jobs() { # <app> <eslint-glob> <prettier-glob>
+hook_jobs() { # <app> <oxlint-glob> <prettier-glob>
   cat <<YAML
-    - name: $1-eslint
+    - name: $1-oxlint
       root: apps/$1/
       glob: "$2"
-      run: pnpm exec eslint --max-warnings=0 {staged_files}
+      run: pnpm exec oxlint --max-warnings=0 {staged_files}
     - name: $1-prettier
       root: apps/$1/
       glob: "$3"

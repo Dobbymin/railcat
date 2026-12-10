@@ -238,12 +238,12 @@ try {
   run("pnpm", ["test"], { cwd: workDir });
   run("pnpm", ["build"], { cwd: workDir });
 
-  // Boundary check: shared -> pages MUST fail eslint
+  // Boundary check: shared -> pages MUST fail oxlint
   const boundaryFile = path.join(workDir, "apps", "frontend", "src", "shared", "lib", "__boundary-check.ts");
   fs.writeFileSync(boundaryFile, 'export { HomePage } from "@/pages/home";\n');
   const boundaryRes = runRaw("pnpm", ["--filter", `@${repoName}/frontend`, "lint"], { cwd: workDir });
   fs.rmSync(boundaryFile, { force: true });
-  assert.notEqual(boundaryRes.status, 0, "Boundary check MUST fail eslint");
+  assert.notEqual(boundaryRes.status, 0, "Boundary check MUST fail oxlint");
   assert.match(boundaryRes.stdout + boundaryRes.stderr, /boundaries\/dependencies/);
   run("pnpm", ["lint"], { cwd: workDir });
   console.log("PASS: Monorepo scaffold lint/typecheck/test/build + boundary check");

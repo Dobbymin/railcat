@@ -13,7 +13,7 @@
 | Prisma client | `pnpm prisma generate` (runs on install) |
 | Local DB | `docker run -d --name app-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17` |
 
-Done means lint, typecheck, test, build, e2e pass. Git `pre-commit` (lefthook) runs eslint, prettier, typecheck on staged files.
+Done means lint, typecheck, test, build, e2e pass. Git `pre-commit` (lefthook) runs oxlint, prettier, typecheck on staged files.
 
 ## MUST
 - Follow `docs/conventions/nestjs.md`.
@@ -27,5 +27,5 @@ Done means lint, typecheck, test, build, e2e pass. Git `pre-commit` (lefthook) r
 - Import another module's repository, controller, or DTO. Use the service it exports via DI.
 - Use `forwardRef()`. Break cycles with an orchestration module or `@nestjs/event-emitter`.
 - Write business logic or Prisma queries in a controller.
-- Disable `boundaries/*` rules, commit with `--no-verify`, commit `.env.local`, or print secret values.
+- Weaken the boundaries in `oxlint.config.ts`, commit with `--no-verify`, commit `.env.local`, or print secret values.
 <!-- END:railcat -->

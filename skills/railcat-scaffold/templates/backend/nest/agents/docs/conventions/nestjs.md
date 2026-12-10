@@ -2,7 +2,7 @@
 type: convention
 status: approved
 version: 1
-related: [eslint.boundaries.js]
+related: [oxlint.config.ts]
 updated: YYYY-MM-DD
 ---
 
@@ -29,7 +29,7 @@ Folders are created when first needed. MUST NOT create empty folders in advance.
 | `core` | `core`, `common` |
 | `common` | `common` |
 
-Enforced by `eslint.boundaries.js` (`pnpm lint`).
+Enforced by `oxlint.config.ts` (`pnpm lint`).
 
 ## Responsibilities
 | Unit | MUST | MUST NOT |

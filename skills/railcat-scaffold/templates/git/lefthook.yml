@@ -2,9 +2,9 @@
 pre-commit:
   parallel: true
   jobs:
-    - name: eslint
+    - name: oxlint
       glob: "*.{js,jsx,ts,tsx}"
-      run: pnpm exec eslint --max-warnings=0 {staged_files}
+      run: pnpm exec oxlint --max-warnings=0 {staged_files}
     - name: prettier
       glob: "*.{js,jsx,ts,tsx,json,css,md}"
       run: pnpm exec prettier --write {staged_files}

@@ -11,7 +11,7 @@
 | Build | `pnpm build` |
 | E2E smoke (Playwright, CI) | `pnpm e2e` |
 
-Done means all five pass. Git `pre-commit` (lefthook) runs eslint, prettier, typecheck on staged files.
+Done means all five pass. Git `pre-commit` (lefthook) runs oxlint, prettier, typecheck on staged files.
 
 ## MUST
 - Follow `docs/conventions/architecture.md` (layers, slices, public API) and `docs/conventions/naming.md`.
@@ -22,7 +22,7 @@ Done means all five pass. Git `pre-commit` (lefthook) runs eslint, prettier, typ
 - Put local env values in `.env.local`; add every new key to `.env.example` without its value.
 
 ## MUST NOT
-- Import an upper layer from a lower layer, or one slice from another slice of the same layer. `pnpm lint` fails on it (`boundaries/dependencies`).
-- Disable `boundaries/*` rules, or commit with `--no-verify`.
+- Import an upper layer from a lower layer, or one slice from another slice of the same layer. `pnpm lint` fails on it (`no-restricted-imports`, `boundaries:` message).
+- Weaken `oxlint.boundaries.js` or disable `no-restricted-imports`, or commit with `--no-verify`.
 - Commit `.env.local` or print secret values.
 <!-- END:railcat -->

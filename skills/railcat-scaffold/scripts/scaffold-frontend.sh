@@ -46,7 +46,7 @@ cp -R "$T/common/." .
 cp -R "$T/$stack/." .
 layers="\"app\", \"$layer2\", \"features\", \"shared\""
 [ "$structure" = fsd ] && layers="\"app\", \"$layer2\", \"widgets\", \"features\", \"entities\", \"shared\""
-sed "s/^const LAYERS = .*/const LAYERS = [$layers]/" "$T/structure/eslint.boundaries.js" > eslint.boundaries.js
+sed "s/^const LAYERS = .*/const LAYERS = [$layers]/" "$T/structure/oxlint.boundaries.js" > oxlint.boundaries.js
 for d in features $( [ "$structure" = fsd ] && echo widgets entities ); do mkdir -p "src/$d"; touch "src/$d/.gitkeep"; done
 sed -i.bak 's#"src/index.css"#"'"$( [ "$stack" = vite ] && echo src/index.css || echo app/globals.css )"'"#' .prettierrc && rm .prettierrc.bak
 
@@ -63,9 +63,12 @@ if [ -z "$mono" ]; then
   printf '  lefthook: true\n' >> pnpm-workspace.yaml
 fi
 if [ "$stack" = vite ]; then pnpm add react-router; fi
-pnpm add -D eslint-plugin-boundaries eslint-import-resolver-typescript \
+# eslint → oxlint (typescript-eslint does not support TypeScript 7)
+rm -f eslint.config.*
+node -e 'const fs=require("fs"),p=JSON.parse(fs.readFileSync("package.json"));for(const k of Object.keys(p.devDependencies||{}))if(/eslint|^globals$/.test(k))delete p.devDependencies[k];fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
+pnpm add -D oxlint oxlint-tsgolint \
   @trivago/prettier-plugin-sort-imports vitest @playwright/test
-npm pkg set scripts.test="vitest run" scripts.e2e="playwright test" scripts.e2e:install="playwright install --with-deps chromium" \
+npm pkg set scripts.lint="oxlint" scripts.test="vitest run" scripts.e2e="playwright test" scripts.e2e:install="playwright install --with-deps chromium" \
   scripts.format="prettier --write ."
 if [ -z "$mono" ]; then
   pnpm add -D lefthook

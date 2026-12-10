@@ -1,6 +1,6 @@
 {
   "name": "railcat",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "Idea to PRD to MVP docs, GitHub issue/PR flow, scaffolding, and deploy for AI-agent-driven projects.",
   "contextFileName": "skills/railcat/SKILL.md"
 }

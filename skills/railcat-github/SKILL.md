@@ -160,6 +160,7 @@ Run from the main checkout. Choose the execution mode matching the current runti
 
 | Tier | Runtime capability | Worker isolation & dispatch |
 |---|---|---|
+| 0 | Session spawning (e.g., Claude desktop app `start_session`) | Start one session per issue: `initiation: "user_asked"` (the step 3 yes), `context: "fresh"`, `use_worktree: true`, brief `agents/railcat-worker.md 지침대로 issue #N 처리`. Up to `P` running. The worker's no-asking rule stays; the user can open a session to steer it. |
 | 1 | Native worktree subagent (e.g., Claude Code `railcat:railcat-worker` with `isolation: worktree`) | Launch up to `P` background workers (`issue #N`). |
 | 2 | General subagent without built-in worktree isolation (e.g., Antigravity `invoke_subagent`, Codex CLI multi-agent `spawn_agent`) | Orchestrator runs `git worktree add ../<repo>-wt-<N> -b <type>/<N>-<slug>` (or `Workspace: "share"`/`"branch"`), then launches up to `P` subagents passing `issue #N`, `worktree: <absolute path>`, and section 5 `MUST NOT` rules. |
 | 3 | Single-agent runtime or subagents disabled (e.g., single-agent Hermes / CLI session) | Execute ready issues sequentially in dependency DAG order (`sections 3` → `4`), waiting for CI/merge before starting the next issue. |
@@ -169,10 +170,11 @@ Run from the main checkout. Choose the execution mode matching the current runti
    - The main checkout has no uncommitted changes.
 2. Collect open task issues (`gh issue list --state open`; tasks only, not epics) and each one's 의존 이슈. An issue is ready when every 의존 이슈 is closed.
 3. Show a wave plan table (wave, issue, title, depends-on) and ask once: "N개 이슈를 병렬로 구현하고, CI 통과 시 자동 머지할까요? (동시 최대 P개)". P = `github.parallel`. Start nothing before yes.
-4. Launch ready issues using Tier 1, Tier 2, or Tier 3 above (at most `P` concurrently for Tiers 1–2; 1 at a time for Tier 3). Queue the rest.
-5. When a worker (or sequential issue) returns:
+4. Launch ready issues using the highest available tier above (at most `P` concurrently for Tiers 0–2; 1 at a time for Tier 3). Queue the rest.
+5. When a worker (or sequential issue) returns — Tier 0: when a session's turn-end note arrives, treat the note as a hint only and take the status from `gh pr view <M> --json state` (`MERGED` → `merged`). If notes stop arriving after many automatic continuations, report the running sessions and ask the user to say "계속":
    - `merged` → note the worktree's branches, `git worktree remove <worktree>`, delete those local branches (`git branch -D`), `git pull` in the main checkout, then launch newly ready issues into free slots.
    - `failed` → mark the issue and every issue that depends on it, directly or transitively, as `blocked`. Keep its worktree. Independent issues continue.
    - `pending` → check `gh pr view <M> --json state` later; treat it as `merged` once merged.
 6. When no worker is running and no issue is ready: collect every 후속 이슈 후보, show them, and create them via section 4-2 only on yes. New follow-up issues are not started automatically; list them in the report.
 7. Report a table: issue, status (`merged` / `blocked` / `pending`), PR, reason. Point to `/railcat:work #N` for blocked issues; their worktrees are kept.
+   - Tier 0: add each issue's session link. For blocked issues, point first to continuing in that session, then `/railcat:work #N`. Do not archive sessions automatically; ask once whether to archive the merged ones.

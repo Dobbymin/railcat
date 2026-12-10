@@ -1,7 +1,7 @@
 {
   "name": "railcat",
   "displayName": "Railcat",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "description": "Idea to PRD to MVP docs, GitHub issue/PR flow, scaffolding, and deploy for AI-agent-driven projects.",
   "logo": "assets/railcat-logo.png",
   "category": "Developer Tools",

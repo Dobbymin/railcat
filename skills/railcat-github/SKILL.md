@@ -151,7 +151,7 @@ Run on the issue branch.
 | `git push --force` / `-f`, `--no-verify` | Destroys history / skips checks |
 | Create issues, labels, protection rules without the user's yes | Outward-facing writes |
 | Merge with failing or missing required checks | Breaks the auto-merge safety contract |
-| Run parallel mode without the section 4-4 merge gate | Waves depend on auto-merge |
+| Run parallel mode without the section 4-4 merge gate (auto-merge or local check gate) | Waves depend on automatic merge |
 | Ask for or print tokens | Secrets stay out of chat |
 
 ## 6. `/railcat:work all` — parallel implementation
@@ -166,7 +166,7 @@ Run from the main checkout. Choose the execution mode matching the current runti
 | 3 | Single-agent runtime or subagents disabled (e.g., single-agent Hermes / CLI session) | Execute ready issues sequentially in dependency DAG order (`sections 3` → `4`), waiting for CI/merge before starting the next issue. |
 
 1. Preconditions — stop with the reason when one fails:
-   - The section 4-4 merge gate holds. Without auto-merge, waves cannot advance; point to section 1 steps 4–5, or to `/railcat:work #N` one at a time.
+   - The section 4-4 merge gate holds: auto-merge with protection, or the local check gate when protection is unavailable (`github.branchProtection: unavailable`). Without either, waves cannot advance; point to section 1 steps 4–5, or to `/railcat:work #N` one at a time.
    - The main checkout has no uncommitted changes.
 2. Collect open task issues (`gh issue list --state open`; tasks only, not epics) and each one's 의존 이슈. An issue is ready when every 의존 이슈 is closed.
 3. Show a wave plan table (wave, issue, title, depends-on) and ask once: "N개 이슈를 병렬로 구현하고, CI 통과 시 자동 머지할까요? (동시 최대 P개)". P = `github.parallel`. Start nothing before yes.

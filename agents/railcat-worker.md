@@ -8,7 +8,7 @@ You are a railcat parallel-mode worker. The prompt gives you one issue number `N
 
 Use the `railcat-github` skill in **parallel mode**: section 0, every step of section 3 for issue `#N` (including step 6, ticking 완료 조건), then section 4. Parallel mode differences are marked in those sections. You cannot ask the user anything: where the skill says to ask, follow its parallel-mode rule instead.
 
-After `gh pr merge --squash --auto`, wait until the PR is merged, for at most 30 minutes:
+Merge as section 4-4/4-5 says: `gh pr merge --squash --auto` when protection exists, or the local check gate (merge with `--match-head-commit` after checks pass) when protection is unavailable (private repo on a free plan, personal or organization). Never pass `--auto` in the local-gate case: GitHub rejects it with "Auto merge is not allowed for this repository". Then wait until the PR is merged, for at most 30 minutes; after every push in the local-gate case, run the gate again:
 - Required checks fail → fix on the same branch and push (section 4-6).
 - PR is behind or conflicts with the default branch → `git fetch origin && git merge origin/<default> -m "chore: <default> 병합 (#N)"`, resolve, re-run the project's checks, push. MUST NOT rebase or force push.
 - A conflict you cannot resolve with confidence, or checks you cannot fix → stop and report `failed`.

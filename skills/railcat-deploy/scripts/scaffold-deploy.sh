@@ -7,7 +7,8 @@ case $trigger in on-merge|manual) ;; *) echo "trigger must be on-merge|manual" >
 T="$(cd "$(dirname "$0")/../templates/deploy" && pwd)"
 cd "$dir"
 if [ -f apps/backend/Cargo.toml ]; then be=axum; else be=nest; fi
-if [ -d apps/frontend ]; then has_fe=fe; else has_fe=nofe; fi
+# with apps/desktop (Tauri, GPUI), apps/frontend is the desktop UI: only the server is deployed
+if [ -d apps/frontend ] && [ ! -d apps/desktop ]; then has_fe=fe; else has_fe=nofe; fi
 if [ $be = nest ] && { [ $has_fe = nofe ] || [ ! -d apps/backend ] || [ ! -f turbo.json ]; }; then
   echo "Tier 1 deploy needs a railcat monorepo with apps/frontend and apps/backend, or an axum backend. See railcat-deploy SKILL.md Tier 2." >&2
   exit 1

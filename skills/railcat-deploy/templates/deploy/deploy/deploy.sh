@@ -50,10 +50,9 @@ if ! compose build; then
   restore_previous
   exit 1
 fi
-compose up -d --remove-orphans
 
-# 3. verify
-if healthy; then
+# 3. verify (a failed `up`, e.g. a taken port, rolls back like a failed health check)
+if compose up -d --remove-orphans && healthy; then
   docker container prune -f --filter "label=com.docker.compose.project=$project"
   for img in $images; do docker rmi "$img:previous" >/dev/null 2>&1 || true; done
   docker image prune -f --filter "label=railcat.project=$project"   # old untagged builds; build cache kept
@@ -67,8 +66,7 @@ compose logs --tail=60 backend frontend nginx >&2 || true #@fe
 compose logs --tail=60 backend nginx >&2 || true #@nofe
 restore_previous
 if $rolled; then
-  compose up -d --no-build
-  if healthy; then echo "rollback: previous version is healthy" >&2; else echo "rollback: still unhealthy" >&2; fi
+  if compose up -d --no-build && healthy; then echo "rollback: previous version is healthy" >&2; else echo "rollback: still unhealthy" >&2; fi
 else
   echo "rollback: no previous images (first deploy)" >&2
 fi

@@ -5,7 +5,7 @@ description: Set up and run production deploys for a railcat project — Docker 
 
 # railcat-deploy
 
-Tier 1, deployed to one Linux server with Docker: a railcat Turborepo monorepo (`apps/frontend` Vite or Next, `apps/backend` NestJS + Prisma or axum + sqlx), or a standalone axum server (`apps/backend`, no frontend). Templates live in `templates/deploy/` (relative to this SKILL.md).
+Tier 1, deployed to one Linux server with Docker: a railcat Turborepo monorepo (`apps/frontend` Vite or Next, `apps/backend` NestJS + Prisma or axum + sqlx), or a standalone axum server (`apps/backend`, no frontend). A repo with `apps/desktop` (Tauri or GPUI + axum) deploys the server only, as if it had no frontend: `apps/frontend` there is the desktop UI, which calls an absolute API URL. Templates live in `templates/deploy/` (relative to this SKILL.md).
 
 ## Output language
 
@@ -62,7 +62,7 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 ### How `deploy/deploy.sh` works
 
 1. Tags running images `:latest` → `:previous`.
-2. `docker compose build` → `up -d --remove-orphans`. A failed build restores the tags and leaves running containers untouched.
+2. `docker compose build` → `up -d --remove-orphans`. A failed build restores the tags and leaves running containers untouched. A failed `up` rolls back as in step 5.
 3. Health loop (up to 90 s): `GET /` 200 (only with a frontend) and `GET /api/health` contains `"status":"UP"`.
 4. Healthy → removes `:previous` and this project's dangling images. Build cache is kept for fast rebuilds.
 5. Unhealthy → prints logs, retags `:previous` → `:latest`, `up -d --no-build`, exits 1.

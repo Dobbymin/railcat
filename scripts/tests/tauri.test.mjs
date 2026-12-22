@@ -17,8 +17,7 @@ describe("Tauri scaffold", () => {
       const target = path.join(tmp, "app");
       const run = (...args) => spawnSync("bash", [SCAFFOLD, ...args], { encoding: "utf8" });
       for (const [args, message] of [
-        [["four-layer", "axum", target], /axum' is not supported yet/],
-        [["four-layer", "express", target], /server must be none/],
+        [["four-layer", "express", target], /server must be none\|axum/],
         [["mvc", "none", target], /structure must be/],
         [["four-layer", target], /usage:/],
       ]) {
@@ -28,12 +27,22 @@ describe("Tauri scaffold", () => {
         assert.equal(fs.existsSync(target), false);
       }
       fs.writeFileSync(path.join(tmp, "index.ts"), "");
-      const res = run("fsd", "none", tmp);
-      assert.match(res.stderr, /target is not empty/);
+      for (const server of ["none", "axum"]) {
+        assert.match(run("fsd", server, tmp).stderr, /target is not empty/);
+      }
       assert.deepEqual(fs.readdirSync(tmp), ["index.ts"]);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+
+  it("keeps connect-src last in the CSP and takes the API origin from one file", () => {
+    const dir = "skills/railcat-scaffold/templates/rust/tauri";
+    // api.rs appends the origin to the end of the policy
+    const { csp } = JSON.parse(read(`${dir}/desktop/tauri.conf.json`)).app.security;
+    assert.match(csp.split(";").at(-1).trim(), /^connect-src /);
+    assert.match(read(`${dir}/axum/frontend/.env.production`), /^VITE_API_URL=http:\/\/localhost:3000$/m);
+    assert.match(read(`${dir}/axum/desktop/build.rs`), /frontend\/\.env\.production/);
   });
 
   it("runs macOS and Windows only for desktop apps and never on pull requests", () => {

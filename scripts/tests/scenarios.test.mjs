@@ -22,11 +22,11 @@ function runGuard(payload, cwd) {
   return spawnSync(process.execPath, [GUARD_PATH], { input, cwd, encoding: "utf8" });
 }
 
-function makeFakeMonorepo(feType = "vite", name = "demo-app") {
+function makeFakeMonorepo(feType = "vite", name = "demo-app", packageManager = "bun@1.4.5") {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-scen-mono-"));
   fs.mkdirSync(path.join(dir, "apps", "frontend"), { recursive: true });
   fs.mkdirSync(path.join(dir, "apps", "backend"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name, private: true }, null, 2));
+  fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name, private: true, packageManager }, null, 2));
   fs.writeFileSync(path.join(dir, "turbo.json"), "{}");
   if (feType === "next") {
     fs.writeFileSync(path.join(dir, "apps", "frontend", "next.config.ts"), "export default {};\n");
@@ -135,6 +135,19 @@ describe("S1/S2: Deploy scaffold combinations", () => {
       });
     }
   }
+
+  it("rejects a monorepo that does not use bun without writing files", () => {
+    const dir = makeFakeMonorepo("vite", "pnpm-app", "pnpm@11.0.0");
+    try {
+      const script = path.join(DEPLOY_DIR, "scripts", "scaffold-deploy.sh");
+      const res = spawnSync("bash", [script, "on-merge", dir], { encoding: "utf8" });
+      assert.notEqual(res.status, 0);
+      assert.match(res.stderr, /packageManager/);
+      assert.equal(fs.existsSync(path.join(dir, "docker-compose.prod.yml")), false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
   it("rejects non-monorepo or invalid trigger", () => {
     const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-scen-nomono-"));

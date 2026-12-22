@@ -20,7 +20,7 @@ services:
       dockerfile: apps/backend/Dockerfile
       args:
         NODE_VERSION: ${NODE_VERSION:-24}
-        PNPM_VERSION: ${PNPM_VERSION:?PNPM_VERSION is required}
+        BUN_VERSION: ${BUN_VERSION:?BUN_VERSION is required}
     restart: unless-stopped
     env_file: ${APP_ENV_FILE}
     depends_on:
@@ -33,7 +33,7 @@ services:
       dockerfile: apps/frontend/Dockerfile
       args:
         NODE_VERSION: ${NODE_VERSION:-24}
-        PNPM_VERSION: ${PNPM_VERSION}
+        BUN_VERSION: ${BUN_VERSION}
     restart: unless-stopped
 
   nginx:

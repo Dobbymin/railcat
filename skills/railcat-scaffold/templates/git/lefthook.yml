@@ -4,11 +4,11 @@ pre-commit:
   jobs:
     - name: oxlint
       glob: "*.{js,jsx,ts,tsx}"
-      run: pnpm exec oxlint --max-warnings=0 {staged_files}
+      run: bunx --no-install oxlint --max-warnings=0 {staged_files}
     - name: prettier
       glob: "*.{js,jsx,ts,tsx,json,css,md}"
-      run: pnpm exec prettier --write {staged_files}
+      run: bunx --no-install prettier --write {staged_files}
       stage_fixed: true
     - name: typecheck
       glob: "*.{ts,tsx}"
-      run: pnpm run typecheck
+      run: bun run typecheck

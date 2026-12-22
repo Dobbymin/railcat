@@ -9,9 +9,9 @@ Closes #
 
 ## 검증
 <!-- 실행한 명령과 결과 -->
-- [ ] `pnpm lint`
-- [ ] `pnpm typecheck`
-- [ ] `pnpm test`
+- [ ] `bun run lint`
+- [ ] `bun run typecheck`
+- [ ] `bun run test`
 
 ## 가정
 <!-- 이슈 해석이 갈린 곳에서 고른 해석. 없으면 "없음" -->

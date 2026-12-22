@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: scaffold-frontend.sh <vite|next> <four-layer|fsd> <target-dir>
-# RAILCAT_MONOREPO=1: app only (no lockfile, workspace file, lefthook, .nvmrc); the monorepo root owns those.
+# RAILCAT_MONOREPO=1: app only (no lockfile, lefthook, .nvmrc); the monorepo root owns those.
 # Tier 1 frontend: official CLI (shadcn init → Vite/Next + Tailwind v4 + shadcn/ui) + railcat overlay.
 set -euo pipefail
 stack=$1 structure=$2 target=$3
@@ -16,13 +16,13 @@ fi
 
 # 1. official CLI into a temp dir, then copy without its .git / node_modules
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-(cd "$tmp" && CI=1 pnpm dlx shadcn@latest init -t "$stack" -n app -b radix -p nova --no-monorepo -y)
+(cd "$tmp" && CI=1 bunx shadcn@latest init -t "$stack" -n app -b radix -p nova --no-monorepo -y)
 rm -rf "$tmp/app/.git" "$tmp/app/node_modules"
 [ -f "$target/README.md" ] && rm -f "$tmp/app/README.md"
 if [ -f "$target/.gitignore" ]; then cat "$tmp/app/.gitignore" >> "$target/.gitignore"; rm "$tmp/app/.gitignore"; fi
 cp -R "$tmp/app/." "$target/"
 cd "$target"
-[ -n "$mono" ] && rm -f pnpm-workspace.yaml pnpm-lock.yaml
+[ -n "$mono" ] && rm -f bun.lock
 
 # 2. move shadcn output into layers
 if [ "$stack" = vite ]; then
@@ -57,22 +57,19 @@ mkdir -p docs/conventions
 for f in "$T/agents/docs/conventions/"*.md; do sed "s/YYYY-MM-DD/$(date +%F)/" "$f" > "docs/conventions/$(basename "$f")"; done
 
 # 4. dependencies and scripts
-# pnpm 11+ blocks dependency build scripts unless allowed; lefthook needs its postinstall
-if [ -z "$mono" ]; then
-  grep -q '^allowBuilds:' pnpm-workspace.yaml 2>/dev/null || printf 'allowBuilds:\n' >> pnpm-workspace.yaml
-  printf '  lefthook: true\n' >> pnpm-workspace.yaml
-fi
-if [ "$stack" = vite ]; then pnpm add react-router; fi
+# bun runs dependency install scripts only for this list (it replaces bun's built-in one)
+[ -z "$mono" ] && npm pkg set trustedDependencies='["esbuild","sharp","unrs-resolver","lefthook"]' --json
+if [ "$stack" = vite ]; then bun add react-router; fi
 # eslint → oxlint (typescript-eslint does not support TypeScript 7)
 rm -f eslint.config.*
 node -e 'const fs=require("fs"),p=JSON.parse(fs.readFileSync("package.json"));for(const k of Object.keys(p.devDependencies||{}))if(/eslint|^globals$/.test(k))delete p.devDependencies[k];fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
-pnpm add -D oxlint oxlint-tsgolint \
+bun add -d oxlint oxlint-tsgolint \
   @trivago/prettier-plugin-sort-imports vitest @playwright/test
 npm pkg set scripts.lint="oxlint" scripts.test="vitest run" scripts.e2e="playwright test" scripts.e2e:install="playwright install --with-deps chromium" \
   scripts.format="prettier --write ."
 if [ -z "$mono" ]; then
-  pnpm add -D lefthook
-  npm pkg set scripts.prepare="lefthook install || echo lefthook-not-installed" packageManager="pnpm@$(pnpm -v)"
+  bun add -d lefthook
+  npm pkg set scripts.prepare="lefthook install || echo lefthook-not-installed" packageManager="bun@$(bun -v)"
 fi
 if [ "$stack" = vite ]; then npm pkg set scripts.typecheck="tsc -b"; else npm pkg set scripts.typecheck="tsc --noEmit"; fi
 
@@ -81,10 +78,10 @@ lts=$(curl -fsSL https://nodejs.org/dist/index.json 2>/dev/null | python3 -c 'im
 [ -z "$mono" ] && echo "$lts" > .nvmrc
 printf '\n# railcat\n.env.local\nplaywright-report/\ntest-results/\n' >> .gitignore
 
-[ -z "$mono" ] && pnpm install
-pnpm exec prettier --write . >/dev/null
-# prepare does not always run on pnpm install; install the git hook explicitly
+[ -z "$mono" ] && bun install
+bunx --no-install prettier --write . >/dev/null
+# prepare does not always run on bun install; install the git hook explicitly
 if [ -z "$mono" ] && git rev-parse --git-dir >/dev/null 2>&1; then
-  pnpm exec lefthook install || echo "WARN: lefthook hook not installed (core.hooksPath is set). See railcat-scaffold SKILL.md." >&2
+  bunx --no-install lefthook install || echo "WARN: lefthook hook not installed (core.hooksPath is set). See railcat-scaffold SKILL.md." >&2
 fi
 echo "scaffold-frontend: $stack $structure done in $target"

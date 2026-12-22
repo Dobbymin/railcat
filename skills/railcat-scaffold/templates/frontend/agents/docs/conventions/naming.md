@@ -22,7 +22,7 @@ updated: YYYY-MM-DD
 ## Exports
 - Screens `src/{pages,views}/**/<Name>Page.tsx`: `export default function <Name>Page() {}`. Their `index.ts` re-exports by name: `export { default as <Name>Page } from "./<Name>Page"`.
 - Next route files in root `app/` default-export (framework requirement).
-- Everything else: named export (`export const LoginForm = () => {}`). `pnpm lint` fails on other default exports.
+- Everything else: named export (`export const LoginForm = () => {}`). `bun run lint` fails on other default exports.
 
 ## Events vs functions
 | Kind | Means | Name | Example |

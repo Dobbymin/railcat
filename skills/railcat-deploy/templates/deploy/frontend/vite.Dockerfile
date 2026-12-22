@@ -1,19 +1,19 @@
 # Build context: repo root. Static build served by nginx (SPA fallback).
 ARG NODE_VERSION=24
 FROM node:${NODE_VERSION}-slim AS base
-ARG PNPM_VERSION
-RUN npm install -g pnpm@${PNPM_VERSION}
+ARG BUN_VERSION
+RUN npm install -g bun@${BUN_VERSION}
 WORKDIR /repo
 
 FROM base AS prune
 COPY . .
-RUN pnpm dlx turbo@^2 prune @PROJECT/frontend --docker
+RUN bunx turbo@^2 prune @PROJECT/frontend --docker
 
 FROM base AS build
 COPY --from=prune /repo/out/json/ .
-RUN pnpm install --frozen-lockfile --ignore-scripts
+RUN bun install --frozen-lockfile --ignore-scripts
 COPY --from=prune /repo/out/full/ .
-RUN pnpm exec turbo run build --filter=@PROJECT/frontend
+RUN bunx --no-install turbo run build --filter=@PROJECT/frontend
 
 FROM nginx:alpine AS runtime
 LABEL railcat.project=PROJECT

@@ -79,13 +79,13 @@ function step(label) {
 
 try {
   // 0. Preflight
-  step("0. Preflight checks (gh, pnpm, node, ssh)");
+  step("0. Preflight checks (gh, bun, node, ssh)");
   run("gh", ["auth", "status"]);
   owner = run("gh", ["api", "user", "--jq", ".login"]);
   assert.ok(owner.length > 0, "Could not resolve GitHub login");
-  const pnpmVer = run("pnpm", ["-v"]);
+  const bunVer = run("bun", ["-v"]);
   const nodeVer = run("node", ["-v"]);
-  console.log(`GitHub user: ${owner}, pnpm: ${pnpmVer}, node: ${nodeVer}`);
+  console.log(`GitHub user: ${owner}, bun: ${bunVer}, node: ${nodeVer}`);
 
   if (!skipDeploy) {
     const dockerCheck = sshRun("docker --version && docker compose version");
@@ -233,19 +233,19 @@ try {
     stdio: "inherit",
   });
 
-  run("pnpm", ["lint"], { cwd: workDir });
-  run("pnpm", ["typecheck"], { cwd: workDir });
-  run("pnpm", ["test"], { cwd: workDir });
-  run("pnpm", ["build"], { cwd: workDir });
+  run("bun", ["run", "lint"], { cwd: workDir });
+  run("bun", ["run", "typecheck"], { cwd: workDir });
+  run("bun", ["run", "test"], { cwd: workDir });
+  run("bun", ["run", "build"], { cwd: workDir });
 
   // Boundary check: shared -> pages MUST fail oxlint
   const boundaryFile = path.join(workDir, "apps", "frontend", "src", "shared", "lib", "__boundary-check.ts");
   fs.writeFileSync(boundaryFile, 'export { HomePage } from "@/pages/home";\n');
-  const boundaryRes = runRaw("pnpm", ["--filter", `@${repoName}/frontend`, "lint"], { cwd: workDir });
+  const boundaryRes = runRaw("bun", ["run", "lint"], { cwd: path.join(workDir, "apps", "frontend") });
   fs.rmSync(boundaryFile, { force: true });
   assert.notEqual(boundaryRes.status, 0, "Boundary check MUST fail oxlint");
-  assert.match(boundaryRes.stdout + boundaryRes.stderr, /boundaries\/dependencies/);
-  run("pnpm", ["lint"], { cwd: workDir });
+  assert.match(boundaryRes.stdout + boundaryRes.stderr, /no-restricted-imports/);
+  run("bun", ["run", "lint"], { cwd: workDir });
   console.log("PASS: Monorepo scaffold lint/typecheck/test/build + boundary check");
 
   run("git", ["add", "-A"], { cwd: workDir });
@@ -374,7 +374,7 @@ try {
     try {
       sshRun(
         `if [ -f "${remoteDir}/docker-compose.prod.yml" ]; then ` +
-          `APP_ENV_FILE="${remoteEnv}" HTTP_PORT="${httpPort}" PNPM_VERSION=12 docker compose -f "${remoteDir}/docker-compose.prod.yml" down --remove-orphans || true; ` +
+          `APP_ENV_FILE="${remoteEnv}" HTTP_PORT="${httpPort}" BUN_VERSION=1 docker compose -f "${remoteDir}/docker-compose.prod.yml" down --remove-orphans || true; ` +
           `fi; ` +
           `docker ps -aq --filter "name=${repoName}-" | xargs -r docker rm -f >/dev/null 2>&1 || true; ` +
           `docker network rm "${repoName}_default" >/dev/null 2>&1 || true; ` +

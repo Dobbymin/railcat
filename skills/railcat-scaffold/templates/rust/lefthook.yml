@@ -1,0 +1,11 @@
+# Tests run in CI only, never here.
+pre-commit:
+  parallel: false
+  jobs:
+    - name: rustfmt
+      glob: "*.rs"
+      run: cargo fmt --all
+      stage_fixed: true
+    - name: clippy
+      glob: "*.{rs,toml}"
+      run: cargo clippy --workspace --all-targets --locked -- -D warnings

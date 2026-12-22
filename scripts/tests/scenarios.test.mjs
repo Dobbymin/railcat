@@ -65,6 +65,103 @@ describe("S1/S2: Scaffold preconditions & Brownfield guard", () => {
     }
   });
 
+  it("scaffolds a Cargo workspace whose lint rejects a framework in crates/core", (t) => {
+    if (spawnSync("cargo", ["clippy", "--version"]).status !== 0) return t.skip("cargo clippy not installed");
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-scen-rust-"));
+    // the pinned toolchain equals the active one; reuse it instead of downloading a copy
+    const active = spawnSync("rustup", ["show", "active-toolchain"], { encoding: "utf8" }).stdout?.split(" ")[0];
+    const env = { ...process.env, ...(active ? { RUSTUP_TOOLCHAIN: active } : {}) };
+    const bash = (...args) => spawnSync("bash", args, { cwd: tmp, encoding: "utf8", env });
+    const script = path.join(SCAFFOLD_DIR, "scripts", "scaffold-rust.sh");
+    try {
+      const res = bash(script, tmp);
+      assert.equal(res.status, 0, res.stderr);
+      const lint = bash("scripts/rust.sh", "lint");
+      assert.equal(lint.status, 0, lint.stderr);
+
+      // local stub crates: no network needed
+      const crate = (name, extra = "") => {
+        fs.mkdirSync(path.join(tmp, "crates", name, "src"), { recursive: true });
+        fs.writeFileSync(path.join(tmp, "crates", name, "Cargo.toml"), `[package]\nname = "${name}"\nedition = "2024"\n${extra}`);
+        fs.writeFileSync(path.join(tmp, "crates", name, "src", "lib.rs"), "//! stub\n");
+      };
+      const coreToml = path.join(tmp, "crates", "core", "Cargo.toml");
+      const coreOriginal = fs.readFileSync(coreToml, "utf8");
+      const lintWithCoreDeps = (deps) => {
+        fs.writeFileSync(coreToml, coreOriginal + deps);
+        assert.equal(spawnSync("cargo", ["generate-lockfile", "--offline"], { cwd: tmp, env }).status, 0);
+        return bash("scripts/rust.sh", "lint");
+      };
+      crate("axum");
+      crate("axum-example");
+      crate("middle", '\n[dependencies]\naxum = { path = "../axum" }\n');
+
+      const samePrefix = lintWithCoreDeps('\n[dependencies]\naxum-example = { path = "../axum-example" }\n');
+      assert.equal(samePrefix.status, 0, samePrefix.stderr);
+      const direct = lintWithCoreDeps('\n[dependencies]\naxum = { path = "../axum" }\n');
+      assert.notEqual(direct.status, 0);
+      assert.match(direct.stderr, /crates\/core must not depend on/);
+      const optional = lintWithCoreDeps(
+        '\n[features]\nweb = ["dep:middle"]\n\n[dependencies]\nmiddle = { path = "../middle", optional = true }\n'
+      );
+      assert.notEqual(optional.status, 0, "optional transitive dependency must fail");
+      assert.match(optional.stderr, /crates\/core must not depend on/);
+      assert.notEqual(bash(script, tmp).status, 0, "must reject a non-empty directory");
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps an existing docs/conventions/rust.md and writes nothing", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-scen-rustdoc-"));
+    try {
+      const doc = path.join(tmp, "docs", "conventions", "rust.md");
+      fs.mkdirSync(path.dirname(doc), { recursive: true });
+      fs.writeFileSync(doc, "mine\n");
+      const res = spawnSync("bash", [path.join(SCAFFOLD_DIR, "scripts", "scaffold-rust.sh"), tmp], { encoding: "utf8" });
+      assert.notEqual(res.status, 0);
+      assert.match(res.stderr, /already exists/);
+      assert.equal(fs.readFileSync(doc, "utf8"), "mine\n");
+      assert.deepEqual(fs.readdirSync(tmp), ["docs"]);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses to write docs/conventions/rust.md through a symlink", () => {
+    for (const link of ["docs", "docs/conventions", "docs/conventions/rust.md"]) {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-scen-rustlink-"));
+      const outside = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-scen-outside-"));
+      try {
+        fs.mkdirSync(path.dirname(path.join(tmp, link)), { recursive: true });
+        // the last case dangles: its target does not exist
+        fs.symlinkSync(link.endsWith(".md") ? path.join(outside, "rust.md") : outside, path.join(tmp, link));
+        const res = spawnSync("bash", [path.join(SCAFFOLD_DIR, "scripts", "scaffold-rust.sh"), tmp], { encoding: "utf8" });
+        assert.notEqual(res.status, 0, link);
+        assert.match(res.stderr, /symlink/);
+        assert.deepEqual(fs.readdirSync(outside), [], link);
+        assert.equal(fs.existsSync(path.join(tmp, "Cargo.toml")), false, link);
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+        fs.rmSync(outside, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("runs the Rust checks in CI whenever Cargo.toml exists", () => {
+    const yml = fs.readFileSync(path.join(REPO_ROOT, "skills/railcat-github/templates/github/workflows/ci.yml"), "utf8");
+    const cond = yml.match(/- if: (.+)\n\s+run: bash scripts\/rust\.sh \$\{\{ matrix\.task \}\}/)[1];
+    const runs = (rust, js, task) =>
+      new Function("steps", "matrix", `return ${cond}`)({ app: { outputs: { rust, js } } }, { task });
+    for (const task of ["lint", "typecheck", "test", "build"]) {
+      assert.equal(runs("true", "true", task), true, `mixed repo must run Rust ${task}`);
+      assert.equal(runs("true", undefined, task), true);
+      assert.equal(runs(undefined, "true", task), false);
+    }
+    assert.equal(runs("true", "true", "e2e"), false);
+    assert.equal(runs("true", undefined, "e2e"), true, "Rust-only e2e must fail in rust.sh, not pass empty");
+  });
+
   it("provides valid brownfield AGENTS.railcat.md and conventions templates", () => {
     const feAgents = path.join(SCAFFOLD_DIR, "templates/frontend/agents/AGENTS.railcat.md");
     const beAgents = path.join(SCAFFOLD_DIR, "templates/backend/nest/agents/AGENTS.railcat.md");

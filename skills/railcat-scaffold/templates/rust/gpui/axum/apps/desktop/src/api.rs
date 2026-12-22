@@ -38,7 +38,7 @@ pub fn health(base_url: &str) -> HealthStatus {
 
 #[cfg(test)]
 mod tests {
-    use std::io::{Read as _, Write as _};
+    use std::io::{BufRead as _, BufReader, Write as _};
     use std::net::TcpListener;
 
     use super::*;
@@ -49,9 +49,11 @@ mod tests {
         let url = format!("http://{}", listener.local_addr()?);
         std::thread::spawn(move || {
             if let Ok((mut stream, _)) = listener.accept() {
-                let mut request = [0; 1024];
-                let read = stream.read(&mut request).unwrap_or(0);
-                let response = if request[..read].starts_with(b"GET /api/health ") {
+                // read every header line: unread data at close can reset the connection
+                let mut lines = BufReader::new(&stream).lines().map_while(Result::ok);
+                let first = lines.next().unwrap_or_default();
+                lines.take_while(|line| !line.is_empty()).for_each(drop);
+                let response = if first.starts_with("GET /api/health ") {
                     response
                 } else {
                     "HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\n\r\n"

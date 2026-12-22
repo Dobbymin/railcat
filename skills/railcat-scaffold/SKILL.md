@@ -5,7 +5,7 @@ description: Scaffold a new railcat project — frontend (React + Vite or Next.j
 
 # railcat-scaffold
 
-Frontend (sections 2–7), backend (section 8), Turborepo monorepo with both (section 9). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
+Frontend (sections 2–7), backend (section 8), Turborepo monorepo with both (section 9), Rust workspace base ([references/rust.md](references/rust.md); read it only when the user asks for Rust). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
 
 ## Output language
 

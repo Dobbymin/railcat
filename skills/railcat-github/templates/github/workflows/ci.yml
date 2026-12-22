@@ -20,19 +20,29 @@ jobs:
         task: [lint, typecheck, test, build]
     steps:
       - uses: actions/checkout@v4
-      # before scaffolding (docs-only repo) there is no package.json: pass without running
+      # before scaffolding (docs-only repo) there is neither file: pass without running
       - id: app
-        run: test -f package.json && echo "exists=true" >> "$GITHUB_OUTPUT" || echo "no package.json, skipped"
-      - if: steps.app.outputs.exists == 'true'
+        run: |
+          if [ -f package.json ]; then echo "js=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -f Cargo.toml ]; then echo "rust=true" >> "$GITHUB_OUTPUT"; fi
+          if [ ! -f package.json ] && [ ! -f Cargo.toml ]; then echo "no package.json or Cargo.toml, skipped"; fi
+      - if: steps.app.outputs.rust == 'true'
+        run: rustup toolchain install # version from rust-toolchain.toml
+      - if: steps.app.outputs.rust == 'true'
+        uses: Swatinem/rust-cache@v2
+      - if: steps.app.outputs.js == 'true'
         uses: oven-sh/setup-bun@v2 # version from package.json packageManager
-      - if: steps.app.outputs.exists == 'true'
+      - if: steps.app.outputs.js == 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - if: steps.app.outputs.exists == 'true'
+      - if: steps.app.outputs.js == 'true'
         run: bun install --frozen-lockfile
-      - if: steps.app.outputs.exists == 'true' && matrix.task == 'e2e'
+      - if: steps.app.outputs.js == 'true' && matrix.task == 'e2e'
         # defined only where Playwright exists (frontend app or monorepo root)
         run: bun run --if-present e2e:install
-      - if: steps.app.outputs.exists == 'true'
+      - if: steps.app.outputs.js == 'true'
         run: bun run ${{ matrix.task }}
+      # with package.json, its scripts call scripts/rust.sh
+      - if: steps.app.outputs.rust == 'true' && steps.app.outputs.js != 'true'
+        run: bash scripts/rust.sh ${{ matrix.task }}

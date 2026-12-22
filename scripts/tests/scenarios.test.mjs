@@ -65,6 +65,35 @@ describe("S1/S2: Scaffold preconditions & Brownfield guard", () => {
     }
   });
 
+  it("scaffolds a Cargo workspace whose lint rejects a framework in crates/core", (t) => {
+    if (spawnSync("cargo", ["clippy", "--version"]).status !== 0) return t.skip("cargo clippy not installed");
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-scen-rust-"));
+    // the pinned toolchain equals the active one; reuse it instead of downloading a copy
+    const active = spawnSync("rustup", ["show", "active-toolchain"], { encoding: "utf8" }).stdout?.split(" ")[0];
+    const env = { ...process.env, ...(active ? { RUSTUP_TOOLCHAIN: active } : {}) };
+    const bash = (...args) => spawnSync("bash", args, { cwd: tmp, encoding: "utf8", env });
+    const script = path.join(SCAFFOLD_DIR, "scripts", "scaffold-rust.sh");
+    try {
+      const res = bash(script, tmp);
+      assert.equal(res.status, 0, res.stderr);
+      const lint = bash("scripts/rust.sh", "lint");
+      assert.equal(lint.status, 0, lint.stderr);
+
+      // local crate named axum: no network needed
+      fs.mkdirSync(path.join(tmp, "crates", "axum", "src"), { recursive: true });
+      fs.writeFileSync(path.join(tmp, "crates", "axum", "Cargo.toml"), '[package]\nname = "axum"\nedition = "2024"\n');
+      fs.writeFileSync(path.join(tmp, "crates", "axum", "src", "lib.rs"), "//! stub\n");
+      fs.appendFileSync(path.join(tmp, "crates", "core", "Cargo.toml"), '\n[dependencies]\naxum = { path = "../axum" }\n');
+      assert.equal(spawnSync("cargo", ["generate-lockfile", "--offline"], { cwd: tmp, env }).status, 0);
+      const bad = bash("scripts/rust.sh", "lint");
+      assert.notEqual(bad.status, 0);
+      assert.match(bad.stderr, /crates\/core must not depend on/);
+      assert.notEqual(bash(script, tmp).status, 0, "must reject a non-empty directory");
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it("provides valid brownfield AGENTS.railcat.md and conventions templates", () => {
     const feAgents = path.join(SCAFFOLD_DIR, "templates/frontend/agents/AGENTS.railcat.md");
     const beAgents = path.join(SCAFFOLD_DIR, "templates/backend/nest/agents/AGENTS.railcat.md");

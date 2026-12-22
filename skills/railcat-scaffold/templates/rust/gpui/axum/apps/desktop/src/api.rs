@@ -9,9 +9,14 @@ const DEFAULT_BASE_URL: &str = "http://localhost:3000";
 // Longer than the server's own database timeout, so its DOWN answer arrives.
 const TIMEOUT: Duration = Duration::from_secs(3);
 
-/// `API_BASE_URL`, or the local server.
+/// `API_BASE_URL` at run time, else the one set at build time, else the local server.
+/// An app opened from Finder or the Start menu has no shell environment: set it for the release build.
 pub fn base_url() -> String {
-    std::env::var("API_BASE_URL").unwrap_or_else(|_| DEFAULT_BASE_URL.into())
+    std::env::var("API_BASE_URL").unwrap_or_else(|_| {
+        option_env!("API_BASE_URL")
+            .unwrap_or(DEFAULT_BASE_URL)
+            .into()
+    })
 }
 
 /// `GET /api/health`. An unreachable server, an error status or an unexpected body is `Down`.
@@ -38,13 +43,19 @@ mod tests {
 
     use super::*;
 
-    /// Answers one request with a fixed response.
+    /// Answers one `GET /api/health` with a fixed response, any other request with 404.
     fn answer(response: &'static str) -> std::io::Result<String> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let url = format!("http://{}", listener.local_addr()?);
         std::thread::spawn(move || {
             if let Ok((mut stream, _)) = listener.accept() {
-                let _ = stream.read(&mut [0; 1024]);
+                let mut request = [0; 1024];
+                let read = stream.read(&mut request).unwrap_or(0);
+                let response = if request[..read].starts_with(b"GET /api/health ") {
+                    response
+                } else {
+                    "HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\n\r\n"
+                };
                 let _ = stream.write_all(response.as_bytes());
             }
         });

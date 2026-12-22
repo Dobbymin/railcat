@@ -13,7 +13,13 @@ A single-window desktop app on [gpui-kit](https://gpui-kit.com), on top of the C
 ## Scaffold
 
 ```bash
-bash <railcat-scaffold dir>/scripts/scaffold-gpui.sh . [none|axum]
+# app only
+bash <railcat-scaffold dir>/scripts/scaffold-gpui.sh .
+```
+
+```bash
+# app and axum server
+bash <railcat-scaffold dir>/scripts/scaffold-gpui.sh . axum
 ```
 
 It runs `scaffold-rust.sh`, then adds:
@@ -33,7 +39,7 @@ It runs `scaffold-rust.sh`, then adds:
 | `apps/desktop/src/api.rs` | Blocking `ureq` client and the base URL |
 | `apps/desktop/src/view.rs` | Asks the server every 5 s off the UI thread; `UP`, `DOWN` (also when unreachable), `...` before the first answer |
 
-The app reads `API_BASE_URL` from its environment (default `http://localhost:3000`); it does not load `.env.local`. `gpui-kit` ships only GPUI's `HttpClient` trait without an implementation, hence `ureq`.
+The app takes the server URL from `API_BASE_URL` at run time, else the value it had at build time, else `http://localhost:3000`; it does not load `.env.local`. An app opened from Finder or the Start menu has no shell environment, so set it before a release build: `API_BASE_URL=https://api.example.com bash scripts/rust.sh build`. `gpui-kit` ships only GPUI's `HttpClient` trait without an implementation, hence `ureq`.
 
 Then write `DESIGN.md` (SKILL.md section 6) and map it to the theme.
 

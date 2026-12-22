@@ -32,8 +32,8 @@ cargo fmt --all
 # 2. frontend monorepo
 if [ "$fe" != none ]; then
   cp "$T/monorepo/turbo.json" .
-  # the frontend test reads a file outside its package: without this, turbo replays a cached pass
-  node -e 'const fs=require("fs"),c=JSON.parse(fs.readFileSync("turbo.json"));c.globalDependencies=["apps/backend/openapi.json"];fs.writeFileSync("turbo.json",JSON.stringify(c,null,2)+"\n")'
+  # the frontend test reads files outside its package: without this, turbo replays a cached pass
+  node -e 'const fs=require("fs"),c=JSON.parse(fs.readFileSync("turbo.json"));c.globalDependencies=["apps/backend/openapi.json","tools/openapi-types/package.json"];fs.writeFileSync("turbo.json",JSON.stringify(c,null,2)+"\n")'
   cat "$T/monorepo/.gitignore" >> .gitignore
   sed "s/@PROJECT/@$project/g" "$A/monorepo/AGENTS.md" >> AGENTS.md
   cp -R "$A/monorepo/tools" .
@@ -59,7 +59,7 @@ if [ "$fe" != none ]; then
     cp "$A/monorepo/frontend/health.ts" "$A/monorepo/frontend/health.test.ts" src/shared/api/
     printf 'export * from "./health"\n' > src/shared/api/index.ts
     # generated file: prettier must not rewrite it, or the stale check fails
-    printf 'src/shared/api/schema.d.ts\n' >> .prettierignore
+    printf '\nsrc/shared/api/schema.d.ts\n' >> .prettierignore
     # dev: the browser calls /api on the frontend origin, proxied to the axum server
     if [ "$fe" = vite ]; then
       sed -i.bak 's#^  plugins: \[react(), tailwindcss()\],#&\n  server: { proxy: { "/api": "http://localhost:3000" } },#' vite.config.ts && rm vite.config.ts.bak

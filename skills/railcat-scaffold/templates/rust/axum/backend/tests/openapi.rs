@@ -15,7 +15,7 @@ fn openapi_json_is_up_to_date() -> Result<(), Box<dyn Error>> {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/openapi.json");
     let (_, api) = backend::app(Arc::new(NoDatabase));
     let expected = api.to_pretty_json()? + "\n";
-    if env::var_os("UPDATE_OPENAPI").is_some() {
+    if env::var("UPDATE_OPENAPI").as_deref() == Ok("1") {
         fs::write(path, &expected)?;
     }
     assert!(

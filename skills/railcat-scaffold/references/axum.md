@@ -27,7 +27,7 @@ Then handle the git hook warnings as in [rust.md](rust.md) (`none`) or SKILL.md 
 
 1. `(for t in lint typecheck test build; do bash scripts/rust.sh "$t" || exit 1; done)`
 2. With a frontend: `bun run lint && bun run typecheck && bun run test && bun run build && bun run e2e` (ask before downloading the Playwright browser, SKILL.md section 4).
-3. Optional live check (ask first; needs Docker): `docker run -d --name app-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app -p 5432:5432 postgres:17`, copy `.env.example` to `.env.local`, `cargo run -p backend`, then `curl -i localhost:3000/api/health` → 200. After `docker stop app-db` → 503.
+3. Optional live check (ask first; needs Docker): `docker run -d --name app-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app -p 127.0.0.1:5432:5432 postgres:17`, copy `.env.example` to `.env.local`, `cargo run -p backend`, then `curl -i localhost:3000/api/health` → 200. After `docker stop app-db` → 503.
 
 No database is needed for checks or builds: queries compile against `.sqlx/` (`.cargo/config.toml` sets `SQLX_OFFLINE`), and tests replace the repository.
 

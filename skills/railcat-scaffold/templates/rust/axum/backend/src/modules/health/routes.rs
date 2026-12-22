@@ -2,23 +2,13 @@ use std::sync::Arc;
 
 use app_core::health::HealthStatus;
 use axum::{Json, extract::State, http::StatusCode};
-use serde::Serialize;
-use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use super::{repository::HealthRepository, service};
-
-#[derive(Serialize, ToSchema)]
-#[serde(rename_all = "UPPERCASE")]
-enum Status {
-    Up,
-    Down,
-}
-
-#[derive(Serialize, ToSchema)]
-struct HealthResponse {
-    status: Status,
-}
+use super::{
+    repository::HealthRepository,
+    response::{HealthResponse, Status},
+    service,
+};
 
 #[utoipa::path(
     get,

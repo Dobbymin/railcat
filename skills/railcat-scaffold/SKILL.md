@@ -35,7 +35,7 @@ Read `.railcat/config.yaml` → `repo.*`, `frontend.*`, `backend.*`, and `deskto
 | Repo layout (when both frontend and backend) | `turborepo`, bun-workspace, nx, separate repos | `turborepo` |
 
 Ask "프론트엔드, 백엔드, 둘 다, 데스크톱 앱 중 무엇을 만들까요?" first; skip the options of a side that is not built.
-A desktop app is its own repo (set `desktop`; do not ask the options above except those named here). Ask Tauri or GPUI, then follow [references/tauri.md](references/tauri.md) (ask only the structure; `frontend.stack` is `vite-react`, `backend` is null) or [references/gpui.md](references/gpui.md).
+A desktop app is its own repo (set `desktop`; do not ask the options above except those named here). Ask Tauri or GPUI, then follow [references/tauri.md](references/tauri.md) (ask only the structure; `frontend.stack` is `vite-react`, `backend` is null) or [references/gpui.md](references/gpui.md). `gpui` only: also ask whether it needs an `axum` server; on yes set `backend: { stack: axum, structure: feature-module, db: postgres-sqlx }`.
 
 One side → single-app repo (sections 3 or 8). Both → monorepo (section 9).
 

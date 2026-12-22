@@ -1,0 +1,36 @@
+# Tauri desktop app (Tier 1)
+
+bun workspaces + Turborepo + Cargo workspace: a Vite UI (`apps/frontend`), a Tauri v2 shell (`apps/desktop`), domain logic in `crates/core`. No Next.js, no `packages/shared`. Signing, installers and auto-update are not included.
+
+## Preconditions
+
+- SKILL.md section 1 (empty repo, GitHub flow, bun, Node.js), plus `cargo` and `rustup` ([rust.md](rust.md)).
+- Tauri system dependencies: https://v2.tauri.app/start/prerequisites/ (macOS: Xcode Command Line Tools).
+
+## Scaffold
+
+```bash
+bash <railcat-scaffold dir>/scripts/scaffold-tauri.sh <four-layer|fsd> none .
+```
+
+The second argument is the server; only `none` is supported. The script runs the Rust base, writes the bun root, runs the Vite frontend scaffold into `apps/frontend`, adds `apps/desktop` with one example command (`greet`, used by the home page), and generates `apps/frontend/src/shared/api/bindings.ts` with `tauri-specta`. `tauri-specta` v2 is a release candidate, so it, `specta` and `specta-typescript` are pinned exactly.
+
+For the git hook warning, follow SKILL.md section 3.
+
+## Verify
+
+1. Ask before downloading the Playwright browser (SKILL.md section 4).
+2. JS first, because the Rust release build embeds `apps/frontend/dist`:
+   ```bash
+   bun run lint && bun run typecheck && bun run test && bun run build && bun run e2e
+   ```
+   ```bash
+   (for t in lint typecheck test build; do bash scripts/rust.sh "$t" || exit 1; done)
+   ```
+3. `bun run dev` opens the window; the home page shows the greeting. E2E covers the Vite UI with `invoke` mocked, not the real window.
+
+## CI
+
+`ci.yml` installs the Linux system libraries when `apps/desktop/tauri.conf.json` exists. PR checks run on Ubuntu only. macOS and Windows run `test` and `build` on push to `main` and on manual runs (`workflow_dispatch`); do not add them to `github.requiredChecks`. Add `e2e` as in SKILL.md section 5.
+
+Commit `chore: 데스크톱 앱 생성 (#N)` and continue with `/railcat:pr`.

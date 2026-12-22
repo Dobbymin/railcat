@@ -16,6 +16,11 @@ case ${1:-} in
     ;;
   typecheck) cargo check --workspace --all-targets --locked ;;
   test) cargo test --workspace --locked ;;
-  build) cargo build --workspace --release --locked ;;
+  build)
+    # a Tauri release binary embeds the built UI: run `bun run build` first
+    features=""
+    if [ -f apps/desktop/tauri.conf.json ]; then features="--features desktop/custom-protocol"; fi
+    cargo build --workspace --release --locked $features
+    ;;
   *) echo "usage: scripts/rust.sh <lint|typecheck|test|build>" >&2; exit 1 ;;
 esac

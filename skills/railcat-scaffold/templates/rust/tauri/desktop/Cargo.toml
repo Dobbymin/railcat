@@ -1,0 +1,23 @@
+[package]
+name = "desktop"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[features]
+# Embeds apps/frontend/dist. `scripts/rust.sh build` turns it on; without it the app loads `devUrl`.
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+app-core.workspace = true
+# Not used by name yet: listed so the pre-release version tauri-specta builds on stays pinned.
+specta.workspace = true
+specta-typescript.workspace = true
+tauri.workspace = true
+tauri-specta.workspace = true
+
+[lints]
+workspace = true

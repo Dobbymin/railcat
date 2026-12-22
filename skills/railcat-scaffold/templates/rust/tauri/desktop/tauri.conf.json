@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "@PROJECT",
+  "identifier": "com.example.@PROJECT.desktop",
+  "build": {
+    "beforeDevCommand": "bun run --filter @@PROJECT/frontend dev",
+    "beforeBuildCommand": "bun run --filter @@PROJECT/frontend build",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../frontend/dist"
+  },
+  "app": {
+    "windows": [{ "title": "@PROJECT", "width": 1024, "height": 720 }],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.png", "icons/icon.ico"] }
+}

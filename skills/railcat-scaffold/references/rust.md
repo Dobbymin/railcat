@@ -1,6 +1,6 @@
 # Rust scaffolding
 
-Status: the shared Cargo workspace base only. It has no runnable app yet, so do not offer Rust as a stack in the options table; run it only when the user asks for a Rust workspace.
+The shared Cargo workspace base. It has no runnable app by itself: run it only when the user asks for a Rust workspace. For a desktop app use [tauri.md](tauri.md), which includes this base.
 
 ## Preconditions
 

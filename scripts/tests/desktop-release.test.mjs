@@ -50,6 +50,12 @@ describe("scaffold-desktop-release.sh", { skip: process.platform === "win32" }, 
         assert.match(job(yml, "build"), /needs: version\n/);
         for (const os of ["macos-latest", "windows-latest", "ubuntu-24.04"]) assert.ok(yml.includes(`- os: ${os}`), os);
         for (const pattern of has) assert.match(yml, pattern);
+        // each platform uploads its own file type only
+        for (const [bundles, file] of [["dmg", "*.dmg"], ["nsis", "*-setup.exe"], ["deb", "*.deb"]]) {
+          assert.ok(yml.includes(`bundles: ${bundles}\n            files: '${file}'`), bundles);
+        }
+        assert.match(job(yml, "build"), /\n          path: target\/release\/(bundle\/\$\{\{ matrix\.bundles \}\}\/)?\$\{\{ matrix\.files \}\}\n/);
+        assert.equal(yml.match(/if-no-files-found: error/g).length, 1);
         for (const pattern of hasNot) assert.doesNotMatch(yml, pattern);
       } finally {
         remove();
@@ -80,6 +86,93 @@ describe("scaffold-desktop-release.sh", { skip: process.platform === "win32" }, 
       } finally {
         remove();
       }
+    }
+  });
+
+  it("requires and passes the server address only for an app with a server", () => {
+    for (const [files, name] of [
+      [TAURI, "VITE_API_URL"],
+      [GPUI, "API_BASE_URL"],
+    ]) {
+      const { dir, run, read, remove } = repo(files);
+      try {
+        assert.equal(run().status, 0);
+        const yml = read(WF);
+        const check = job(yml, "version").split("run: |\n")[1];
+        const pass = job(yml, "build").split("- name: server address for the build\n")[1].split("run: |\n")[1].split("\n      - ")[0];
+        assert.ok(job(yml, "build").indexOf("server address") < job(yml, "build").indexOf("build and bundle"));
+        fs.writeFileSync(path.join(dir, "cargo"), '#!/bin/sh\necho "path+file:///x/apps/desktop#1.0.0"\n', { mode: 0o755 });
+        const envFile = path.join(dir, "github.env");
+        const sh = (step, url) => {
+          fs.writeFileSync(envFile, "");
+          return spawnSync("bash", ["-e", "-c", step], {
+            cwd: dir,
+            env: {
+              ...process.env,
+              GITHUB_REF_NAME: "v1.0.0",
+              GITHUB_ENV: envFile,
+              SERVER_URL: url,
+              PATH: `${dir}${path.delimiter}${process.env.PATH}`,
+            },
+          }).status;
+        };
+        assert.equal(sh(check, ""), 0);
+        assert.equal(sh(pass, ""), 0);
+        assert.equal(fs.readFileSync(envFile, "utf8"), "");
+
+        fs.mkdirSync(path.join(dir, "apps/backend"), { recursive: true });
+        fs.writeFileSync(path.join(dir, "apps/backend/Cargo.toml"), "");
+        assert.equal(sh(check, ""), 1);
+        assert.equal(sh(check, "https://api.example.com"), 0);
+        assert.equal(sh(pass, "https://api.example.com"), 0);
+        assert.equal(fs.readFileSync(envFile, "utf8"), `${name}=https://api.example.com\n`);
+      } finally {
+        remove();
+      }
+    }
+  });
+
+  it("refuses symlinks and leaves their targets alone", () => {
+    for (const [files, link] of [
+      [TAURI, ".github"],
+      [TAURI, ".github/workflows"],
+      [TAURI, WF],
+      [GPUI, "apps/desktop"],
+      [GPUI, "apps/desktop/Cargo.toml"],
+      [GPUI, "apps/desktop/src/main.rs"],
+      [GPUI, "apps/desktop/icons"],
+    ]) {
+      const { dir, run, remove } = repo(files);
+      const outside = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-outside-"));
+      try {
+        const from = path.join(dir, link);
+        const to = path.join(outside, "target");
+        // move what exists to the outside and link to it; otherwise the link dangles
+        if (fs.existsSync(from)) fs.renameSync(from, to);
+        fs.mkdirSync(path.dirname(from), { recursive: true });
+        fs.symlinkSync(to, from);
+        const snapshot = () => spawnSync("find", [outside, "-type", "f", "-exec", "cat", "{}", "+"], { encoding: "utf8" }).stdout;
+        const listing = () => fs.readdirSync(outside, { recursive: true }).sort();
+        const before = [snapshot(), listing()];
+        const res = run();
+        assert.notEqual(res.status, 0, link);
+        assert.match(res.stderr, /is a symlink/, link);
+        assert.deepEqual([snapshot(), listing()], before, link);
+      } finally {
+        remove();
+        fs.rmSync(outside, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("keeps an existing main.rs.tmp", () => {
+    const { run, read, remove } = repo({ ...GPUI, "apps/desktop/src/main.rs.tmp": "mine\n" });
+    try {
+      assert.equal(run().status, 0);
+      assert.equal(read("apps/desktop/src/main.rs.tmp"), "mine\n");
+      assert.match(read("apps/desktop/src/main.rs"), /windows_subsystem/);
+    } finally {
+      remove();
     }
   });
 

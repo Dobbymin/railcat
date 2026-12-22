@@ -10,15 +10,16 @@ case $server in
   axum) echo "server 'axum' is not supported yet (railcat#63): use none" >&2; exit 1 ;;
   *) echo "server must be none" >&2; exit 1 ;;
 esac
+D="$(cd "$(dirname "$0")" && pwd)"
+T="$(cd "$D/../templates" && pwd)"
+# checked before the tools and before anything is written
+if [ -d "$target" ] && [ -n "$(ls -A "$target" | grep -vE '^(\.git|\.github|\.railcat|docs|README\.md|LICENSE|AGENTS\.md|CLAUDE\.md|\.gitignore)$' || true)" ]; then
+  echo "target is not empty: $target" >&2; exit 1
+fi
 for tool in bun node npm cargo rustc; do
   command -v "$tool" >/dev/null || { echo "$tool not found" >&2; exit 1; }
 done
-D="$(cd "$(dirname "$0")" && pwd)"
-T="$(cd "$D/../templates" && pwd)"
 mkdir -p "$target"; target="$(cd "$target" && pwd)"
-if [ -n "$(ls -A "$target" | grep -vE '^(\.git|\.github|\.railcat|docs|README\.md|LICENSE|AGENTS\.md|CLAUDE\.md|\.gitignore)$' || true)" ]; then
-  echo "target is not empty: $target" >&2; exit 1
-fi
 cd "$target"
 project=$(basename "$target" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9-\n' '-')
 

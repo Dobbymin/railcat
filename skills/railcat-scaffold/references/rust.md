@@ -1,6 +1,6 @@
 # Rust scaffolding
 
-Status: the shared Cargo workspace base. It has no runnable app by itself; for a server use [axum.md](axum.md). Run the base alone only when the user asks for a Rust workspace.
+Status: the shared Cargo workspace base. It has no runnable app by itself; run it alone only when the user asks for a Rust workspace. For a server use [axum.md](axum.md), for a desktop app [gpui.md](gpui.md).
 
 ## Preconditions
 

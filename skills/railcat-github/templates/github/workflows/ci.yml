@@ -30,6 +30,13 @@ jobs:
         run: rustup toolchain install # version from rust-toolchain.toml
       - if: steps.app.outputs.rust == 'true'
         uses: Swatinem/rust-cache@v2
+      # system libraries GPUI links against
+      - if: steps.app.outputs.rust == 'true'
+        run: |
+          if grep -qs '^gpui-kit[ .=]' apps/desktop/Cargo.toml; then
+            sudo apt-get update
+            sudo apt-get install -y gcc g++ clang libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libvulkan1
+          fi
       - if: steps.app.outputs.js == 'true'
         uses: oven-sh/setup-bun@v2 # version from package.json packageManager
       - if: steps.app.outputs.js == 'true'

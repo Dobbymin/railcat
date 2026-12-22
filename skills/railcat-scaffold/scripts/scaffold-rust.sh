@@ -12,6 +12,10 @@ doc=docs/conventions/rust.md
 if [ -e "$target/$doc" ] || [ -L "$target/$doc" ] || [ -L "$target/docs" ] || [ -L "$target/docs/conventions" ]; then
   echo "$doc already exists or its path contains a symlink: move it first" >&2; exit 1
 fi
+# Appending or writing through a symlink would change a file outside the project. A CLAUDE.md link to an existing file is never written.
+if [ -L "$target/AGENTS.md" ] || [ -L "$target/.gitignore" ] || { [ -L "$target/CLAUDE.md" ] && [ ! -f "$target/CLAUDE.md" ]; }; then
+  echo "AGENTS.md, .gitignore or CLAUDE.md is a symlink that would be written through: replace it with a file first" >&2; exit 1
+fi
 command -v cargo >/dev/null || { echo "cargo not found: install Rust from https://rustup.rs" >&2; exit 1; }
 version=$(cd "$target" && rustc --version | cut -d' ' -f2)
 cp -R "$T/base/." "$target/"

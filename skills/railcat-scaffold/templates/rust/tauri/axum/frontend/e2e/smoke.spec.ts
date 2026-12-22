@@ -1,4 +1,8 @@
 import { type Page, expect, test } from "@playwright/test"
+import { loadEnv } from "vite"
+
+// what the production build under test was given (.env.production, or the environment)
+const apiOrigin = new URL(loadEnv("production", ".", "VITE_").VITE_API_URL).origin
 
 // The UI runs in a plain browser, so `invoke` and the HTTP API are mocked. No window or server is involved.
 const mockGreet = (page: Page, result: { ok: string } | { error: string }) =>
@@ -32,12 +36,16 @@ for (const [name, status, body] of [
 ] as const) {
   test(`home shows the server ${name}`, async ({ page }) => {
     await mockGreet(page, { ok: "Hello, mock!" })
-    await page.route("**/api/health", (route) =>
-      status === 0
+    const origins: string[] = []
+    await page.route("**/api/health", (route) => {
+      origins.push(new URL(route.request().url()).origin)
+      return status === 0
         ? route.abort()
         : route.fulfill({ status, json: body, headers: { "access-control-allow-origin": "*" } })
-    )
+    })
     await page.goto("/")
     await expect(page.getByTestId("server")).toHaveText(`서버: ${name.split(" ")[0]}`)
+    expect(origins).toContain(apiOrigin)
+    expect(origins.every((origin) => origin === apiOrigin)).toBe(true)
   })
 }

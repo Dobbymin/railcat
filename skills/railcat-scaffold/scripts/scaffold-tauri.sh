@@ -107,8 +107,8 @@ use tauri_specta#' -e 's#\.run(tauri::generate_context!())#.run(api::allow_api(t
   sed -i.bak 's#fetch("/api/health")#fetch(`${apiUrl}/api/health`)#' apps/frontend/src/shared/api/health.ts && rm apps/frontend/src/shared/api/health.ts.bak
   sed -i.bak -e '/^export type HealthResponse/a\
 \
-// empty in dev, where Vite proxies /api; a release build takes .env.production\
-const apiUrl: string = import.meta.env.VITE_API_URL ?? ""
+// relative in dev, where Vite proxies /api; only a production build takes the URL\
+const apiUrl: string = import.meta.env.PROD ? (import.meta.env.VITE_API_URL ?? "") : ""
 ' apps/frontend/src/shared/api/health.ts && rm apps/frontend/src/shared/api/health.ts.bak
   printf 'export * from "./health"\nexport type * from "./schema"\n' >> apps/frontend/src/shared/api/index.ts
   # the overlay replaced .prettierignore: keep the other generated file out too

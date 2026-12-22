@@ -43,6 +43,10 @@ describe("Tauri scaffold", () => {
     assert.match(csp.split(";").at(-1).trim(), /^connect-src /);
     assert.match(read(`${dir}/axum/frontend/.env.production`), /^VITE_API_URL=http:\/\/localhost:3000$/m);
     assert.match(read(`${dir}/axum/desktop/build.rs`), /frontend\/\.env\.production/);
+    // Vite prefers .env.production.local, which the CSP would not follow
+    assert.match(read(`${dir}/axum/desktop/build.rs`), /rerun-if-changed=\{LOCAL_ENV_FILE\}/);
+    // dev must stay on the Vite proxy even with VITE_API_URL exported
+    assert.match(read("skills/railcat-scaffold/scripts/scaffold-tauri.sh"), /import\.meta\.env\.PROD \?/);
   });
 
   it("runs macOS and Windows only for desktop apps and never on pull requests", () => {

@@ -2,10 +2,22 @@
 use std::{env, error::Error, fs};
 
 const ENV_FILE: &str = "../frontend/.env.production";
+// Vite reads this one over ENV_FILE, so a URL here would reach the UI but not the CSP
+const LOCAL_ENV_FILE: &str = "../frontend/.env.production.local";
 
 fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-env-changed=VITE_API_URL");
     println!("cargo:rerun-if-changed={ENV_FILE}");
+    // while the file is missing cargo reruns this script on every build, so creating it is noticed
+    println!("cargo:rerun-if-changed={LOCAL_ENV_FILE}");
+    let local = fs::read_to_string(LOCAL_ENV_FILE).unwrap_or_default();
+    if local.lines().any(|line| {
+        let line = line.trim_start();
+        let line = line.strip_prefix("export ").unwrap_or(line);
+        line.trim_start().starts_with("VITE_API_URL")
+    }) {
+        return Err("remove VITE_API_URL from apps/frontend/.env.production.local: set it in .env.production or the environment".into());
+    }
     // same precedence as Vite: the environment wins over the file
     let url = match env::var("VITE_API_URL") {
         Ok(url) => url,
@@ -26,7 +38,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || ".-:[]".contains(c))
     }) {
-        return Err(format!("VITE_API_URL must be an origin like https://api.example.com, got `{url}`").into());
+        return Err(format!("VITE_API_URL must be an origin like https://api.example.com, without quotes, got `{url}`").into());
     }
     println!("cargo:rustc-env=API_ORIGIN={url}");
     tauri_build::build();

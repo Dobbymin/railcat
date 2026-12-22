@@ -39,7 +39,9 @@ For the git hook warning, follow SKILL.md section 3.
 | `bun run dev` | Vite proxies `/api` from port 1420 to the server on 3000 |
 | Release build | `VITE_API_URL` from `apps/frontend/.env.production` (default `http://localhost:3000`) or the environment |
 
-`VITE_API_URL` is an origin without a path. Vite embeds it in the UI and `apps/desktop/build.rs` adds exactly that origin to the CSP `connect-src`. The server allows CORS only from `tauri://localhost` (macOS, Linux) and `http://tauri.localhost` (Windows).
+**Before a release build, set `VITE_API_URL` to the real server** (edit `.env.production`, or export it). The UI build (`bun run build`) and the Rust build (`scripts/rust.sh build`) must see the same value: run both in the same environment.
+
+`VITE_API_URL` is an origin without a path or quotes. `bun run dev` ignores it and uses the proxy. Do not set it in `.env.production.local`: the desktop build fails. Vite embeds it in the UI and `apps/desktop/build.rs` adds exactly that origin to the CSP `connect-src`. The server allows CORS only from `tauri://localhost` (macOS, Linux) and `http://tauri.localhost` (Windows).
 
 ## CI
 

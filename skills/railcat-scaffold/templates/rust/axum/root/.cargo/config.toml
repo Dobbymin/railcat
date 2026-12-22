@@ -1,0 +1,4 @@
+# sqlx macros read the committed .sqlx cache, never a live database.
+# `cargo sqlx prepare` overrides this itself.
+[env]
+SQLX_OFFLINE = "true"

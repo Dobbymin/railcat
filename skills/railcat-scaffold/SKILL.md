@@ -1,11 +1,11 @@
 ---
 name: railcat-scaffold
-description: Scaffold a new railcat project — frontend (React + Vite or Next.js App Router, Tailwind v4 + shadcn/ui, 4-layer or FSD) or backend (NestJS feature-module, PostgreSQL + Prisma), with oxlint (type-aware + layer boundaries), prettier, lefthook, tests, agent rules, and DESIGN.md. Use when the user runs /railcat:scaffold or asks to create or set up the frontend or backend of a new project.
+description: Scaffold a new railcat project — frontend (React + Vite or Next.js App Router, Tailwind v4 + shadcn/ui, 4-layer or FSD) or backend (NestJS + Prisma, or Rust axum + sqlx; feature modules, PostgreSQL), with oxlint (type-aware + layer boundaries), prettier, lefthook, tests, agent rules, and DESIGN.md. Use when the user runs /railcat:scaffold or asks to create or set up the frontend or backend of a new project.
 ---
 
 # railcat-scaffold
 
-Frontend (sections 2–7), backend (section 8), Turborepo monorepo with both (section 9), Rust workspace base ([references/rust.md](references/rust.md); read it only when the user asks for Rust). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
+Frontend (sections 2–7), backend (section 8), Turborepo monorepo with both (section 9), Rust workspace base ([references/rust.md](references/rust.md); read it only when the user asks for Rust), axum backend ([references/axum.md](references/axum.md); read it only when `backend.stack` is `axum`). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
 
 ## Output language
 
@@ -29,8 +29,8 @@ Read `.railcat/config.yaml` → `repo.*`, `frontend.*`, and `backend.*`. Ask onl
 | CSS | `tailwind-shadcn`, css, scss, emotion, emotion-chakra, other | `tailwind-shadcn` |
 | Design source | `doc` (DESIGN.md), figma, stitch | `doc` |
 | Structure | `four-layer`, `fsd`, `conventional` | `four-layer`, `fsd` |
-| Backend | none, `nestjs`, nestjs-fastify, fastapi, django, spring | `nestjs` |
-| Database (backend only) | `postgres-prisma`, mysql, drizzle, typeorm | `postgres-prisma` |
+| Backend | none, `nestjs`, `axum`, nestjs-fastify, fastapi, django, spring | `nestjs`, `axum` |
+| Database (backend only) | `postgres-prisma` (axum: `postgres-sqlx`), mysql, drizzle, typeorm | `postgres-prisma`, `postgres-sqlx` (axum) |
 | Repo layout (when both frontend and backend) | `turborepo`, bun-workspace, nx, separate repos | `turborepo` |
 
 Ask "프론트엔드, 백엔드, 둘 다 중 무엇을 만들까요?" first; skip the options of a side that is not built.
@@ -42,6 +42,7 @@ Write the answers:
 repo: { layout: turborepo, packageManager: bun }                                         # layout: single when one side
 frontend: { stack: vite-react, css: tailwind-shadcn, design: doc, structure: four-layer }   # or null
 backend: { stack: nestjs, structure: feature-module, db: postgres-prisma }                  # or null
+# axum: backend: { stack: axum, structure: feature-module, db: postgres-sqlx }
 ```
 
 If any choice is outside Tier 1, say (in Korean) that it is best-effort, then follow section 7 for it.
@@ -109,6 +110,8 @@ For choices outside Tier 1:
 4. Tell the user which railcat checks are missing compared with Tier 1.
 
 ## 8. Backend (NestJS, Tier 1)
+
+`axum`: skip this section and section 9 and follow [references/axum.md](references/axum.md), which covers the server alone and the monorepo with a frontend.
 
 ```bash
 bash <this skill dir>/scripts/scaffold-backend.sh .

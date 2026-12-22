@@ -1,6 +1,6 @@
 # Rust scaffolding
 
-Status: the shared Cargo workspace base only. It has no runnable app yet, so do not offer Rust as a stack in the options table; run it only when the user asks for a Rust workspace.
+Status: the shared Cargo workspace base. It has no runnable app by itself; for a server use [axum.md](axum.md). Run the base alone only when the user asks for a Rust workspace.
 
 ## Preconditions
 

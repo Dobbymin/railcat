@@ -128,6 +128,26 @@ describe("S1/S2: Scaffold preconditions & Brownfield guard", () => {
     }
   });
 
+  it("refuses to write docs/conventions/rust.md through a symlink", () => {
+    for (const link of ["docs", "docs/conventions", "docs/conventions/rust.md"]) {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-scen-rustlink-"));
+      const outside = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-scen-outside-"));
+      try {
+        fs.mkdirSync(path.dirname(path.join(tmp, link)), { recursive: true });
+        // the last case dangles: its target does not exist
+        fs.symlinkSync(link.endsWith(".md") ? path.join(outside, "rust.md") : outside, path.join(tmp, link));
+        const res = spawnSync("bash", [path.join(SCAFFOLD_DIR, "scripts", "scaffold-rust.sh"), tmp], { encoding: "utf8" });
+        assert.notEqual(res.status, 0, link);
+        assert.match(res.stderr, /symlink/);
+        assert.deepEqual(fs.readdirSync(outside), [], link);
+        assert.equal(fs.existsSync(path.join(tmp, "Cargo.toml")), false, link);
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+        fs.rmSync(outside, { recursive: true, force: true });
+      }
+    }
+  });
+
   it("runs the Rust checks in CI whenever Cargo.toml exists", () => {
     const yml = fs.readFileSync(path.join(REPO_ROOT, "skills/railcat-github/templates/github/workflows/ci.yml"), "utf8");
     const cond = yml.match(/- if: (.+)\n\s+run: bash scripts\/rust\.sh \$\{\{ matrix\.task \}\}/)[1];

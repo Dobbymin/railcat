@@ -1,6 +1,6 @@
 # Rust scaffolding
 
-The shared Cargo workspace base. It has no runnable app by itself: run it only when the user asks for a Rust workspace. For a desktop app use [tauri.md](tauri.md) or [gpui.md](gpui.md); both include this base.
+The shared Cargo workspace base. It has no runnable app by itself: run it only when the user asks for a Rust workspace. For a server use [axum.md](axum.md). For a desktop app use [tauri.md](tauri.md) or [gpui.md](gpui.md); both include this base.
 
 ## Preconditions
 

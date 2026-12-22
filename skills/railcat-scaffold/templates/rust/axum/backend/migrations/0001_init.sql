@@ -1,0 +1,1 @@
+-- First migration. Add tables in new files (0002_<name>.sql); never edit an applied one.

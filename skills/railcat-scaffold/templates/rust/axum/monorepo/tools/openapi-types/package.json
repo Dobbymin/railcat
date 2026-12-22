@@ -1,0 +1,14 @@
+{
+  "name": "@PROJECT/openapi-types",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "openapi-typescript ../../apps/backend/openapi.json -o ../../apps/frontend/src/shared/api/schema.d.ts",
+    "check:types": "openapi-typescript ../../apps/backend/openapi.json -o ../../apps/frontend/src/shared/api/schema.d.ts --check"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7",
+    "typescript": "^5"
+  }
+}

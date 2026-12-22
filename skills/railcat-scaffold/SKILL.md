@@ -1,6 +1,6 @@
 ---
 name: railcat-scaffold
-description: Scaffold a new railcat project — frontend (React + Vite or Next.js App Router, Tailwind v4 + shadcn/ui, 4-layer or FSD) backend (NestJS feature-module, PostgreSQL + Prisma), or desktop app (Tauri v2), with oxlint (type-aware + layer boundaries), prettier, lefthook, tests, agent rules, and DESIGN.md. Use when the user runs /railcat:scaffold or asks to create or set up the frontend or backend of a new project.
+description: Scaffold a new railcat project — frontend (React + Vite or Next.js App Router, Tailwind v4 + shadcn/ui, 4-layer or FSD), backend (NestJS feature-module, PostgreSQL + Prisma), or desktop app (Tauri v2), with oxlint (type-aware + layer boundaries), prettier, lefthook, tests, agent rules, and DESIGN.md. Use when the user runs /railcat:scaffold or asks to create or set up the frontend or backend of a new project.
 ---
 
 # railcat-scaffold

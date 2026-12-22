@@ -13,7 +13,7 @@ bun workspaces + Turborepo (JS) and a Cargo workspace (Rust).
 |---|---|
 | Run the app | `bun run dev` |
 | JS checks | `bun run lint && bun run typecheck && bun run test && bun run build && bun run e2e` |
-| Rust checks | `for t in lint typecheck test build; do bash scripts/rust.sh $t \|\| break; done` |
+| Rust checks | `(for t in lint typecheck test build; do bash scripts/rust.sh "$t" \|\| exit 1; done)` |
 | Update TS bindings | `UPDATE_BINDINGS=1 cargo test -p desktop bindings` |
 
 Run `bun run build` before `bash scripts/rust.sh build`: the release binary embeds `apps/frontend/dist`.

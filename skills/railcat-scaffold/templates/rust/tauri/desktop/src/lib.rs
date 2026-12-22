@@ -33,7 +33,7 @@ mod tests {
             env!("CARGO_MANIFEST_DIR"),
             "/../frontend/src/shared/api/bindings.ts"
         );
-        if env::var_os("UPDATE_BINDINGS").is_some() {
+        if env::var("UPDATE_BINDINGS").as_deref() == Ok("1") {
             super::builder().export(Typescript::default(), committed)?;
             return Ok(());
         }

@@ -1,11 +1,11 @@
 ---
 name: railcat-scaffold
-description: Scaffold a new railcat project — frontend (React + Vite or Next.js App Router, Tailwind v4 + shadcn/ui, 4-layer or FSD), backend (NestJS feature-module, PostgreSQL + Prisma), or desktop app (Tauri v2), with oxlint (type-aware + layer boundaries), prettier, lefthook, tests, agent rules, and DESIGN.md. Use when the user runs /railcat:scaffold or asks to create or set up the frontend or backend of a new project.
+description: Scaffold a new railcat project — frontend (React + Vite or Next.js App Router, Tailwind v4 + shadcn/ui, 4-layer or FSD) or backend (NestJS feature-module, PostgreSQL + Prisma), with oxlint (type-aware + layer boundaries), prettier, lefthook, tests, agent rules, and DESIGN.md; or a desktop app (Tauri v2 or Rust GPUI). Use when the user runs /railcat:scaffold or asks to create or set up the frontend or backend of a new project.
 ---
 
 # railcat-scaffold
 
-Frontend (sections 2–7), backend (section 8), Turborepo monorepo with both (section 9), Tauri desktop app ([references/tauri.md](references/tauri.md)), Rust workspace base ([references/rust.md](references/rust.md); read it only when the user asks for Rust without an app). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
+Frontend (sections 2–7), backend (section 8), Turborepo monorepo with both (section 9), Tauri desktop app ([references/tauri.md](references/tauri.md)), Rust desktop app with GPUI ([references/gpui.md](references/gpui.md)), Rust workspace base ([references/rust.md](references/rust.md); read it only when the user asks for Rust without an app). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
 
 ## Output language
 
@@ -15,7 +15,7 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 
 1. The repo MUST be empty except `.git`, `.github`, `.railcat`, `docs`, `README.md`, `LICENSE`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`. Otherwise stop: scaffolding runs only on a new repo. Existing projects get docs, GitHub flow, and agent rules only.
 2. Work through the railcat GitHub flow (`railcat-github` skill): create an issue `[scaffold] FE 프로젝트 생성` or `[scaffold] BE 프로젝트 생성` (type `chore`, ask first), branch, scaffold, commit, PR. MUST NOT scaffold on the default branch.
-3. `bun` (`bun -v`) and Node.js (`node -v`) MUST be available. bun is only the package manager; apps run on Node. If bun is missing, point the user to https://bun.sh/docs/installation and stop.
+3. `bun` (`bun -v`) and Node.js (`node -v`) MUST be available. bun is only the package manager; apps run on Node. If bun is missing, point the user to https://bun.sh/docs/installation and stop. A Rust desktop app (`gpui`) needs neither.
 4. Run scripts with `bun run <script>`. `bun test` and `bun build` are bun built-ins, not the package scripts.
 
 ## 2. Options
@@ -29,13 +29,14 @@ Read `.railcat/config.yaml` → `repo.*`, `frontend.*`, `backend.*`, and `deskto
 | CSS | `tailwind-shadcn`, css, scss, emotion, emotion-chakra, other | `tailwind-shadcn` |
 | Design source | `doc` (DESIGN.md), figma, stitch | `doc` |
 | Structure | `four-layer`, `fsd`, `conventional` | `four-layer`, `fsd` |
-| Desktop | none, `tauri` | `tauri` |
 | Backend | none, `nestjs`, nestjs-fastify, fastapi, django, spring | `nestjs` |
 | Database (backend only) | `postgres-prisma`, mysql, drizzle, typeorm | `postgres-prisma` |
+| Desktop app | none, `tauri`, `gpui` | `tauri`, `gpui` |
 | Repo layout (when both frontend and backend) | `turborepo`, bun-workspace, nx, separate repos | `turborepo` |
 
 Ask "프론트엔드, 백엔드, 둘 다, 데스크톱 앱 중 무엇을 만들까요?" first; skip the options of a side that is not built.
-Desktop app → [references/tauri.md](references/tauri.md) (ask only the structure; `frontend.stack` is `vite-react`, `backend` is null).
+A desktop app is its own repo (set `desktop`; do not ask the options above except those named here). Ask Tauri or GPUI, then follow [references/tauri.md](references/tauri.md) (ask only the structure; `frontend.stack` is `vite-react`, `backend` is null) or [references/gpui.md](references/gpui.md).
+
 One side → single-app repo (sections 3 or 8). Both → monorepo (section 9).
 
 Write the answers:
@@ -44,7 +45,7 @@ Write the answers:
 repo: { layout: turborepo, packageManager: bun }                                         # layout: single when one side
 frontend: { stack: vite-react, css: tailwind-shadcn, design: doc, structure: four-layer }   # or null
 backend: { stack: nestjs, structure: feature-module, db: postgres-prisma }                  # or null
-desktop: { stack: tauri }                                                                  # or null
+desktop: null                                                                             # or { stack: tauri } | { stack: gpui }
 ```
 
 If any choice is outside Tier 1, say (in Korean) that it is best-effort, then follow section 7 for it.
@@ -93,7 +94,7 @@ MUST NOT change global git config.
 
 ## 6. Design
 
-`frontend.design`:
+`frontend.design` (a `gpui` desktop app uses `doc` and maps the tokens as in [references/gpui.md](references/gpui.md)):
 
 | Value | Action |
 |---|---|

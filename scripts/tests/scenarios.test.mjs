@@ -148,6 +148,27 @@ describe("S1/S2: Scaffold preconditions & Brownfield guard", () => {
     }
   });
 
+  it("refuses to write AGENTS.md, .gitignore or CLAUDE.md through a symlink", () => {
+    for (const [name, content] of [["AGENTS.md", "mine\n"], [".gitignore", "mine\n"], ["CLAUDE.md", null]]) {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-scen-agentlink-"));
+      const outside = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-scen-outside-"));
+      try {
+        const file = path.join(outside, name);
+        // CLAUDE.md is only written when the link dangles
+        if (content) fs.writeFileSync(file, content);
+        fs.symlinkSync(file, path.join(tmp, name));
+        const res = spawnSync("bash", [path.join(SCAFFOLD_DIR, "scripts", "scaffold-rust.sh"), tmp], { encoding: "utf8" });
+        assert.notEqual(res.status, 0, name);
+        assert.match(res.stderr, /symlink/);
+        assert.equal(content ? fs.readFileSync(file, "utf8") : fs.existsSync(file), content ?? false, name);
+        assert.equal(fs.existsSync(path.join(tmp, "crates")), false, name);
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+        fs.rmSync(outside, { recursive: true, force: true });
+      }
+    }
+  });
+
   it("runs the Rust checks in CI whenever Cargo.toml exists", () => {
     const yml = fs.readFileSync(path.join(REPO_ROOT, "skills/railcat-github/templates/github/workflows/ci.yml"), "utf8");
     const cond = yml.match(/- if: (.+)\n\s+run: bash scripts\/rust\.sh \$\{\{ matrix\.task \}\}/)[1];

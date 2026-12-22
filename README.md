@@ -80,7 +80,7 @@ Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 | `/railcat:prd` | "PRD 써줘" | `docs/prd.md` |
 | `/railcat:mvp` | "MVP 범위 잡아줘" | `docs/mvp.md` |
 | `/railcat:issues` | "MVP로 이슈 만들어줘" | MVP 기준 부모-자식 GitHub 이슈 |
-| `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | FE: Vite/Next + Tailwind v4 + shadcn/ui, 4계층/FSD · BE: NestJS + PostgreSQL + Prisma · 둘 다: Turborepo(`apps/frontend`, `apps/backend`, `packages/shared`) · 데스크톱: Tauri v2(`apps/frontend`, `apps/desktop`, `crates/core`) · lint·test·e2e 설정 |
+| `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | FE: Vite/Next + Tailwind v4 + shadcn/ui, 4계층/FSD · BE: NestJS + PostgreSQL + Prisma · 둘 다: Turborepo(`apps/frontend`, `apps/backend`, `packages/shared`) · lint·test·e2e 설정 · 데스크톱 앱: Tauri v2(`apps/frontend`, `apps/desktop`, `crates/core`) 또는 GPUI(`gpui-kit`, Rust) |
 | `/railcat:work #N` | "#N 작업 시작해줘" | `{type}/{N}-{slug}` 브랜치 → 구현 → diff 검토 → 커밋 |
 | `/railcat:work all` | "모든 이슈 병렬로 진행해줘" | 의존 순서대로 이슈마다 worktree 워커가 구현 → PR → 자동 머지 (동시 최대 4). Claude 데스크톱 앱은 이슈마다 세션 생성, 그 외는 서브에이전트 |
 | `/railcat:pr` | "PR 올려줘" | PR → 남은 작업 이슈화 → CI 통과 시 squash merge |
@@ -127,6 +127,7 @@ apps/backend
 | Node.js 22+ | 훅(`guard-bash.mjs`, `session-start.mjs`) 및 `install.mjs` 실행 |
 | `gh` CLI + `gh auth login` | 이슈·PR. railcat은 토큰을 받지 않습니다. |
 | `bun` ([설치](https://bun.sh/docs/installation)) | `/railcat:scaffold` |
+| `cargo`·`rustup` ([설치](https://rustup.rs)) | `/railcat:scaffold`의 데스크톱 앱(Tauri, GPUI) |
 | Docker + 배포 서버의 self-hosted runner | `/railcat:deploy` |
 
 운영 `.env`는 서버에만 둡니다 (경로는 repo variable `APP_ENV_FILE`). 레포에는 `.env.prod.example`만 커밋합니다.
@@ -141,7 +142,7 @@ docs: { path: docs }                                    # Obsidian vault 경로�
 repo: { layout: turborepo, packageManager: bun }
 frontend: { stack: vite-react, css: tailwind-shadcn, design: doc, structure: four-layer }
 backend: { stack: nestjs, structure: feature-module, db: postgres-prisma }
-desktop: null                                           # 데스크톱 앱이면 { stack: tauri }
+desktop: null                                           # 데스크톱 앱이면 { stack: tauri } 또는 { stack: gpui }
 github: { autoMerge: true, requiredChecks: [lint, typecheck, test], parallel: 4 }
 ```
 

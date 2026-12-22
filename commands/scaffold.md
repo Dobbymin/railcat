@@ -1,5 +1,5 @@
 ---
-description: 빈 레포에 FE(Vite/Next), BE(NestJS + Prisma), 둘 다(Turborepo 모노레포), 또는 데스크톱 앱(Tauri)을 생성한다
+description: 빈 레포에 FE(Vite/Next), BE(NestJS + Prisma), 둘 다(Turborepo 모노레포), 또는 데스크톱 앱(Tauri, GPUI)을 생성한다
 ---
 
-Use the `railcat-scaffold` skill. Start with section 1 (preconditions), gather options in section 2, then follow the matching section (3–6, 7, 8, 9, or `references/tauri.md`).
+Use the `railcat-scaffold` skill. Start with section 1 (preconditions), gather options in section 2, then follow the matching section (3–6, 7, 8, 9, `references/tauri.md`, or `references/gpui.md`).

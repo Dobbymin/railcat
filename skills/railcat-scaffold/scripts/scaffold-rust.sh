@@ -30,7 +30,8 @@ mkdir -p docs/conventions
 sed "s/YYYY-MM-DD/$(date +%F)/" "$T/agents/docs/conventions/rust.md" > docs/conventions/rust.md
 
 cargo generate-lockfile
-if git rev-parse --git-dir >/dev/null 2>&1; then
+# a composing scaffold (RAILCAT_MONOREPO=1) installs the hook itself
+if [ -z "${RAILCAT_MONOREPO:-}" ] && git rev-parse --git-dir >/dev/null 2>&1; then
   if ! command -v lefthook >/dev/null; then
     echo "WARN: lefthook not found, git hook not installed. See railcat-scaffold references/rust.md." >&2
   else

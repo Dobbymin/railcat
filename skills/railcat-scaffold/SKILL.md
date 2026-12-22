@@ -1,11 +1,11 @@
 ---
 name: railcat-scaffold
-description: Scaffold a new railcat project — frontend (React + Vite or Next.js App Router, Tailwind v4 + shadcn/ui, 4-layer or FSD) or backend (NestJS + Prisma, or Rust axum + sqlx; feature modules, PostgreSQL), with oxlint (type-aware + layer boundaries), prettier, lefthook, tests, agent rules, and DESIGN.md; or a Rust GPUI desktop app. Use when the user runs /railcat:scaffold or asks to create or set up the frontend or backend of a new project.
+description: Scaffold a new railcat project — frontend (React + Vite or Next.js App Router, Tailwind v4 + shadcn/ui, 4-layer or FSD) or backend (NestJS + Prisma, or Rust axum + sqlx; feature modules, PostgreSQL), with oxlint (type-aware + layer boundaries), prettier, lefthook, tests, agent rules, and DESIGN.md; or a desktop app (Tauri v2 or Rust GPUI). Use when the user runs /railcat:scaffold or asks to create or set up the frontend or backend of a new project.
 ---
 
 # railcat-scaffold
 
-Frontend (sections 2–7), backend (section 8), Turborepo monorepo with both (section 9), Rust workspace base ([references/rust.md](references/rust.md); read it only when the user asks for Rust), axum backend ([references/axum.md](references/axum.md); read it only when `backend.stack` is `axum`), Rust desktop app with GPUI ([references/gpui.md](references/gpui.md)). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
+Frontend (sections 2–7), backend (section 8), Turborepo monorepo with both (section 9), axum backend ([references/axum.md](references/axum.md); read it only when `backend.stack` is `axum`), Tauri desktop app ([references/tauri.md](references/tauri.md)), Rust desktop app with GPUI ([references/gpui.md](references/gpui.md)), Rust workspace base ([references/rust.md](references/rust.md); read it only when the user asks for Rust without an app). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
 
 ## Output language
 
@@ -20,7 +20,7 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 
 ## 2. Options
 
-Read `.railcat/config.yaml` → `repo.*`, `frontend.*`, and `backend.*`. Ask only missing values, in one round (numbered, with the recommended answer first so "응" accepts all):
+Read `.railcat/config.yaml` → `repo.*`, `frontend.*`, `backend.*`, and `desktop.*`. Ask only missing values, in one round (numbered, with the recommended answer first so "응" accepts all):
 
 | Option | Choices (default first) | Tier 1 |
 |---|---|---|
@@ -31,11 +31,11 @@ Read `.railcat/config.yaml` → `repo.*`, `frontend.*`, and `backend.*`. Ask onl
 | Structure | `four-layer`, `fsd`, `conventional` | `four-layer`, `fsd` |
 | Backend | none, `nestjs`, `axum`, nestjs-fastify, fastapi, django, spring | `nestjs`, `axum` |
 | Database (backend only) | `postgres-prisma` (axum: `postgres-sqlx`), mysql, drizzle, typeorm | `postgres-prisma`, `postgres-sqlx` (axum) |
-| Desktop app (Rust) | none, `gpui` | `gpui` |
+| Desktop app | none, `tauri`, `gpui` | `tauri`, `gpui` |
 | Repo layout (when both frontend and backend) | `turborepo`, bun-workspace, nx, separate repos | `turborepo` |
 
-Ask "프론트엔드, 백엔드, 둘 다 중 무엇을 만들까요?" first; skip the options of a side that is not built.
-A Rust desktop app is its own repo: if the user asks for one, set `desktop` and follow [references/gpui.md](references/gpui.md) instead of the questions above.
+Ask "프론트엔드, 백엔드, 둘 다, 데스크톱 앱 중 무엇을 만들까요?" first; skip the options of a side that is not built.
+A desktop app is its own repo (set `desktop`; do not ask the options above except those named here). Ask Tauri or GPUI, then follow [references/tauri.md](references/tauri.md) (ask only the structure; `frontend.stack` is `vite-react`, `backend` is null) or [references/gpui.md](references/gpui.md).
 
 One side → single-app repo (sections 3 or 8). Both → monorepo (section 9).
 
@@ -46,7 +46,7 @@ repo: { layout: turborepo, packageManager: bun }                                
 frontend: { stack: vite-react, css: tailwind-shadcn, design: doc, structure: four-layer }   # or null
 backend: { stack: nestjs, structure: feature-module, db: postgres-prisma }                  # or null
 # axum: backend: { stack: axum, structure: feature-module, db: postgres-sqlx }
-desktop: null                                                                             # or { stack: gpui }
+desktop: null                                                                             # or { stack: tauri } | { stack: gpui }
 ```
 
 If any choice is outside Tier 1, say (in Korean) that it is best-effort, then follow section 7 for it.

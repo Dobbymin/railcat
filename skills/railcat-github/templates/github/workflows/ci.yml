@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -30,6 +31,11 @@ jobs:
         run: rustup toolchain install # version from rust-toolchain.toml
       - if: steps.app.outputs.rust == 'true'
         uses: Swatinem/rust-cache@v2
+      # Tauri apps only; e2e runs on the Vite UI and needs none of this
+      - if: matrix.task != 'e2e' && hashFiles('apps/desktop/tauri.conf.json') != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
       # system libraries GPUI links against
       - if: steps.app.outputs.rust == 'true'
         run: |
@@ -52,4 +58,50 @@ jobs:
         run: bun run ${{ matrix.task }}
       # runs next to the JS checks; e2e belongs to JS, so it fails here in a Rust-only repo instead of passing empty
       - if: steps.app.outputs.rust == 'true' && (matrix.task != 'e2e' || steps.app.outputs.js != 'true')
+        run: bash scripts/rust.sh ${{ matrix.task }}
+
+  # macOS and Windows: desktop apps only (apps/desktop), after merge or by hand. Never a required check on PRs.
+  desktop-detect:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        run: if [ -d apps/desktop ]; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
+
+  desktop:
+    needs: desktop-detect
+    if: needs.desktop-detect.outputs.found == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        task: [test, build]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - id: app
+        run: |
+          if [ -f package.json ]; then echo "js=true" >> "$GITHUB_OUTPUT"; fi
+          if [ -f Cargo.toml ]; then echo "rust=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.app.outputs.rust == 'true'
+        run: rustup toolchain install
+      - if: steps.app.outputs.rust == 'true'
+        uses: Swatinem/rust-cache@v2
+      - if: steps.app.outputs.js == 'true'
+        uses: oven-sh/setup-bun@v2
+      - if: steps.app.outputs.js == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - if: steps.app.outputs.js == 'true'
+        run: bun install --frozen-lockfile
+      - if: steps.app.outputs.js == 'true'
+        run: bun run ${{ matrix.task }}
+      - if: steps.app.outputs.rust == 'true'
         run: bash scripts/rust.sh ${{ matrix.task }}

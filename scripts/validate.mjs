@@ -95,6 +95,7 @@ const scriptFiles = [
   "skills/railcat-scaffold/scripts/scaffold-monorepo.sh",
   "skills/railcat-scaffold/scripts/scaffold-rust.sh",
   "skills/railcat-scaffold/scripts/scaffold-axum.sh",
+  "skills/railcat-scaffold/scripts/scaffold-tauri.sh",
   "skills/railcat-scaffold/scripts/scaffold-gpui.sh",
   "skills/railcat-deploy/scripts/scaffold-deploy.sh",
 ];

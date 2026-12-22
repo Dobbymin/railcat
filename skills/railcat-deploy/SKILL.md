@@ -56,13 +56,13 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
    cp .env.prod.example /tmp/<app>-prod.env   # the user fills POSTGRES_PASSWORD and DATABASE_URL
    APP_ENV_FILE=/tmp/<app>-prod.env HTTP_PORT=8080 bash deploy/deploy.sh
    ```
-   Expect `deploy: healthy on port 8080`. Stop it with `docker compose -f docker-compose.prod.yml down` (never `-v`).
+   Expect `deploy: healthy on port 8080`. Stop it with `APP_ENV_FILE=/tmp/<app>-prod.env BUN_VERSION=x RUST_VERSION=x docker compose -f docker-compose.prod.yml down` (the file only has to parse, so any version value works; never `-v`).
 7. Commit `chore: 배포 설정 추가 (#N)` and continue with `/railcat:pr`.
 
 ### How `deploy/deploy.sh` works
 
 1. Tags running images `:latest` → `:previous`.
-2. `docker compose build` → `up -d --remove-orphans`. A failed build restores the tags and leaves running containers untouched. A failed `up` rolls back as in step 5.
+2. `docker compose build` → `up -d --remove-orphans`. A failed build restores the tags and leaves running containers untouched. A failed `up` rolls back as in step 5. A failed image with no `:previous` (first deploy) is retagged `:failed`, so the next run never treats it as a good version.
 3. Health loop (up to 90 s): `GET /` 200 (only with a frontend) and `GET /api/health` contains `"status":"UP"`.
 4. Healthy → removes `:previous` and this project's dangling images. Build cache is kept for fast rebuilds.
 5. Unhealthy → prints logs, retags `:previous` → `:latest`, `up -d --no-build`, exits 1.
@@ -119,7 +119,7 @@ Tell the user, in Korean, each step and who does it. Steps marked **user** MUST 
    | `health check failed` + `rollback: no previous images (first deploy)` | first deploy failed, nothing to roll back to | inspect server container logs (step 3), fix, PR, redeploy |
    | `no space left on device` | server disk full | tell the user; suggest `docker builder prune -f` (ask; never volume prune) |
 
-3. Container logs on the server (user runs): `docker compose -f docker-compose.prod.yml logs --tail=100 backend`.
+3. Container logs on the server (user runs): `APP_ENV_FILE=<server env file> BUN_VERSION=x RUST_VERSION=x docker compose -f docker-compose.prod.yml logs --tail=100 backend`.
 
 ## 6. Tier 2 (guidance only)
 

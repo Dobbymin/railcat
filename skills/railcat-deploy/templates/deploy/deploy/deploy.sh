@@ -40,7 +40,12 @@ done
 restore_previous() {
   rolled=false
   for img in $images; do
-    if docker image inspect "$img:previous" >/dev/null 2>&1; then docker tag "$img:previous" "$img:latest"; rolled=true; fi
+    if docker image inspect "$img:previous" >/dev/null 2>&1; then docker tag "$img:previous" "$img:latest"; rolled=true
+    elif docker image inspect "$img:latest" >/dev/null 2>&1; then
+      # never deployed: left as :latest, the failed image would become :previous on the next run
+      docker tag "$img:latest" "$img:failed"
+      docker rmi "$img:latest"
+    fi
   done
 }
 
@@ -54,7 +59,7 @@ fi
 # 3. verify (a failed `up`, e.g. a taken port, rolls back like a failed health check)
 if compose up -d --remove-orphans && healthy; then
   docker container prune -f --filter "label=com.docker.compose.project=$project"
-  for img in $images; do docker rmi "$img:previous" >/dev/null 2>&1 || true; done
+  for img in $images; do docker rmi "$img:previous" "$img:failed" >/dev/null 2>&1 || true; done
   docker image prune -f --filter "label=railcat.project=$project"   # old untagged builds; build cache kept
   echo "deploy: healthy on port $HTTP_PORT"
   exit 0

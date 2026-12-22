@@ -122,7 +122,18 @@ describe("scaffold-desktop-release.sh", { skip: process.platform === "win32" }, 
 
         fs.mkdirSync(path.join(dir, "apps/backend"), { recursive: true });
         fs.writeFileSync(path.join(dir, "apps/backend/Cargo.toml"), "");
-        assert.equal(sh(check, ""), 1);
+        for (const bad of [
+          "",
+          "api.example.com",
+          "localhost:3000",
+          "ftp://api.example.com",
+          "https://api.example.com/v1",
+          "https://api.example.com/",
+          "https://api.example.com\nEXTRA=1",
+        ]) {
+          assert.equal(sh(check, bad), 1, JSON.stringify(bad));
+        }
+        assert.equal(sh(check, "http://192.168.0.2:3000"), 0);
         assert.equal(sh(check, "https://api.example.com"), 0);
         assert.equal(sh(pass, "https://api.example.com"), 0);
         assert.equal(fs.readFileSync(envFile, "utf8"), `${name}=https://api.example.com\n`);

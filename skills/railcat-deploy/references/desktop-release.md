@@ -24,13 +24,13 @@ Before the first release, replace the `com.example.*` identifier (Tauri: `tauri.
 
 ## Server address
 
-Only for an app with a server in `apps/backend/Cargo.toml`. The address is compiled into the installers, so set the repository variable `API_BASE_URL` before tagging (ask first):
+Only for an app with a server in `apps/backend/Cargo.toml`. The address is compiled into the installers, so set the repository variable `API_BASE_URL` to the server's HTTP(S) origin, no path or trailing slash, before tagging (ask first):
 
 ```bash
 gh variable set API_BASE_URL --body https://api.example.com
 ```
 
-The workflow passes it to the build as `VITE_API_URL` (Tauri) or `API_BASE_URL` (GPUI), and fails before building if it is empty. It is readable inside the app, so it MUST NOT contain a secret. To change it, release a new version. Without a server nothing is passed.
+The workflow passes it to the build as `VITE_API_URL` (Tauri) or `API_BASE_URL` (GPUI), and fails before building if it is not such an origin. It is readable inside the app, so it MUST NOT contain a secret. To change it, release a new version. Without a server nothing is passed.
 
 ## Release
 

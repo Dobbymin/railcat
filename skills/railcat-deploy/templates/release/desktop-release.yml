@@ -30,8 +30,9 @@ jobs:
             exit 1
           fi
           # an app with a server has the address compiled in; without it the installers call localhost
-          if [ -f apps/backend/Cargo.toml ] && [ -z "$SERVER_URL" ]; then
-            echo "::error::set the repository variable API_BASE_URL to the server address"
+          # one origin only; a second line would also add a variable to GITHUB_ENV
+          if [ -f apps/backend/Cargo.toml ] && ! node -e 'const v = process.env.SERVER_URL; const u = new URL(v); process.exit(/^https?:$/.test(u.protocol) && u.origin === v ? 0 : 1)' 2>/dev/null; then
+            echo "::error::set the repository variable API_BASE_URL to the server origin, for example https://api.example.com (no path or trailing slash)"
             exit 1
           fi
 

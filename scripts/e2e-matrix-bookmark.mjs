@@ -500,15 +500,15 @@ async function runMatrixItem(item, owner) {
     const layer2Target = item.fe === "vite" ? "@/pages/home" : "@/views/home";
     const boundaryFile = path.join(workDir, "apps", "frontend", "src", "shared", "lib", "__boundary-check.ts");
     fs.writeFileSync(boundaryFile, `export { HomePage } from "${layer2Target}";\n`);
-    const bRes = runRaw("pnpm", ["--filter", `@${projectName}/frontend`, "lint"], { cwd: workDir });
+    const bRes = runRaw("bun", ["run", "lint"], { cwd: path.join(workDir, "apps", "frontend") });
     fs.rmSync(boundaryFile, { force: true });
     assert.notEqual(bRes.status, 0, `${item.key}: boundary check must fail`);
-    assert.match(bRes.stdout + bRes.stderr, /boundaries\/dependencies/);
+    assert.match(bRes.stdout + bRes.stderr, /no-restricted-imports/);
 
-    run("pnpm", ["lint"], { cwd: workDir });
-    run("pnpm", ["typecheck"], { cwd: workDir });
-    run("pnpm", ["test"], { cwd: workDir });
-    run("pnpm", ["build"], { cwd: workDir });
+    run("bun", ["run", "lint"], { cwd: workDir });
+    run("bun", ["run", "typecheck"], { cwd: workDir });
+    run("bun", ["run", "test"], { cwd: workDir });
+    run("bun", ["run", "build"], { cwd: workDir });
 
     run("git", ["add", "-A"], { cwd: workDir });
     run("git", ["commit", "-m", `chore: 모노레포 생성 (#${scIssueNum})`], { cwd: workDir });
@@ -563,13 +563,13 @@ async function runMatrixItem(item, owner) {
 
     run("git", ["switch", "-c", `feat/${featIssueNum}-bookmark-crud`], { cwd: workDir });
     writeBookmarkFeature(workDir, projectName, item.fe);
-    run("pnpm", ["--filter", `@${projectName}/backend`, "exec", "prisma", "generate"], { cwd: workDir });
-    run("pnpm", ["--filter", "./apps/*", "exec", "prettier", "--write", "."], { cwd: workDir });
+    run("bunx", ["prisma", "generate"], { cwd: path.join(workDir, "apps", "backend") });
+    for (const app of ["frontend", "backend"]) run("bunx", ["prettier", "--write", "."], { cwd: path.join(workDir, "apps", app) });
 
-    run("pnpm", ["lint"], { cwd: workDir });
-    run("pnpm", ["typecheck"], { cwd: workDir });
-    run("pnpm", ["test"], { cwd: workDir });
-    run("pnpm", ["build"], { cwd: workDir });
+    run("bun", ["run", "lint"], { cwd: workDir });
+    run("bun", ["run", "typecheck"], { cwd: workDir });
+    run("bun", ["run", "test"], { cwd: workDir });
+    run("bun", ["run", "build"], { cwd: workDir });
 
     run("git", ["add", "-A"], { cwd: workDir });
     run("git", ["commit", "-m", `feat: 미니 북마크 CRUD 구현 (#${featIssueNum})`], { cwd: workDir });
@@ -657,7 +657,7 @@ async function runMatrixItem(item, owner) {
       try {
         sshRun(
           `if [ -f "${remoteDir}/docker-compose.prod.yml" ]; then ` +
-            `APP_ENV_FILE="${remoteEnv}" HTTP_PORT="${item.port}" PNPM_VERSION=12 docker compose -f "${remoteDir}/docker-compose.prod.yml" down --remove-orphans || true; ` +
+            `APP_ENV_FILE="${remoteEnv}" HTTP_PORT="${item.port}" BUN_VERSION=1 docker compose -f "${remoteDir}/docker-compose.prod.yml" down --remove-orphans || true; ` +
             `fi; ` +
             `docker ps -aq --filter "name=${projectName}-" | xargs -r docker rm -f >/dev/null 2>&1 || true; ` +
             `docker network rm "${projectName}_default" >/dev/null 2>&1 || true; ` +

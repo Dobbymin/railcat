@@ -15,7 +15,8 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 
 1. The repo MUST be empty except `.git`, `.github`, `.railcat`, `docs`, `README.md`, `LICENSE`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`. Otherwise stop: scaffolding runs only on a new repo. Existing projects get docs, GitHub flow, and agent rules only.
 2. Work through the railcat GitHub flow (`railcat-github` skill): create an issue `[scaffold] FE 프로젝트 생성` or `[scaffold] BE 프로젝트 생성` (type `chore`, ask first), branch, scaffold, commit, PR. MUST NOT scaffold on the default branch.
-3. `pnpm` MUST be available (`pnpm -v`). If missing, tell the user to run `corepack enable` and stop.
+3. `bun` (`bun -v`) and Node.js (`node -v`) MUST be available. bun is only the package manager; apps run on Node. If bun is missing, point the user to https://bun.sh/docs/installation and stop.
+4. Run scripts with `bun run <script>`. `bun test` and `bun build` are bun built-ins, not the package scripts.
 
 ## 2. Options
 
@@ -23,14 +24,14 @@ Read `.railcat/config.yaml` → `repo.*`, `frontend.*`, and `backend.*`. Ask onl
 
 | Option | Choices (default first) | Tier 1 |
 |---|---|---|
-| Package manager | `pnpm`, npm, yarn, yarn berry, bun | `pnpm` |
+| Package manager | `bun`, pnpm, npm, yarn, yarn berry | `bun` |
 | Stack | `vite-react` (CSR), `next` (App Router, SSR), other | `vite-react`, `next` |
 | CSS | `tailwind-shadcn`, css, scss, emotion, emotion-chakra, other | `tailwind-shadcn` |
 | Design source | `doc` (DESIGN.md), figma, stitch | `doc` |
 | Structure | `four-layer`, `fsd`, `conventional` | `four-layer`, `fsd` |
 | Backend | none, `nestjs`, nestjs-fastify, fastapi, django, spring | `nestjs` |
 | Database (backend only) | `postgres-prisma`, mysql, drizzle, typeorm | `postgres-prisma` |
-| Repo layout (when both frontend and backend) | `turborepo`, pnpm-workspace, nx, separate repos | `turborepo` |
+| Repo layout (when both frontend and backend) | `turborepo`, bun-workspace, nx, separate repos | `turborepo` |
 
 Ask "프론트엔드, 백엔드, 둘 다 중 무엇을 만들까요?" first; skip the options of a side that is not built.
 One side → single-app repo (sections 3 or 8). Both → monorepo (section 9).
@@ -38,7 +39,7 @@ One side → single-app repo (sections 3 or 8). Both → monorepo (section 9).
 Write the answers:
 
 ```yaml
-repo: { layout: turborepo, packageManager: pnpm }                                         # layout: single when one side
+repo: { layout: turborepo, packageManager: bun }                                         # layout: single when one side
 frontend: { stack: vite-react, css: tailwind-shadcn, design: doc, structure: four-layer }   # or null
 backend: { stack: nestjs, structure: feature-module, db: postgres-prisma }                  # or null
 ```
@@ -52,7 +53,7 @@ bash <this skill dir>/scripts/scaffold-frontend.sh <vite|next> <four-layer|fsd> 
 ```
 
 `vite-react` → `vite`. The script:
-1. Runs `pnpm dlx shadcn@latest init -t <vite|next> -b radix -p nova` in a temp dir and copies the result in.
+1. Runs `bunx shadcn@latest init -t <vite|next> -b radix -p nova` in a temp dir and copies the result in.
 2. Moves shadcn output into layers: `src/shared/ui/`, `src/shared/lib/utils.ts`, theme provider → `src/app/providers/`.
 3. Replaces eslint with oxlint: `oxlint.config.ts` + `oxlint.boundaries.js` with the right `LAYERS` (typescript-eslint does not support TypeScript 7). Copies the overlay: prettier (+ `@trivago/prettier-plugin-sort-imports`), `lefthook.yml`, Vitest, Playwright smoke test, `.env.example`, `AGENTS.md` rules, `CLAUDE.md`, `docs/conventions/`.
 4. Adds scripts `typecheck`, `test`, `e2e`, `format`, `prepare`; pins `packageManager` and `.nvmrc` (current Node LTS major).
@@ -65,19 +66,19 @@ If the script prints `WARN: lefthook hook not installed`, the user has a global 
 On yes:
 
 ```bash
-git config --local core.hooksPath .git/hooks && pnpm exec lefthook install --force
+git config --local core.hooksPath .git/hooks && bunx lefthook install --force
 ```
 
 MUST NOT change global git config.
 
 ## 4. Verify
 
-1. Ask before downloading the Playwright browser (~150 MB): `pnpm exec playwright install chromium`.
+1. Ask before downloading the Playwright browser (~150 MB): `bunx playwright install chromium`.
 2. Run and report each result:
    ```bash
-   pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e
+   bun run lint && bun run typecheck && bun run test && bun run build && bun run e2e
    ```
-3. Boundary check: create `src/shared/lib/__boundary-check.ts` with `import { HomePage } from "@/<pages|views>/home"`, run `pnpm lint`, confirm it fails with `no-restricted-imports` (`boundaries:` message), delete the file.
+3. Boundary check: create `src/shared/lib/__boundary-check.ts` with `import { HomePage } from "@/<pages|views>/home"`, run `bun run lint`, confirm it fails with `no-restricted-imports` (`boundaries:` message), delete the file.
 4. Any failure → fix before committing. MUST NOT weaken lint rules to pass.
 
 ## 5. CI and checks
@@ -102,7 +103,7 @@ UI quality filter (all values): recommend antislop in During mode — `npx antis
 ## 7. Tier 2 (best-effort)
 
 For choices outside Tier 1:
-1. Run the official CLI for the choice (e.g. `pnpm create vite@latest . --template react-ts`, `pnpm create next-app@latest .`, `npm create vite@latest`) without shadcn.
+1. Run the official CLI for the choice (e.g. `bun create vite@latest . --template react-ts`, `bunx create-next-app@latest .`, `npm create vite@latest`) without shadcn.
 2. Apply only the common layer: copy `templates/frontend/agents/` rules (`AGENTS.md` append, `docs/conventions/`), `lefthook.yml`, `.env.example`, `.gitignore` entries.
 3. `conventional` structure: `src/{routes,pages,components,hooks,apis,libs,utils,providers}`; skip `oxlint.boundaries.js`.
 4. Tell the user which railcat checks are missing compared with Tier 1.
@@ -114,16 +115,16 @@ bash <this skill dir>/scripts/scaffold-backend.sh .
 ```
 
 The script:
-1. Runs `pnpm dlx @nestjs/cli@latest new` (NestJS defaults: ESM, Vitest) in a temp dir and copies it in.
+1. Runs `bunx @nestjs/cli@latest new` (NestJS defaults: ESM, Vitest) in a temp dir and copies it in.
 2. Replaces the sample app with `src/core/config` (Zod env validation via `@nestjs/config`), `src/core/database` (`PrismaService` with `@prisma/adapter-pg`), `src/modules/health` (`GET /api/health` → `{"status":"UP"}`, 503 `{"status":"DOWN"}` when the DB fails).
 3. Replaces Nest's `.oxlintrc.json` with `oxlint.config.ts` (type-aware, module boundaries), adds prettier sort-imports, lefthook, `prisma.config.ts` + `prisma/schema.prisma` (client generated into `src/core/database/generated/`, gitignored, regenerated on `postinstall`).
 4. Appends railcat rules to `AGENTS.md`, writes `docs/conventions/nestjs.md`, `.env.example`, `.nvmrc`, `packageManager`.
 
 Then:
 1. Handle the git hook warning as in section 3.
-2. Verify: `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e`. Unit and e2e tests need no database (`PrismaService` is mocked; Vitest sets a dummy `DATABASE_URL`).
-3. Boundary check: create `src/common/__boundary-check.ts` importing `../modules/health/health.service.js`, run `pnpm lint`, confirm `no-restricted-imports` fails, delete it.
-4. Optional live check (ask first; needs Docker): `docker run -d --name app-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17`, copy `.env.example` to `.env.local`, `pnpm build && pnpm start:prod`, `curl localhost:3000/api/health` → `{"status":"UP"}`.
+2. Verify: `bun run lint && bun run typecheck && bun run test && bun run build && bun run e2e`. Unit and e2e tests need no database (`PrismaService` is mocked; Vitest sets a dummy `DATABASE_URL`).
+3. Boundary check: create `src/common/__boundary-check.ts` importing `../modules/health/health.service.js`, run `bun run lint`, confirm `no-restricted-imports` fails, delete it.
+4. Optional live check (ask first; needs Docker): `docker run -d --name app-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17`, copy `.env.example` to `.env.local`, `bun run build && bun run start:prod`, `curl localhost:3000/api/health` → `{"status":"UP"}`.
 5. CI: add `e2e` to the matrix and `github.requiredChecks` (section 5). The template skips Playwright install when `playwright.config.ts` is absent.
 6. Commit `chore: BE 프로젝트 생성 (#N)` and continue with `/railcat:pr`.
 
@@ -136,16 +137,16 @@ bash <this skill dir>/scripts/scaffold-monorepo.sh <vite|next|none> <four-layer|
 ```
 
 The script:
-1. Writes the root: `package.json` (`turbo run <task>` scripts, `packageManager`), `pnpm-workspace.yaml` (`apps/*`, `packages/*`, `allowBuilds`), `turbo.json`, `.nvmrc`, `.gitignore`, `AGENTS.md` (monorepo rules), `CLAUDE.md`.
+1. Writes the root: `package.json` (`turbo run <task>` scripts, `packageManager`, `workspaces` for `apps/*` and `packages/*`, `trustedDependencies`), `turbo.json`, `.nvmrc`, `.gitignore`, `AGENTS.md` (monorepo rules), `CLAUDE.md`.
 2. Creates `packages/shared` (`@<project>/shared`): zod schemas + types, compiled to `dist/` (`tsc`). Turbo builds it before dependent tasks (`dependsOn: ["^build"]`).
-3. Runs the frontend and backend scripts in monorepo mode (`RAILCAT_MONOREPO=1`) into `apps/frontend` (`@<project>/frontend`) and `apps/backend` (`@<project>/backend`). Apps get no lockfile, workspace file, lefthook, or `.nvmrc` of their own.
+3. Runs the frontend and backend scripts in monorepo mode (`RAILCAT_MONOREPO=1`) into `apps/frontend` (`@<project>/frontend`) and `apps/backend` (`@<project>/backend`). Apps get no lockfile, lefthook, or `.nvmrc` of their own.
 4. Wires the shared schema: backend `HealthService.check()` returns `HealthResponse`; frontend `src/shared/api/health.ts` parses with `healthResponseSchema`.
 5. Writes a root `lefthook.yml` with per-app jobs (`root: apps/<app>/`): oxlint, prettier, typecheck.
 
 Then:
 1. Handle the git hook warning as in section 3.
-2. Verify at the root: `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e`.
-3. CI as in section 5 (`e2e` in matrix and `requiredChecks`). The template runs `pnpm run --if-present e2e:install`, which the root forwards to the frontend.
+2. Verify at the root: `bun run lint && bun run typecheck && bun run test && bun run build && bun run e2e`.
+3. CI as in section 5 (`e2e` in matrix and `requiredChecks`). The template runs `bun run --if-present e2e:install`, which the root forwards to the frontend.
 4. Commit `chore: 모노레포 생성 (#N)` and continue with `/railcat:pr`.
 
-Tier 2 layouts: `pnpm-workspace` = the same without turbo (root scripts become `pnpm -r run <task>`); `nx` and separate repos: tell the user they are best-effort and run the single-app scripts per app.
+Tier 2 layouts: `bun-workspace` = the same without turbo (root scripts become `bun run --filter '*' <task>`); `nx` and separate repos: tell the user they are best-effort and run the single-app scripts per app.

@@ -111,7 +111,7 @@ Tell the user, in Korean, each step and who does it. Steps marked **user** MUST 
    | Log line | Cause | Fix |
    |---|---|---|
    | `APP_ENV_FILE` / `env file not found` | variable or server file missing | section 3 steps 3–4 |
-   | `build failed` | Docker build error | reproduce locally: `APP_ENV_FILE=.env.prod.example PNPM_VERSION=$(node -p 'require("./package.json").packageManager.split("@")[1]') docker compose -f docker-compose.prod.yml build` |
+   | `build failed` | Docker build error | reproduce locally: `APP_ENV_FILE=.env.prod.example BUN_VERSION=$(node -p 'require("./package.json").packageManager.split("@")[1]') docker compose -f docker-compose.prod.yml build` |
    | `health check failed` + `rollback: previous version is healthy` | new release broken, old one serving | fix on a branch, PR, redeploy |
    | `health check failed` + `rollback: still unhealthy` | both new and previous failed health check | inspect server container logs (step 3) and fix on a branch |
    | `health check failed` + `rollback: no previous images (first deploy)` | first deploy failed, nothing to roll back to | inspect server container logs (step 3), fix, PR, redeploy |
@@ -124,7 +124,7 @@ Tell the user, in Korean, each step and who does it. Steps marked **user** MUST 
 | Case | Guidance |
 |---|---|
 | Single-app repo (FE or BE only) | Best-effort: copy `templates/deploy/` by hand, drop the missing service from compose and nginx, and adjust `turbo prune` / `apps/<app>` paths in the `Dockerfile`. |
-| Static FE build + host Nginx | Build with `pnpm build`, rsync `dist/` to the server, serve with the host Nginx. |
+| Static FE build + host Nginx | Build with `bun run build`, rsync `dist/` to the server, serve with the host Nginx. |
 | GHCR + SSH | Build and push images in GitHub-hosted CI (`docker/build-push-action`), `ssh` to the server and `docker compose pull && up -d`. Also set `HTTP_PORT` and server env file (`APP_ENV_FILE`) as in sections 2–3, plus an SSH key secret (below). |
 
 ### SSH 접속 설정 (AWS EC2 / GCP Compute Engine)

@@ -24,16 +24,15 @@ jobs:
       - id: app
         run: test -f package.json && echo "exists=true" >> "$GITHUB_OUTPUT" || echo "no package.json, skipped"
       - if: steps.app.outputs.exists == 'true'
-        uses: pnpm/action-setup@v4
+        uses: oven-sh/setup-bun@v2 # version from package.json packageManager
       - if: steps.app.outputs.exists == 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
       - if: steps.app.outputs.exists == 'true'
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
       - if: steps.app.outputs.exists == 'true' && matrix.task == 'e2e'
         # defined only where Playwright exists (frontend app or monorepo root)
-        run: pnpm run --if-present e2e:install
+        run: bun run --if-present e2e:install
       - if: steps.app.outputs.exists == 'true'
-        run: pnpm run ${{ matrix.task }}
+        run: bun run ${{ matrix.task }}

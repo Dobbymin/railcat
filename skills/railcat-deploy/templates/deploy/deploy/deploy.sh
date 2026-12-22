@@ -8,9 +8,9 @@ cd "$(dirname "$0")/.."
 : "${APP_ENV_FILE:?Set APP_ENV_FILE (repo variable) to the server env file path}"
 [ -f "$APP_ENV_FILE" ] || { echo "deploy: env file not found: $APP_ENV_FILE" >&2; exit 1; }
 NODE_VERSION=$(cat .nvmrc)
-PNPM_VERSION=$(sed -n 's/.*"packageManager": *"pnpm@\([^"+]*\).*/\1/p' package.json)
+BUN_VERSION=$(sed -n 's/.*"packageManager": *"bun@\([^"+]*\).*/\1/p' package.json)
 HTTP_PORT=${HTTP_PORT:-80}
-export APP_ENV_FILE NODE_VERSION PNPM_VERSION HTTP_PORT
+export APP_ENV_FILE NODE_VERSION BUN_VERSION HTTP_PORT
 
 project=PROJECT
 images="$project-frontend $project-backend"

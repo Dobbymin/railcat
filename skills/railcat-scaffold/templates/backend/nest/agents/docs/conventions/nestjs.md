@@ -29,7 +29,7 @@ Folders are created when first needed. MUST NOT create empty folders in advance.
 | `core` | `core`, `common` |
 | `common` | `common` |
 
-Enforced by `oxlint.config.ts` (`pnpm lint`).
+Enforced by `oxlint.config.ts` (`bun run lint`).
 
 ## Responsibilities
 | Unit | MUST | MUST NOT |

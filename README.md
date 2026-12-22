@@ -126,7 +126,7 @@ apps/backend
 |---|---|
 | Node.js 22+ | 훅(`guard-bash.mjs`, `session-start.mjs`) 및 `install.mjs` 실행 |
 | `gh` CLI + `gh auth login` | 이슈·PR. railcat은 토큰을 받지 않습니다. |
-| `pnpm` (`corepack enable`) | `/railcat:scaffold` |
+| `bun` ([설치](https://bun.sh/docs/installation)) | `/railcat:scaffold` |
 | Docker + 배포 서버의 self-hosted runner | `/railcat:deploy` |
 
 운영 `.env`는 서버에만 둡니다 (경로는 repo variable `APP_ENV_FILE`). 레포에는 `.env.prod.example`만 커밋합니다.
@@ -138,7 +138,7 @@ apps/backend
 ```yaml
 version: 1
 docs: { path: docs }                                    # Obsidian vault 경로도 가능
-repo: { layout: turborepo, packageManager: pnpm }
+repo: { layout: turborepo, packageManager: bun }
 frontend: { stack: vite-react, css: tailwind-shadcn, design: doc, structure: four-layer }
 backend: { stack: nestjs, structure: feature-module, db: postgres-prisma }
 github: { autoMerge: true, requiredChecks: [lint, typecheck, test], parallel: 4 }

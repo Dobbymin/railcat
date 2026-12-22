@@ -6,7 +6,7 @@ export default defineConfig({
   use: { baseURL: "http://localhost:3100" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: "pnpm build && pnpm start -p 3100",
+    command: "bun run build && bun run start -p 3100",
     url: "http://localhost:3100",
     reuseExistingServer: !process.env.CI,
   },

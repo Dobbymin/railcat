@@ -10,6 +10,10 @@ if [ ! -d apps/frontend ] || [ ! -d apps/backend ] || [ ! -f turbo.json ]; then
   echo "Tier 1 deploy needs a railcat monorepo with apps/frontend and apps/backend. See railcat-deploy SKILL.md Tier 2." >&2
   exit 1
 fi
+if ! grep -q '"packageManager": *"bun@' package.json; then
+  echo "Tier 1 deploy templates need \"packageManager\": \"bun@<version>\" in package.json. Keep the existing deploy files, or migrate the repo to bun first." >&2
+  exit 1
+fi
 project=$(node -p 'require("./package.json").name')
 if ls apps/frontend/next.config.* >/dev/null 2>&1; then fe=next port=3000; else fe=vite port=80; fi
 

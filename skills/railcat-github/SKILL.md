@@ -41,7 +41,7 @@ Do this when `.github/ISSUE_TEMPLATE/feature.md` is missing. First show the user
 1. Copy templates from `templates/github/` (relative to this SKILL.md) into the repo's `.github/`:
    - `ISSUE_TEMPLATE/{feature,bug,chore}.md`
    - `pull_request_template.md`
-   - `workflows/ci.yml` — only if `.github/workflows/` has no CI yet. Every `github.requiredChecks` entry MUST be a matrix task; extra tasks (e.g. `build`) MAY run without being required.
+   - `workflows/ci.yml` — only if `.github/workflows/` has no CI yet. It installs with bun; in an existing repo that uses another package manager, change the setup, install, and run steps to that one. Every `github.requiredChecks` entry MUST be a matrix task; extra tasks (e.g. `build`) MAY run without being required.
 2. Labels. Create each only if missing (`gh label list`), with `gh label create <name> --color <hex>`:
 
    | Label | Color |

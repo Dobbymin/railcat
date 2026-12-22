@@ -5,12 +5,12 @@
 ## Commands
 | Purpose | Command |
 |---|---|
-| Lint (incl. module boundaries) | `pnpm lint` |
-| Type check | `pnpm typecheck` |
-| Unit test (Vitest, `src/**/*.spec.ts`) | `pnpm test` |
-| Build | `pnpm build` |
-| E2E (Vitest + supertest, `test/**/*.e2e-spec.ts`) | `pnpm e2e` |
-| Prisma client | `pnpm prisma generate` (runs on install) |
+| Lint (incl. module boundaries) | `bun run lint` |
+| Type check | `bun run typecheck` |
+| Unit test (Vitest, `src/**/*.spec.ts`) | `bun run test` |
+| Build | `bun run build` |
+| E2E (Vitest + supertest, `test/**/*.e2e-spec.ts`) | `bun run e2e` |
+| Prisma client | `bunx prisma generate` (runs on install) |
 | Local DB | `docker run -d --name app-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17` |
 
 Done means lint, typecheck, test, build, e2e pass. Git `pre-commit` (lefthook) runs oxlint, prettier, typecheck on staged files.
@@ -23,7 +23,7 @@ Done means lint, typecheck, test, build, e2e pass. Git `pre-commit` (lefthook) r
 - Put local env values in `.env.local`.
 
 ## MUST NOT
-- Import `src/modules/**` from `src/core/**` or `src/common/**`. `pnpm lint` fails on it.
+- Import `src/modules/**` from `src/core/**` or `src/common/**`. `bun run lint` fails on it.
 - Import another module's repository, controller, or DTO. Use the service it exports via DI.
 - Use `forwardRef()`. Break cycles with an orchestration module or `@nestjs/event-emitter`.
 - Write business logic or Prisma queries in a controller.

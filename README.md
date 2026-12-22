@@ -18,7 +18,7 @@
 |---|---|
 | 아이디어가 채팅에 흩어지고 에이전트가 매번 맥락을 다시 묻는다 | `idea.md` → `prd.md` → `mvp.md`가 승인 단계를 거쳐 레포에 남는다 |
 | 이슈·브랜치·커밋 규칙이 세션마다 달라진다 | MVP 기준 부모-자식 이슈, `{type}/{N}-{slug}` 브랜치, CI 통과 시 squash merge |
-| 스캐폴딩·lint·테스트·배포 설정을 매번 손으로 맞춘다 | 검증된 템플릿(Vite/Next, NestJS, Turborepo, Docker Compose)을 한 번에 생성 |
+| 스캐폴딩·lint·테스트·배포 설정을 매번 손으로 맞춘다 | 검증된 템플릿(Vite/Next, NestJS, Turborepo, Tauri, Docker Compose)을 한 번에 생성 |
 | 에이전트가 main에 push하거나 DB 볼륨을 지울 수 있다 | `PreToolUse` hook이 위험한 명령을 실행 전에 차단 |
 
 ## Quick Start
@@ -80,7 +80,7 @@ Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 | `/railcat:prd` | "PRD 써줘" | `docs/prd.md` |
 | `/railcat:mvp` | "MVP 범위 잡아줘" | `docs/mvp.md` |
 | `/railcat:issues` | "MVP로 이슈 만들어줘" | MVP 기준 부모-자식 GitHub 이슈 |
-| `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | FE: Vite/Next + Tailwind v4 + shadcn/ui, 4계층/FSD · BE: NestJS + PostgreSQL + Prisma · 둘 다: Turborepo(`apps/frontend`, `apps/backend`, `packages/shared`) · lint·test·e2e 설정 · 데스크톱 앱: GPUI(`gpui-kit`, Rust) |
+| `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | FE: Vite/Next + Tailwind v4 + shadcn/ui, 4계층/FSD · BE: NestJS + PostgreSQL + Prisma · 둘 다: Turborepo(`apps/frontend`, `apps/backend`, `packages/shared`) · lint·test·e2e 설정 · 데스크톱 앱: Tauri v2(`apps/frontend`, `apps/desktop`, `crates/core`) 또는 GPUI(`gpui-kit`, Rust) |
 | `/railcat:work #N` | "#N 작업 시작해줘" | `{type}/{N}-{slug}` 브랜치 → 구현 → diff 검토 → 커밋 |
 | `/railcat:work all` | "모든 이슈 병렬로 진행해줘" | 의존 순서대로 이슈마다 worktree 워커가 구현 → PR → 자동 머지 (동시 최대 4). Claude 데스크톱 앱은 이슈마다 세션 생성, 그 외는 서브에이전트 |
 | `/railcat:pr` | "PR 올려줘" | PR → 남은 작업 이슈화 → CI 통과 시 squash merge |
@@ -127,7 +127,7 @@ apps/backend
 | Node.js 22+ | 훅(`guard-bash.mjs`, `session-start.mjs`) 및 `install.mjs` 실행 |
 | `gh` CLI + `gh auth login` | 이슈·PR. railcat은 토큰을 받지 않습니다. |
 | `bun` ([설치](https://bun.sh/docs/installation)) | `/railcat:scaffold` |
-| `cargo`·`rustup` ([설치](https://rustup.rs)) | `/railcat:scaffold`의 GPUI 데스크톱 앱 |
+| `cargo`·`rustup` ([설치](https://rustup.rs)) | `/railcat:scaffold`의 데스크톱 앱(Tauri, GPUI) |
 | Docker + 배포 서버의 self-hosted runner | `/railcat:deploy` |
 
 운영 `.env`는 서버에만 둡니다 (경로는 repo variable `APP_ENV_FILE`). 레포에는 `.env.prod.example`만 커밋합니다.
@@ -142,6 +142,7 @@ docs: { path: docs }                                    # Obsidian vault 경로�
 repo: { layout: turborepo, packageManager: bun }
 frontend: { stack: vite-react, css: tailwind-shadcn, design: doc, structure: four-layer }
 backend: { stack: nestjs, structure: feature-module, db: postgres-prisma }
+desktop: null                                           # 데스크톱 앱이면 { stack: tauri } 또는 { stack: gpui }
 github: { autoMerge: true, requiredChecks: [lint, typecheck, test], parallel: 4 }
 ```
 

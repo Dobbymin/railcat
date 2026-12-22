@@ -8,6 +8,9 @@ mkdir -p "$target"; target="$(cd "$target" && pwd)"
 if [ -n "$(ls -A "$target" | grep -vE '^(\.git|\.github|\.railcat|docs|README\.md|LICENSE|AGENTS\.md|CLAUDE\.md|\.gitignore)$' || true)" ]; then
   echo "target is not empty: $target" >&2; exit 1
 fi
+if [ -e "$target/docs/conventions/rust.md" ]; then
+  echo "docs/conventions/rust.md already exists: move it first" >&2; exit 1
+fi
 command -v cargo >/dev/null || { echo "cargo not found: install Rust from https://rustup.rs" >&2; exit 1; }
 version=$(cd "$target" && rustc --version | cut -d' ' -f2)
 cp -R "$T/base/." "$target/"

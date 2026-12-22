@@ -43,6 +43,6 @@ jobs:
         run: bun run --if-present e2e:install
       - if: steps.app.outputs.js == 'true'
         run: bun run ${{ matrix.task }}
-      # with package.json, its scripts call scripts/rust.sh
-      - if: steps.app.outputs.rust == 'true' && steps.app.outputs.js != 'true'
+      # runs next to the JS checks; e2e belongs to JS, so it fails here in a Rust-only repo instead of passing empty
+      - if: steps.app.outputs.rust == 'true' && (matrix.task != 'e2e' || steps.app.outputs.js != 'true')
         run: bash scripts/rust.sh ${{ matrix.task }}

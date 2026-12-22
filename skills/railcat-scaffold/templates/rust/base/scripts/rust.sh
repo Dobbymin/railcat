@@ -7,9 +7,9 @@ case ${1:-} in
   lint)
     cargo fmt --all --check
     cargo clippy --workspace --all-targets --locked -- -D warnings
-    # crates/core stays framework-free, including transitive and platform-specific dependencies
-    tree=$(cargo tree -p app-core -e normal,build --target all --prefix none --locked)
-    if grep -E '^(axum|tauri|gpui)([-_ ]|$)' <<< "$tree"; then
+    # crates/core stays framework-free, including transitive, optional and platform-specific dependencies
+    tree=$(cargo tree -p app-core --all-features -e normal,build --target all --prefix none --locked)
+    if grep -E '^(axum|axum-core|tauri|gpui)( |$)' <<< "$tree"; then
       echo "crates/core must not depend on axum, tauri or gpui (listed above)" >&2
       exit 1
     fi

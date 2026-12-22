@@ -79,19 +79,67 @@ describe("S1/S2: Scaffold preconditions & Brownfield guard", () => {
       const lint = bash("scripts/rust.sh", "lint");
       assert.equal(lint.status, 0, lint.stderr);
 
-      // local crate named axum: no network needed
-      fs.mkdirSync(path.join(tmp, "crates", "axum", "src"), { recursive: true });
-      fs.writeFileSync(path.join(tmp, "crates", "axum", "Cargo.toml"), '[package]\nname = "axum"\nedition = "2024"\n');
-      fs.writeFileSync(path.join(tmp, "crates", "axum", "src", "lib.rs"), "//! stub\n");
-      fs.appendFileSync(path.join(tmp, "crates", "core", "Cargo.toml"), '\n[dependencies]\naxum = { path = "../axum" }\n');
-      assert.equal(spawnSync("cargo", ["generate-lockfile", "--offline"], { cwd: tmp, env }).status, 0);
-      const bad = bash("scripts/rust.sh", "lint");
-      assert.notEqual(bad.status, 0);
-      assert.match(bad.stderr, /crates\/core must not depend on/);
+      // local stub crates: no network needed
+      const crate = (name, extra = "") => {
+        fs.mkdirSync(path.join(tmp, "crates", name, "src"), { recursive: true });
+        fs.writeFileSync(path.join(tmp, "crates", name, "Cargo.toml"), `[package]\nname = "${name}"\nedition = "2024"\n${extra}`);
+        fs.writeFileSync(path.join(tmp, "crates", name, "src", "lib.rs"), "//! stub\n");
+      };
+      const coreToml = path.join(tmp, "crates", "core", "Cargo.toml");
+      const coreOriginal = fs.readFileSync(coreToml, "utf8");
+      const lintWithCoreDeps = (deps) => {
+        fs.writeFileSync(coreToml, coreOriginal + deps);
+        assert.equal(spawnSync("cargo", ["generate-lockfile", "--offline"], { cwd: tmp, env }).status, 0);
+        return bash("scripts/rust.sh", "lint");
+      };
+      crate("axum");
+      crate("axum-example");
+      crate("middle", '\n[dependencies]\naxum = { path = "../axum" }\n');
+
+      const samePrefix = lintWithCoreDeps('\n[dependencies]\naxum-example = { path = "../axum-example" }\n');
+      assert.equal(samePrefix.status, 0, samePrefix.stderr);
+      const direct = lintWithCoreDeps('\n[dependencies]\naxum = { path = "../axum" }\n');
+      assert.notEqual(direct.status, 0);
+      assert.match(direct.stderr, /crates\/core must not depend on/);
+      const optional = lintWithCoreDeps(
+        '\n[features]\nweb = ["dep:middle"]\n\n[dependencies]\nmiddle = { path = "../middle", optional = true }\n'
+      );
+      assert.notEqual(optional.status, 0, "optional transitive dependency must fail");
+      assert.match(optional.stderr, /crates\/core must not depend on/);
       assert.notEqual(bash(script, tmp).status, 0, "must reject a non-empty directory");
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+
+  it("keeps an existing docs/conventions/rust.md and writes nothing", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-scen-rustdoc-"));
+    try {
+      const doc = path.join(tmp, "docs", "conventions", "rust.md");
+      fs.mkdirSync(path.dirname(doc), { recursive: true });
+      fs.writeFileSync(doc, "mine\n");
+      const res = spawnSync("bash", [path.join(SCAFFOLD_DIR, "scripts", "scaffold-rust.sh"), tmp], { encoding: "utf8" });
+      assert.notEqual(res.status, 0);
+      assert.match(res.stderr, /already exists/);
+      assert.equal(fs.readFileSync(doc, "utf8"), "mine\n");
+      assert.deepEqual(fs.readdirSync(tmp), ["docs"]);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("runs the Rust checks in CI whenever Cargo.toml exists", () => {
+    const yml = fs.readFileSync(path.join(REPO_ROOT, "skills/railcat-github/templates/github/workflows/ci.yml"), "utf8");
+    const cond = yml.match(/- if: (.+)\n\s+run: bash scripts\/rust\.sh \$\{\{ matrix\.task \}\}/)[1];
+    const runs = (rust, js, task) =>
+      new Function("steps", "matrix", `return ${cond}`)({ app: { outputs: { rust, js } } }, { task });
+    for (const task of ["lint", "typecheck", "test", "build"]) {
+      assert.equal(runs("true", "true", task), true, `mixed repo must run Rust ${task}`);
+      assert.equal(runs("true", undefined, task), true);
+      assert.equal(runs(undefined, "true", task), false);
+    }
+    assert.equal(runs("true", "true", "e2e"), false);
+    assert.equal(runs("true", undefined, "e2e"), true, "Rust-only e2e must fail in rust.sh, not pass empty");
   });
 
   it("provides valid brownfield AGENTS.railcat.md and conventions templates", () => {

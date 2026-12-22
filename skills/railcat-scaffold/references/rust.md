@@ -21,10 +21,10 @@ There is no Node, so lefthook is a system binary. On `WARN: lefthook not found`,
 
 ## Verify
 
-1. `for t in lint typecheck test build; do bash scripts/rust.sh $t || break; done`
+1. `(for t in lint typecheck test build; do bash scripts/rust.sh "$t" || exit 1; done)`
 2. Boundary check: `cargo add axum -p app-core`, run `bash scripts/rust.sh lint`, confirm it fails with `crates/core must not depend on`, then restore `crates/core/Cargo.toml` and `Cargo.lock`.
 3. MUST NOT weaken lints to pass.
 
 ## CI
 
-`ci.yml` runs `scripts/rust.sh <task>` when the repo has `Cargo.toml` and no `package.json`. With both files it installs the Rust toolchain too, and `package.json` scripts MUST call `scripts/rust.sh`. Do not add `e2e` for a Rust-only repo.
+`ci.yml` runs `scripts/rust.sh <task>` when the repo has `Cargo.toml`. With `package.json` too, each check runs the JS and the Rust part; keep `package.json` scripts JS-only. Do not add `e2e` for a Rust-only repo: that check fails.

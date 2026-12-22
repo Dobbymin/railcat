@@ -1,6 +1,6 @@
 # Rust scaffolding
 
-Status: the shared Cargo workspace base only. It has no runnable app yet, so do not offer Rust as a stack in the options table; run it only when the user asks for a Rust workspace.
+Status: the shared Cargo workspace base. It has no runnable app; run it alone only when the user asks for a Rust workspace. For a desktop app, use [gpui.md](gpui.md).
 
 ## Preconditions
 

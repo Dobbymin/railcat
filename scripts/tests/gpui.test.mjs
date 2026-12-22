@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SCRIPT = path.join(REPO_ROOT, "skills", "railcat-scaffold", "scripts", "scaffold-gpui.sh");
+const RUST_SH = path.join(REPO_ROOT, "skills/railcat-scaffold/templates/rust/base/scripts/rust.sh");
+const CI_YML = path.join(REPO_ROOT, "skills/railcat-github/templates/github/workflows/ci.yml");
 
 // cargo and rustc are stubbed: the script is checked offline; the real build is a manual step (references/gpui.md).
 function scaffold(prepare = () => {}) {
@@ -52,6 +54,60 @@ describe("scaffold-gpui.sh", { skip: process.platform === "win32" }, () => {
       for (const file of ["main.rs", "view.rs"]) {
         assert.doesNotMatch(read(`apps/desktop/src/${file}`), /\b(oklch|rgba?|hsla)\(/);
       }
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps a CLAUDE.md link to an existing file", () => {
+    const { tmp, run } = scaffold((dir) => {
+      fs.writeFileSync(path.join(dir, "..", "shared.md"), "shared\n");
+      fs.symlinkSync(path.join(dir, "..", "shared.md"), path.join(dir, "CLAUDE.md"));
+    });
+    try {
+      assert.equal(run.status, 0, run.stderr);
+      assert.equal(fs.readFileSync(path.join(tmp, "shared.md"), "utf8"), "shared\n");
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("fails lint when crates/core pulls any gpui-kit family crate", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-gpui-tree-"));
+    fs.mkdirSync(path.join(tmp, "scripts"));
+    fs.copyFileSync(RUST_SH, path.join(tmp, "scripts", "rust.sh"));
+    fs.writeFileSync(path.join(tmp, "cargo"), '#!/bin/sh\n[ "$1" != tree ] || echo "$TREE"\n', { mode: 0o755 });
+    const lint = (crate) =>
+      spawnSync("bash", [path.join(tmp, "scripts", "rust.sh"), "lint"], {
+        env: { ...process.env, TREE: `${crate} v1.1.0`, PATH: `${tmp}${path.delimiter}${process.env.PATH}` },
+      }).status;
+    try {
+      for (const crate of ["gpui", "gpui-kit", "gpui-base", "gpui-component", "gpui-kit-assets", "gpui-component-macros"]) {
+        assert.equal(lint(crate), 1, crate);
+      }
+      assert.equal(lint("serde"), 0);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("installs the Linux packages in CI only for a gpui-kit app", () => {
+    const step = fs.readFileSync(CI_YML, "utf8").match(/run: \|\n( +if grep -qs '\^gpui-kit[\s\S]*?\n +fi)\n/)?.[1];
+    assert.ok(step, "no GPUI package step in ci.yml");
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-gpui-ci-"));
+    fs.writeFileSync(path.join(tmp, "sudo"), '#!/bin/sh\necho "$*"\n', { mode: 0o755 });
+    const run = () =>
+      spawnSync("bash", ["-e", "-c", step], {
+        cwd: tmp,
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${tmp}${path.delimiter}${process.env.PATH}` },
+      });
+    try {
+      assert.equal(run().status, 0);
+      assert.equal(run().stdout, "");
+      fs.mkdirSync(path.join(tmp, "apps", "desktop"), { recursive: true });
+      fs.writeFileSync(path.join(tmp, "apps", "desktop", "Cargo.toml"), "gpui-kit.workspace = true\n");
+      assert.match(run().stdout, /apt-get install .*libfontconfig-dev/);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

@@ -70,7 +70,7 @@ sudo apt-get update
 sudo apt-get install -y gcc g++ clang libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libvulkan1
 ```
 
-CI needs the same line before the Cargo steps.
+The railcat `ci.yml` installs them when `apps/desktop/Cargo.toml` depends on `gpui-kit`. Change both lists together.
 
 ## Upgrading
 

@@ -38,7 +38,7 @@ The files are not signed by a registered developer, so the system warns once. Op
 
 | System | What the user sees | How to open |
 |---|---|---|
-| macOS | "Apple could not verify ..." and the app does not open | Copy the app to Applications, try to open it, then System Settings → Privacy & Security → **Open Anyway** |
+| macOS | An alert that the app cannot be checked for malicious software, with only **Done** or **Move to Trash** | Copy the app to Applications, try to open it and click **Done**, then System Settings → Privacy & Security → **Open Anyway**, and **Open** ([Apple](https://support.apple.com/en-us/102445)) |
 | Windows | "Windows protected your PC" (SmartScreen) | **More info** → **Run anyway** |
 | Linux | No warning from the package | `sudo apt install ./<file>.deb` |
 
@@ -50,4 +50,4 @@ GPUI has no bundler. [cargo-packager](https://github.com/crabnebula-dev/cargo-pa
 
 ## Not verified
 
-The macOS commands were run locally. The Windows and Linux builds, the installers they produce, and a real GitHub Actions run have not been tried. Check the first draft release on each system.
+The macOS commands were run locally. The Windows and Linux builds, the installers they produce, the SmartScreen dialog, the Gatekeeper dialog on a downloaded copy, and a real GitHub Actions run have not been tried. Check the first draft release on each system.

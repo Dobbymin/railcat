@@ -18,7 +18,7 @@ bash <railcat-scaffold dir>/scripts/scaffold-axum.sh <vite|next|none> <four-laye
 
 The script:
 1. Runs `scaffold-rust.sh` (Cargo workspace, `crates/core`, lints, checks).
-2. Adds `apps/backend` (package and binary `backend`): `src/modules/health/{routes,service,repository}.rs`, `migrations/` applied at startup, `GET /api/health` → 200 `{"status":"UP"}` or 503 `{"status":"DOWN"}`, `openapi.json` from `utoipa`, the `.sqlx` query cache, `.env.example` (`DATABASE_URL`, `PORT`).
+2. Adds `apps/backend` (package and binary `backend`): `src/modules/health/{routes,response,service,repository}.rs`, `migrations/` applied at startup, `GET /api/health` → 200 `{"status":"UP"}` or 503 `{"status":"DOWN"}`, `openapi.json` from `utoipa`, the `.sqlx` query cache, `.env.example` (`DATABASE_URL`, `PORT`).
 3. With a frontend: `apps/frontend` (`@<project>/frontend`), `tools/openapi-types` (generates `apps/frontend/src/shared/api/schema.d.ts`; separate package because the generator needs TypeScript 5), `getHealth()`, and a dev proxy of `/api` to `localhost:3000`. Next dev moves to port 3001.
 
 Then handle the git hook warnings as in [rust.md](rust.md) (`none`) or SKILL.md section 3.

@@ -5,7 +5,7 @@ Server: `apps/backend` (package and binary `backend`). Run it with `cargo run -p
 
 | Path | Role |
 |---|---|
-| `src/modules/<feature>/routes.rs` | Handlers, `#[utoipa::path]`, request and response types, the feature's `OpenApiRouter` |
+| `src/modules/<feature>/routes.rs` | Handlers, `#[utoipa::path]`, request and response types (health: `response.rs`), the feature's `OpenApiRouter` |
 | `src/modules/<feature>/service.rs` | Use cases; no HTTP types |
 | `src/modules/<feature>/repository.rs` | `sqlx` queries behind a trait |
 | `src/lib.rs` | Merges every feature router into `app()` |

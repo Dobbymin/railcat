@@ -7,4 +7,5 @@
 **/.env.local
 **/playwright-report
 **/test-results
-apps/backend/src/core/database/generated
+apps/backend/src/core/database/generated #@nest
+**/target #@axum

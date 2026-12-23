@@ -18,7 +18,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
     };
 
     let pool = PgPoolOptions::new().connect(&database_url).await?;
-    sqlx::migrate!().run(&pool).await?;
+    // A rollback starts an older binary against a database that already has newer migrations.
+    sqlx::migrate!()
+        .set_ignore_missing(true)
+        .run(&pool)
+        .await?;
 
     let (router, _) = backend::app(Arc::new(pool));
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;

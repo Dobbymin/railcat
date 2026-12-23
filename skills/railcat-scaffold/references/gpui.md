@@ -78,4 +78,4 @@ GPUI is pre-1.0. Upgrade in its own PR: change the version in `Cargo.toml`, then
 
 ## Out of scope
 
-Signing, installers, auto-update, app icons and bundles.
+The scaffold does not add installers, app icons or bundles: see the [railcat-deploy desktop release guide](../../railcat-deploy/references/desktop-release.md). Certificate signing and auto-update are not covered.

@@ -1,6 +1,6 @@
 # Tauri desktop app (Tier 1)
 
-bun workspaces + Turborepo + Cargo workspace: a Vite UI (`apps/frontend`), a Tauri v2 shell (`apps/desktop`), domain logic in `crates/core`. No Next.js, no `packages/shared`. Signing, installers and auto-update are not included.
+bun workspaces + Turborepo + Cargo workspace: a Vite UI (`apps/frontend`), a Tauri v2 shell (`apps/desktop`), domain logic in `crates/core`. No Next.js, no `packages/shared`. The scaffold does not add installers: see the [railcat-deploy desktop release guide](../../railcat-deploy/references/desktop-release.md). Certificate signing and auto-update are not covered.
 
 ## Preconditions
 

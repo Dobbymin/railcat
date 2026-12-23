@@ -168,7 +168,7 @@ Run from the main checkout. Choose the execution mode matching the current runti
 1. Preconditions — stop with the reason when one fails:
    - The section 4-4 merge gate holds: auto-merge with protection, or the local check gate when protection is unavailable (`github.branchProtection: unavailable`). Without either, waves cannot advance; point to section 1 steps 4–5, or to `/railcat:work #N` one at a time.
    - The main checkout has no uncommitted changes.
-2. Collect open task issues (`gh issue list --state open`; tasks only, not epics) and each one's 의존 이슈. An issue is ready when every 의존 이슈 is closed.
+2. Collect open task issues (`gh issue list --state open`; tasks only, not epics) and each one's 의존 이슈. An issue is ready when every 의존 이슈 is closed. Leave out issues whose body says `사용자 승인 필요: 병렬 실행 제외` and everything that depends on them; list them in the plan and the report as work for `/railcat:work #N`.
 3. Show a wave plan table (wave, issue, title, depends-on) and ask once: "N개 이슈를 병렬로 구현하고, CI 통과 시 자동 머지할까요? (동시 최대 P개)". P = `github.parallel`. Start nothing before yes.
 4. Launch ready issues using the highest available tier above (at most `P` concurrently for Tiers 0–2; 1 at a time for Tier 3). Queue the rest.
 5. When a worker (or sequential issue) returns — Tier 0: when a session's turn-end note arrives, treat the note as a hint only and take the status from `gh pr view <M> --json state` (`MERGED` → `merged`). If notes stop arriving after many automatic continuations, report the running sessions and ask the user to say "계속":

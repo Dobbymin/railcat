@@ -57,7 +57,7 @@ describe("migrate-check.sh", () => {
   it("gates each unit, then replays the built binary", () => {
     const { status, log } = run("ok");
     assert.equal(status, 0);
-    assert.match(log, /^gate api\/rust\/title-rs\/\ncargo build .*--bin main .*\napp replay api --build .*\/target\/migrate\/debug\/main\n$/);
+    assert.match(log, /^gate api\/rust\/title-rs\/\ncargo build .*--bin main .*\napp replay api --build .*\/api\/rust\/app\/target\/debug\/main\n$/);
   });
 
   it("fails on a failing gate or replay", () => {

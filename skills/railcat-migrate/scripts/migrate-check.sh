@@ -4,7 +4,8 @@
 set -euo pipefail
 app=${1:?app dir} manifest=${2:?Cargo.toml} bin=${3:?binary name}
 : "${DATABASE_URL:?set it to the test database}"
-target="$PWD/target/migrate"
+# next to the manifest, where the generated .gitignore covers it
+target="$(cd "$(dirname "$manifest")" && pwd)/target"
 
 # `lift` removes the bindings gate runs through; from then on replay is the check
 if ! grep -qs '"lifted": *true' "$app/rust/app/rust-anything.json"; then

@@ -66,9 +66,14 @@ Show the list first and create it only on yes (`railcat-github` section 2 rules;
 | railcat 구조로 재배치 | section 7 | lift |
 | 컷오버 | section 8 | 재배치 |
 
+Every child body MUST contain these lines under 작업 범위, because `/railcat:work` and its workers read the issue, not this skill:
+
+- `railcat-migrate` 스킬의 섹션 0과 섹션 `<N>`을 따른다. `<app>` = `<path>`
+- lift, 재배치, 컷오버 only: `사용자 승인 필요: 병렬 실행 제외`
+
 This chain lets `/railcat:work all` port units in parallel and wire routes one at a time. GitHub issues are the only status; `<app>/rust/MAP.md` lists unit → issue number and nothing else.
 
-lift, 재배치, and 컷오버 need the user. In parallel mode, leave them out of the run and tell the user to start them with `/railcat:work #N`.
+lift, 재배치, and 컷오버 need the user, so `railcat-github` section 6 skips issues with that marker. Tell the user to start them with `/railcat:work #N`.
 
 ## 4. Prepare
 
@@ -81,19 +86,25 @@ lift, 재배치, and 컷오버 need the user. In parallel mode, leave them out o
    ```
 
    Stop this container when the work ends. MUST NOT touch other containers or volumes.
-3. Write `<app>/rust/db/inputs.jsonl`: `{"name","method","path","headers","body"}` per line, run in name order (prefix `01-`, `02-`). For **every route** include: success, each validation failure, not found, malformed JSON body (`{bad`) when it takes a body, unauthorized when it is guarded, and a read after each write. Behavior without a case can differ and still pass.
-4. Build the original, then record it (build output, because Node cannot run decorators):
+   In parallel work, each worktree uses its own container name and port.
+3. Isolate the original. Recording sends about 100 generated requests, writes included, to whatever the original is connected to. List every variable it reads for databases, caches, queues, mail, payment, and other services (`process.env`, config modules, `.env*` files it loads). Point each database variable at the test container and give every external service a dummy key and an unreachable or `--effects` address, exported in the shell so they win over `.env*` files. Show the user the variable names (never the values) and what each points to, and start only on yes.
+4. Write `<app>/rust/db/inputs.jsonl`: `{"name","method","path","headers","body"}` per line, run in name order (prefix `01-`, `02-`). For **every route** include: success, each validation failure, not found, malformed JSON body (`{bad`) when it takes a body, unauthorized when it is guarded, and a read after each write. Behavior without a case can differ and still pass.
+5. Build the original, then record it (build output, because Node cannot run decorators):
 
    ```bash
-   cd <app> && rust-anything app record . --http --inputs rust/db/inputs.jsonl --ready "GET /api/health" \
+   cd <app> && rust-anything app record . --http --inputs rust/db/inputs.jsonl --ready "GET <path>" \
      --normalize 'now=20[2-9][0-9]-[0-9]{2}-[0-9]{2}T[0-9:.]+Z?' \
-     --db-reset "node rust/db/reset.mjs" --db-dump "node rust/db/dump.mjs" -- node dist/main.js
+     --db-reset "node rust/db/reset.mjs" --db-dump "node rust/db/dump.mjs" -- <start command>
    rust-anything app replay .
    ```
 
-   The replay MUST pass 100%. The `now` normalizer hides only times generated during the run; the 2001 seed times are compared exactly, which catches a wrong time format. MUST NOT use `--normalize timestamps`: it hides both. Outbound HTTP or mail: add `--effects` (`rust-anything app record --help`).
-5. `rust-anything app front-door .` → 100% passed at 100% fallback.
-6. CI: follow [references/ci.md](references/ci.md).
+   `<start command>` starts the built server directly, e.g. `node dist/main.js`; it takes the port from `PORT` or `{port}`. `<path>` is a cheap GET that answers 2xx; without one, drop `--ready`.
+
+   Before trusting the recording, open the `.effects` file of a write case: the new row MUST be there. If not, the original wrote to another database: stop and tell the user.
+
+   The replay MUST pass 100%. The `now` normalizer hides only times generated during the run; the 2001 seed times are compared exactly, which catches a wrong time format. MUST NOT use `--normalize timestamps`: it hides both. Outbound HTTP or mail: add `--effects` (`rust-anything app record --help`); it does not catch a client that ignores the proxy variables. Malformed JSON answers contain V8's parser message, which Rust cannot reproduce in general. Ask the user whether any client reads error text; if none does, add `--error-bodies status-only`, and say that it stops comparing the body of **every** 4xx/5xx answer.
+6. `rust-anything app front-door .` → 100% passed at 100% fallback.
+7. CI: follow [references/ci.md](references/ci.md).
 
 ## 5. Port
 
@@ -113,13 +124,13 @@ Done when `gate` passes. If a module mixes logic into its service, extract the l
 
 HTTP handling, validation, and `sqlx` queries go into the glue `<app>/rust/app/src/units/<unit>.rs`. `gate` does not see the glue; only `app replay` checks it.
 
-1. `app wire` needs a unit crate that passes `gate`. A controller without pure logic goes into the glue of an existing unit (own file under `units/`).
+1. `app wire` needs a unit crate that passes `gate`. A controller without pure logic goes into the glue of an existing unit as a submodule: `units/<unit>/<module>.rs`, declared with `mod <module>;` in `units/<unit>.rs`. `units/mod.rs` is regenerated, so MUST NOT declare it there. When the app has no pure function at all, extract one first (e.g. a formatter or validation rule).
 2. Pass the unit's whole route list on every wire. A path with one method: `--route 'GET /api/x'`. A path with two or more methods: `--route '/api/x/{id}'` without a method, and match on `req.method()` in the glue. In 6.3.0 `--route 'GET …' --route 'DELETE …'` on one path generates an unused import that fails `lift`.
 3. Use the `sqlx` version of `railcat-scaffold/templates/rust/axum/workspace-deps.toml`, static SQL strings, and bound parameters. Keep column types and defaults as they are.
 4. `rust-anything app wire . <unit>-rs …` MUST end at 100% with a lower fallback rate. Fix one case at a time with `app replay . --case <name>`.
 5. The last 라우트 issue wires `*` for unknown routes. Under the global prefix Nest answers JSON; outside it Express answers an HTML page.
 
-Known NestJS differences to port: weak `ETag` on every JSON answer; `ParseIntPipe` accepts `-?\d+` and an id outside INT4 is a 500 from Prisma; malformed JSON is a 400 with V8's parser message (when no client reads error text, ask the user about recording with `--error-bodies status-only`); times are `YYYY-MM-DDTHH:MM:SS.mmmZ`; JS `\s` and `slice` differ from Rust (`src/utf16.rs` of the unit).
+Known NestJS differences to port: weak `ETag` on every JSON answer; `ParseIntPipe` accepts `-?\d+` and an id outside INT4 is a 500 from Prisma; Express parses the JSON body before routing, so malformed JSON is a 400 even on an unknown route; times are `YYYY-MM-DDTHH:MM:SS.mmmZ`; JS `\s` and `slice` differ from Rust (`src/utf16.rs` of the unit).
 
 ## 6. Lift
 
@@ -133,7 +144,7 @@ Requires: every unit passes `gate`, replay 100%, fallback 0.
 ## 7. Move into the railcat structure
 
 1. When `<app>` is `apps/backend`, first `git mv apps/backend apps/backend-legacy`, rename its package, and use the new path as `<app>`.
-2. Scaffold into a temporary empty folder with `railcat-scaffold/scripts/scaffold-axum.sh none four-layer <tmp>` and copy in what the repo does not have: `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `clippy.toml`, `.cargo/`, `scripts/rust.sh`, `.sqlx/`, `apps/backend`, `crates/core`, `docs/conventions/rust.md`. Merge `.gitignore`, `lefthook.yml`, and `AGENTS.md`; MUST NOT overwrite them.
+2. Scaffold into a temporary empty folder with `railcat-scaffold/scripts/scaffold-axum.sh none four-layer <tmp>` and copy in what the repo does not have: `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `clippy.toml`, `.cargo/`, `scripts/rust.sh`, `.sqlx/`, `apps/backend`, `crates/core`, `docs/conventions/rust.md`. Merge `.gitignore` (it MUST ignore `/target`), `lefthook.yml`, and `AGENTS.md`; MUST NOT overwrite them.
 3. `port.rs` logic → `crates/core/src/`. Glue → `apps/backend/src/modules/<feature>/{routes,service,repository}.rs`. The template's `health` route has no `ETag`; add it for all JSON answers in one `map_response` layer.
 4. Migrations: add a baseline of the current schema after `0001_init.sql`, with `IF NOT EXISTS` on everything, so it is a no-op on the existing database. Check it on the existing schema and on an empty database.
 5. Delete `<app>/rust/app` and the unit crates; keep `<app>/rust/{app-cases,db}` and the decision files. Point the CI check to the new binary ([references/ci.md](references/ci.md)).

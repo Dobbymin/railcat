@@ -29,19 +29,23 @@ describe("database reset guard", () => {
 });
 
 describe("migrate-check.sh", () => {
-  function run(name, { lifted = false, hasAppManifest = true, replayExit = 0, gateExit = 0 } = {}) {
+  function run(name, { lifted = false, hasAppManifest = true, relocated = false, replayExit = 0, gateExit = 0 } = {}) {
     const dir = path.join(tmp, name);
     const write = (rel, content = "", mode = 0o644) => {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), content, { mode });
     };
-    if (hasAppManifest) {
-      write("api/rust/app/rust-anything.json", JSON.stringify({ lifted }, null, 2));
+    if (relocated) {
+      write("Cargo.toml");
+    } else {
+      if (hasAppManifest) {
+        write("api/rust/app/rust-anything.json", JSON.stringify({ lifted }, null, 2));
+      }
+      write("api/rust/app/Cargo.toml");
+      write("api/rust/title-rs/Cargo.toml");
+      write("api/rust/title-rs/src/port.rs");
     }
-    write("api/rust/app/Cargo.toml");
     write("api/rust/app-cases/rust-anything.json", "{}");
-    write("api/rust/title-rs/Cargo.toml");
-    write("api/rust/title-rs/src/port.rs");
     write("bin/cargo", '#!/bin/sh\necho "cargo $*" >> log\n', 0o755);
     write(
       "bin/rust-anything",
@@ -49,11 +53,14 @@ describe("migrate-check.sh", () => {
       0o755,
     );
     const script = path.join(SKILL, "scripts/migrate-check.sh");
-    const res = spawnSync("bash", [script, "api", "api/rust/app/Cargo.toml", "main"], {
+    const manifest = relocated ? "Cargo.toml" : "api/rust/app/Cargo.toml";
+    const bin = relocated ? "backend" : "main";
+    const res = spawnSync("bash", [script, "api", manifest, bin], {
       cwd: dir,
       env: { ...process.env, PATH: `${dir}/bin:${process.env.PATH}`, DATABASE_URL: "x" },
     });
-    return { status: res.status, log: fs.readFileSync(path.join(dir, "log"), "utf8") };
+    const logPath = path.join(dir, "log");
+    return { status: res.status, log: fs.existsSync(logPath) ? fs.readFileSync(logPath, "utf8") : "" };
   }
 
   it("gates each unit, then replays the built binary", () => {
@@ -71,10 +78,16 @@ describe("migrate-check.sh", () => {
     assert.doesNotMatch(run("lifted", { lifted: true }).log, /^gate/m);
   });
 
-  it("skips gate after relocation when rust/app/rust-anything.json is removed", () => {
-    const { status, log } = run("relocated", { hasAppManifest: false });
+  it("fails when rust/app exists without rust-anything.json", () => {
+    const { status, log } = run("missing-metadata", { hasAppManifest: false });
+    assert.notEqual(status, 0);
+    assert.equal(log, "");
+  });
+
+  it("skips gate after relocation when rust/app and unit crates are removed", () => {
+    const { status, log } = run("relocated", { relocated: true });
     assert.equal(status, 0);
     assert.doesNotMatch(log, /^gate/m);
-    assert.match(log, /^cargo build .*--bin main .*\napp replay api --build .*\/api\/rust\/app\/target\/debug\/main\n$/);
+    assert.match(log, /^cargo build .*--bin backend .*\napp replay api --build .*\/target\/debug\/backend\n$/);
   });
 });

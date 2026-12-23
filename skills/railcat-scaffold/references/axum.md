@@ -35,7 +35,7 @@ No database is needed for checks or builds: queries compile against `.sqlx/` (`.
 
 | File | Checked by | Regenerate |
 |---|---|---|
-| `apps/backend/openapi.json` | `cargo test` (`scripts/rust.sh test`) | `UPDATE_OPENAPI=1 cargo test -p backend --test openapi` |
+| `apps/backend/openapi.json` | `cargo test` (`scripts/rust.sh test`); also stale after a version change | `UPDATE_OPENAPI=1 cargo test -p backend --test openapi` |
 | `apps/frontend/src/shared/api/schema.d.ts` | frontend `test` | `bun run openapi:types` |
 | `.sqlx/` | compile (`scripts/rust.sh typecheck`) | `cargo sqlx prepare --workspace -- --all-targets` with `DATABASE_URL` |
 

@@ -78,7 +78,8 @@ jobs:
           if [ -f apps/backend/Cargo.toml ]; then echo "VITE_API_URL=$SERVER_URL" >> "$GITHUB_ENV"; fi
       - name: build and bundle
         # "-" is an ad-hoc signature, not a certificate: Apple silicon does not run unsigned code
-        run: bunx --no-install tauri build --bundles "$BUNDLES" --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}' -- --locked
+        # mainBinaryName: two apps that both install /usr/bin/desktop cannot coexist on Linux
+        run: bunx --no-install tauri build --bundles "$BUNDLES" --config '{"mainBinaryName":"@PROJECT","bundle":{"macOS":{"signingIdentity":"-"}}}' -- --locked
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.bundles }}

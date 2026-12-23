@@ -56,8 +56,10 @@ A managed computer may not allow these. A GPUI app on a Windows PC without the M
 
 ## GPUI packager
 
-GPUI has no bundler. [cargo-packager](https://github.com/crabnebula-dev/cargo-packager) is pinned in the workflow and gives all three installer types with an ad-hoc signature setting. `cargo-bundle` has only experimental Windows support, and a hand-made `.app` or archive is not an installer. The workflow compiles the packager on each run, which adds a few minutes.
+GPUI has no bundler. [cargo-packager](https://github.com/crabnebula-dev/cargo-packager) is pinned in the workflow and gives all three installer types with an ad-hoc signature setting. `cargo-bundle` documents its Windows support as experimental, and a hand-made `.app` or archive is not an installer. The workflow compiles the packager on each run, which adds a few minutes.
 
 ## Not verified
 
-The macOS commands were run locally. The Windows and Linux builds, the installers they produce, the SmartScreen dialog, the Gatekeeper dialog on a downloaded copy, and a real GitHub Actions run have not been tried. Check the first draft release on each system.
+Run locally on an Apple silicon Mac, for a Tauri + axum app and a GPUI app: the workflow's macOS commands, the `.dmg`, the ad-hoc signature, the app starting, and a tag/version mismatch failing. The Tauri app also reached the configured server address.
+
+Not tried: what the windows look like, the Windows and Linux builds and their installers, the SmartScreen dialog, the Gatekeeper dialog on a downloaded copy, and a real GitHub Actions run. Check the first draft release on each system.

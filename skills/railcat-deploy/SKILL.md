@@ -25,6 +25,8 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 
 | State | Go to |
 |---|---|
+| `apps/desktop` exists and `apps/backend/Cargo.toml` does not | [references/desktop-release.md](references/desktop-release.md) |
+| Both `apps/desktop` and `apps/backend/Cargo.toml` exist | Ask first: server deploy (sections 2–5 below) or desktop release ([references/desktop-release.md](references/desktop-release.md)) |
 | `deploy/deploy.sh` missing | section 2 (setup) |
 | Setup done, user wants to deploy | section 4 |
 | User asks status / why it failed | section 5 |

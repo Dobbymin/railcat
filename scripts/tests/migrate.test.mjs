@@ -29,13 +29,15 @@ describe("database reset guard", () => {
 });
 
 describe("migrate-check.sh", () => {
-  function run(name, { lifted = false, replayExit = 0, gateExit = 0 } = {}) {
+  function run(name, { lifted = false, hasAppManifest = true, replayExit = 0, gateExit = 0 } = {}) {
     const dir = path.join(tmp, name);
     const write = (rel, content = "", mode = 0o644) => {
       fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
       fs.writeFileSync(path.join(dir, rel), content, { mode });
     };
-    write("api/rust/app/rust-anything.json", JSON.stringify({ lifted }, null, 2));
+    if (hasAppManifest) {
+      write("api/rust/app/rust-anything.json", JSON.stringify({ lifted }, null, 2));
+    }
     write("api/rust/app/Cargo.toml");
     write("api/rust/app-cases/rust-anything.json", "{}");
     write("api/rust/title-rs/Cargo.toml");
@@ -67,5 +69,12 @@ describe("migrate-check.sh", () => {
 
   it("skips gate after lift", () => {
     assert.doesNotMatch(run("lifted", { lifted: true }).log, /^gate/m);
+  });
+
+  it("skips gate after relocation when rust/app/rust-anything.json is removed", () => {
+    const { status, log } = run("relocated", { hasAppManifest: false });
+    assert.equal(status, 0);
+    assert.doesNotMatch(log, /^gate/m);
+    assert.match(log, /^cargo build .*--bin main .*\napp replay api --build .*\/api\/rust\/app\/target\/debug\/main\n$/);
   });
 });

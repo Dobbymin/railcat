@@ -1,0 +1,125 @@
+# Unsigned installers attached to a draft GitHub Release. Runs only for a pushed v* tag.
+name: Desktop release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install # version from rust-toolchain.toml
+      - name: tag matches the app version
+        env:
+          SERVER_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          v=$(cargo pkgid -p desktop)
+          v=${v##*[#@]}
+# >>> tauri
+          # a version in tauri.conf.json wins over Cargo.toml
+          conf=$(node -p 'require("./apps/desktop/tauri.conf.json").version ?? ""')
+          v=${conf:-$v}
+# <<< tauri
+          if [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match the app version $v (expected v$v)"
+            exit 1
+          fi
+          # an app with a server has the address compiled in; without it the installers call localhost
+          # one origin only; a second line would also add a variable to GITHUB_ENV
+          if [ -f apps/backend/Cargo.toml ] && ! node -e 'const v = process.env.SERVER_URL; const u = new URL(v); process.exit(/^https?:$/.test(u.protocol) && u.origin === v ? 0 : 1)' 2>/dev/null; then
+            echo "::error::set the repository variable API_BASE_URL to the server origin, for example https://api.example.com (no path or trailing slash)"
+            exit 1
+          fi
+
+  build:
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest # Apple silicon
+            bundles: dmg
+            files: '*.dmg'
+          - os: windows-latest
+            bundles: nsis
+            files: '*-setup.exe'
+          - os: ubuntu-24.04
+            bundles: deb
+            files: '*.deb'
+    defaults:
+      run:
+        shell: bash
+    env:
+      BUNDLES: ${{ matrix.bundles }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+# >>> tauri
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: oven-sh/setup-bun@v2 # version from package.json packageManager
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: bun install --frozen-lockfile
+      - name: server address for the build
+        # set only for an app with a server: an empty variable would still count as set
+        env:
+          SERVER_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          if [ -f apps/backend/Cargo.toml ]; then echo "VITE_API_URL=$SERVER_URL" >> "$GITHUB_ENV"; fi
+      - name: build and bundle
+        # "-" is an ad-hoc signature, not a certificate: Apple silicon does not run unsigned code
+        run: bunx --no-install tauri build --bundles "$BUNDLES" --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}' -- --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.bundles }}
+          if-no-files-found: error
+          path: target/release/bundle/${{ matrix.bundles }}/${{ matrix.files }}
+# <<< tauri
+# >>> gpui
+          sudo apt-get install -y gcc g++ clang libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libvulkan1
+      - name: server address for the build
+        # set only for an app with a server: an empty variable would still count as set
+        env:
+          SERVER_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          if [ -f apps/backend/Cargo.toml ]; then echo "API_BASE_URL=$SERVER_URL" >> "$GITHUB_ENV"; fi
+      - name: install the packager
+        run: cargo install cargo-packager --version 0.11.8 --locked
+      - name: build and bundle
+        # settings, including the ad-hoc signature, are in apps/desktop/Cargo.toml
+        run: |
+          cargo build --release --locked -p desktop
+          cargo packager --release -p desktop --formats "$BUNDLES"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.bundles }}
+          if-no-files-found: error
+          path: target/release/${{ matrix.files }}
+# <<< gpui
+
+  release:
+    # runs only when every build succeeded, so a release never misses a platform
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: find dist -type f -exec gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes {} +

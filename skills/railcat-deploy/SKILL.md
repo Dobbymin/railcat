@@ -7,6 +7,8 @@ description: Set up and run production deploys for a railcat project — Docker 
 
 Tier 1, deployed to one Linux server with Docker: a railcat Turborepo monorepo (`apps/frontend` Vite or Next, `apps/backend` NestJS + Prisma or axum + sqlx), or a standalone axum server (`apps/backend`, no frontend). A repo with `apps/desktop` (Tauri or GPUI + axum) deploys the server only, as if it had no frontend: `apps/frontend` there is the desktop UI, which calls an absolute API URL. Templates live in `templates/deploy/` (relative to this SKILL.md).
 
+Desktop apps (Tauri, GPUI) are not deployed to a server: for installers on GitHub Releases, follow [references/desktop-release.md](references/desktop-release.md) instead of the sections below.
+
 ## Output language
 
 Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-is.

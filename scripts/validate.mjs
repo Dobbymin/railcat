@@ -98,6 +98,7 @@ const scriptFiles = [
   "skills/railcat-scaffold/scripts/scaffold-tauri.sh",
   "skills/railcat-scaffold/scripts/scaffold-gpui.sh",
   "skills/railcat-deploy/scripts/scaffold-deploy.sh",
+  "skills/railcat-deploy/scripts/scaffold-desktop-release.sh",
 ];
 
 for (const rel of scriptFiles) {

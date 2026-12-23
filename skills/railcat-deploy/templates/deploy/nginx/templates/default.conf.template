@@ -1,4 +1,4 @@
-# Rendered by the nginx image (envsubst) at start. FRONTEND_PORT comes from docker-compose.prod.yml.
+# Rendered by the nginx image (envsubst) at start. FRONTEND_PORT comes from docker-compose.prod.yml. #@fe
 server {
   listen 80;
   client_max_body_size 10m;
@@ -12,7 +12,10 @@ server {
     proxy_pass http://backend:3000;
   }
 
-  location / {
-    proxy_pass http://frontend:${FRONTEND_PORT};
-  }
+  location / { #@fe
+    proxy_pass http://frontend:${FRONTEND_PORT}; #@fe
+  } #@fe
+  location / { #@nofe
+    return 404; #@nofe
+  } #@nofe
 }

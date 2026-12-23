@@ -5,7 +5,7 @@ description: Set up and run production deploys for a railcat project — Docker 
 
 # railcat-deploy
 
-Tier 1: a railcat Turborepo monorepo (`apps/frontend` Vite or Next, `apps/backend` NestJS + Prisma) deployed to one Linux server with Docker. Templates live in `templates/deploy/` (relative to this SKILL.md).
+Tier 1, deployed to one Linux server with Docker: a railcat Turborepo monorepo (`apps/frontend` Vite or Next, `apps/backend` NestJS + Prisma or axum + sqlx), or a standalone axum server (`apps/backend`, no frontend). A repo with `apps/desktop` (Tauri or GPUI + axum) deploys the server only, as if it had no frontend: `apps/frontend` there is the desktop UI, which calls an absolute API URL. Templates live in `templates/deploy/` (relative to this SKILL.md).
 
 Desktop apps (Tauri, GPUI) are not deployed to a server: for installers on GitHub Releases, follow [references/desktop-release.md](references/desktop-release.md) instead of the sections below.
 
@@ -32,7 +32,7 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 ## 2. Setup — files
 
 1. Preconditions: run through the `railcat-github` flow (issue `[deploy] 배포 설정`, type `chore`, ask first; branch; PR). MUST NOT commit to the default branch.
-2. Not a railcat monorepo with both apps → section 6 (Tier 2). Stop here for Tier 1.
+2. Neither a railcat monorepo with both apps nor an axum backend (`apps/backend/Cargo.toml`) → section 6 (Tier 2). Stop here for Tier 1.
 3. Ask once (numbered, recommended first). 배포가 처음인 사용자를 가정하고 각 선택지를 쉬운 말로 설명한다:
    1. 배포 방식 (잘 모르겠으면 1번):
       1. `docker-compose` + `self-hosted` runner (권장) — 내 서버(라즈베리파이·집 서버·VPS)에 GitHub runner를 설치하면, 서버가 직접 이미지를 빌드해 띄운다. 서버에 SSH 키를 줄 필요 없고, 서버 RAM 2GB 이상이면 가장 간단하다.
@@ -50,23 +50,25 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
    bash <this skill dir>/scripts/scaffold-deploy.sh <on-merge|manual> .
    ```
    It writes `apps/backend/Dockerfile`, `apps/frontend/Dockerfile` (Vite → nginx static on 80, Next → `next start` on 3000), `docker-compose.prod.yml` (nginx, frontend, backend, postgres with volume `pgdata`), `nginx/templates/default.conf.template` (`/api/` → backend, `/` → frontend), `deploy/deploy.sh`, `.github/workflows/deploy.yml`, `.dockerignore`, `.env.prod.example`.
+
+   With axum, `apps/backend/Dockerfile` builds the binary with the Rust version of `rust-toolchain.toml` and the committed `.sqlx` (no database), and runs it as a non-root user on `debian:trixie-slim`. Without `apps/frontend` there is no frontend service, image or `/` check, nginx serves only `/api/`, and the project name is the directory name.
 5. Record in `.railcat/config.yaml`: `deploy: { mode: docker-compose, runner: self-hosted, trigger: <on-merge|manual> }`.
 6. Optional local check (ask first; needs Docker and ~5 GB free disk):
    ```bash
    cp .env.prod.example /tmp/<app>-prod.env   # the user fills POSTGRES_PASSWORD and DATABASE_URL
    APP_ENV_FILE=/tmp/<app>-prod.env HTTP_PORT=8080 bash deploy/deploy.sh
    ```
-   Expect `deploy: healthy on port 8080`. Stop it with `docker compose -f docker-compose.prod.yml down` (never `-v`).
+   Expect `deploy: healthy on port 8080`. Stop it with `APP_ENV_FILE=/tmp/<app>-prod.env BUN_VERSION=x RUST_VERSION=x docker compose -f docker-compose.prod.yml down` (the file only has to parse, so any version value works; never `-v`).
 7. Commit `chore: 배포 설정 추가 (#N)` and continue with `/railcat:pr`.
 
 ### How `deploy/deploy.sh` works
 
 1. Tags running images `:latest` → `:previous`.
-2. `docker compose build` → `up -d --remove-orphans`. A failed build restores the tags and leaves running containers untouched.
-3. Health loop (up to 90 s): `GET /` 200 and `GET /api/health` contains `"status":"UP"`.
+2. `docker compose build` → `up -d --remove-orphans`. A failed build restores the tags and leaves running containers untouched. A failed `up` rolls back as in step 5. A failed image with no `:previous` (first deploy) is retagged `:failed`, so the next run never treats it as a good version.
+3. Health loop (up to 90 s): `GET /` 200 (only with a frontend) and `GET /api/health` contains `"status":"UP"`.
 4. Healthy → removes `:previous` and this project's dangling images. Build cache is kept for fast rebuilds.
 5. Unhealthy → prints logs, retags `:previous` → `:latest`, `up -d --no-build`, exits 1.
-6. The backend container runs `prisma migrate deploy` before `node dist/main.js`. Rollback does not revert migrations: migrations MUST stay backward compatible with the previous release.
+6. NestJS: the backend container runs `prisma migrate deploy` before `node dist/main.js`. axum: the server runs `sqlx::migrate!` at startup; `main.rs` MUST keep `set_ignore_missing(true)`, or the previous image refuses to start after a release that added a migration. Rollback does not revert migrations: migrations MUST stay backward compatible with the previous release.
 
 ## 3. Setup — server and GitHub (guidance + gated commands)
 
@@ -113,19 +115,19 @@ Tell the user, in Korean, each step and who does it. Steps marked **user** MUST 
    | Log line | Cause | Fix |
    |---|---|---|
    | `APP_ENV_FILE` / `env file not found` | variable or server file missing | section 3 steps 3–4 |
-   | `build failed` | Docker build error | reproduce locally: `APP_ENV_FILE=.env.prod.example BUN_VERSION=$(node -p 'require("./package.json").packageManager.split("@")[1]') docker compose -f docker-compose.prod.yml build` |
+   | `build failed` | Docker build error | reproduce locally: `APP_ENV_FILE=.env.prod.example BUN_VERSION=$(node -p 'require("./package.json").packageManager.split("@")[1]') docker compose -f docker-compose.prod.yml build`. axum: add `RUST_VERSION=$(sed -n 's/^channel *= *"\([^"]*\)".*/\1/p' rust-toolchain.toml)`; without a frontend drop `BUN_VERSION` |
    | `health check failed` + `rollback: previous version is healthy` | new release broken, old one serving | fix on a branch, PR, redeploy |
    | `health check failed` + `rollback: still unhealthy` | both new and previous failed health check | inspect server container logs (step 3) and fix on a branch |
    | `health check failed` + `rollback: no previous images (first deploy)` | first deploy failed, nothing to roll back to | inspect server container logs (step 3), fix, PR, redeploy |
    | `no space left on device` | server disk full | tell the user; suggest `docker builder prune -f` (ask; never volume prune) |
 
-3. Container logs on the server (user runs): `docker compose -f docker-compose.prod.yml logs --tail=100 backend`.
+3. Container logs on the server (user runs): `APP_ENV_FILE=<server env file> BUN_VERSION=x RUST_VERSION=x docker compose -f docker-compose.prod.yml logs --tail=100 backend`.
 
 ## 6. Tier 2 (guidance only)
 
 | Case | Guidance |
 |---|---|
-| Single-app repo (FE or BE only) | Best-effort: copy `templates/deploy/` by hand, drop the missing service from compose and nginx, and adjust `turbo prune` / `apps/<app>` paths in the `Dockerfile`. |
+| Single-app repo (frontend only, or a NestJS backend only) | Best-effort: copy `templates/deploy/` by hand, drop the missing service from compose and nginx, and adjust `turbo prune` / `apps/<app>` paths in the `Dockerfile`. |
 | Static FE build + host Nginx | Build with `bun run build`, rsync `dist/` to the server, serve with the host Nginx. |
 | GHCR + SSH | Build and push images in GitHub-hosted CI (`docker/build-push-action`), `ssh` to the server and `docker compose pull && up -d`. Also set `HTTP_PORT` and server env file (`APP_ENV_FILE`) as in sections 2–3, plus an SSH key secret (below). |
 

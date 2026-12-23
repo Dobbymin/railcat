@@ -18,7 +18,9 @@ Needs a repo made by `scaffold-tauri.sh` or `scaffold-gpui.sh`. Use the `railcat
 bash <railcat-deploy dir>/scripts/scaffold-desktop-release.sh .
 ```
 
-It writes `.github/workflows/desktop-release.yml` and refuses to overwrite one. For GPUI it also adds `[package.metadata.packager]` to `apps/desktop/Cargo.toml`, a placeholder icon `apps/desktop/icons/icon.png`, and the `windows_subsystem` attribute to `main.rs`. Tauri files are not changed: `bundle.active` stays `false`, and `--bundles` turns bundling on for the release only.
+It writes `.github/workflows/desktop-release.yml` and refuses to overwrite one. For GPUI it also adds `[package.metadata.packager]` to `apps/desktop/Cargo.toml`, a placeholder icon `apps/desktop/icons/icon.png`, a `[[bin]]` name, and the `windows_subsystem` attribute to `main.rs`. Tauri files are not changed: `bundle.active` stays `false`, and `--bundles` turns bundling on for the release only.
+
+The installed program is named after the project directory, not `desktop`, so two such apps can be installed side by side on Linux.
 
 Before the first release, replace the `com.example.*` identifier (Tauri: `tauri.conf.json`, GPUI: `apps/desktop/Cargo.toml`) and the placeholder icon.
 
@@ -36,7 +38,7 @@ The workflow passes it to the build as `VITE_API_URL` (Tauri) or `API_BASE_URL` 
 
 Every step here publishes something: ask the user first.
 
-1. Set `workspace.package.version` in `Cargo.toml`, run `cargo update --workspace`, and merge both `Cargo.toml` and `Cargo.lock` through a PR.
+1. Set `workspace.package.version` in `Cargo.toml`, run `cargo update --workspace`, and merge both `Cargo.toml` and `Cargo.lock` through a PR. With `apps/backend`, also run `UPDATE_OPENAPI=1 cargo test -p backend --test openapi` and include `apps/backend/openapi.json`: it holds the version, and the `test` check fails when it is stale.
 2. On the merged default branch: `git tag v<version> && git push origin v<version>`. The run fails before building if the tag and the version differ.
 3. `gh run watch`, then check the draft release and publish it by hand.
 
@@ -60,6 +62,6 @@ GPUI has no bundler. [cargo-packager](https://github.com/crabnebula-dev/cargo-pa
 
 ## Not verified
 
-Run locally on an Apple silicon Mac, for a Tauri + axum app and a GPUI app: the workflow's macOS commands, the `.dmg`, the ad-hoc signature, the app starting, and a tag/version mismatch failing. The Tauri app also reached the configured server address.
+Run on GitHub Actions (2026-12-23) for a Tauri + axum app and a GPUI + axum app: `ci.yml` on Linux, macOS and Windows, a tag/version mismatch failing, all three installers, and the draft release. Started from the `.dmg` on an Apple silicon Mac: a Tauri + axum app, which reached the configured server address, and a GPUI app without a server.
 
-Not tried: what the windows look like, the Windows and Linux builds and their installers, the SmartScreen dialog, the Gatekeeper dialog on a downloaded copy, and a real GitHub Actions run. Check the first draft release on each system.
+Not tried: installing and starting on Windows and Linux, what the windows look like, the SmartScreen dialog, and the Gatekeeper dialog on a downloaded copy. Check the first draft release on each system.

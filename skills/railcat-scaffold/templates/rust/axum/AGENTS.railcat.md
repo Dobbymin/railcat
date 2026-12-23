@@ -15,7 +15,7 @@ Server: `apps/backend` (package and binary `backend`). Run it with `cargo run -p
 | Purpose | Command |
 |---|---|
 | Local database | `docker run -d --name app-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app -p 127.0.0.1:5432:5432 postgres:17` |
-| Update `openapi.json` after changing a route | `UPDATE_OPENAPI=1 cargo test -p backend --test openapi` |
+| Update `openapi.json` after changing a route or the workspace version | `UPDATE_OPENAPI=1 cargo test -p backend --test openapi` |
 | Update `.sqlx` after changing a query (DB running and migrated) | `DATABASE_URL=postgres://postgres:postgres@localhost:5432/app cargo sqlx prepare --workspace -- --all-targets` (needs `cargo install sqlx-cli`) |
 
 ## MUST

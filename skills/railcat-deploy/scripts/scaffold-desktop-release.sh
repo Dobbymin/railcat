@@ -16,9 +16,11 @@ for p in $paths; do
 done
 [ ! -e "$wf" ] || { echo "$wf already exists: not overwritten" >&2; exit 1; }
 
+# also the installed file name: two apps that both install /usr/bin/desktop cannot coexist on Linux
+project=$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9-\n' '-')
+
 # GPUI has no bundler: add the cargo-packager settings, an icon and the Windows GUI subsystem.
 if [ "$kind" = gpui ]; then
-  project=$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9-\n' '-')
   manifest=apps/desktop/Cargo.toml main=apps/desktop/src/main.rs icon=apps/desktop/icons/icon.png
   if ! grep -q '^\[package\.metadata\.packager' "$manifest"; then
     cat >> "$manifest" <<TOML
@@ -36,6 +38,9 @@ signing-identity = "-" # ad-hoc, not a certificate
 depends = ["libfontconfig1", "libvulkan1", "libwayland-client0", "libx11-xcb1", "libxkbcommon-x11-0"]
 TOML
   fi
+  if ! grep -q '^\[\[bin\]\]' "$manifest"; then
+    printf '\n[[bin]]\nname = "%s" # installed as this file name\npath = "src/main.rs"\n' "$project" >> "$manifest"
+  fi
   if [ ! -e "$icon" ]; then mkdir -p apps/desktop/icons; cp "$T/icon.png" "$icon"; fi
   # without this a release build opens a console window on Windows
   if ! grep -q 'windows_subsystem' "$main"; then
@@ -47,5 +52,5 @@ TOML
 fi
 
 mkdir -p .github/workflows
-sed -e "/^# >>> $other\$/,/^# <<< $other\$/d" -e "/^# >>> $kind\$/d" -e "/^# <<< $kind\$/d" "$T/desktop-release.yml" > "$wf"
+sed -e "/^# >>> $other\$/,/^# <<< $other\$/d" -e "/^# >>> $kind\$/d" -e "/^# <<< $kind\$/d" -e "s/@PROJECT/$project/g" "$T/desktop-release.yml" > "$wf"
 echo "scaffold-desktop-release: $kind workflow written to $wf"

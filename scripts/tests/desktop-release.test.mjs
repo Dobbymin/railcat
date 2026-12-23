@@ -206,6 +206,13 @@ describe("scaffold-desktop-release.sh", { skip: process.platform === "win32" }, 
 
       assert.equal(tauri.run().status, 0);
       assert.equal(tauri.read("apps/desktop/tauri.conf.json"), "{}");
+
+      // the installed program is named after the project: `desktop` would clash between two apps
+      const name = (repo) => path.basename(repo.dir).toLowerCase();
+      assert.ok(manifest.includes(`[[bin]]\nname = "${name(gpui)}"`));
+      assert.equal(manifest.match(/^\[\[bin\]\]/gm).length, 1);
+      assert.ok(tauri.read(WF).includes(`"mainBinaryName":"${name(tauri)}"`));
+      assert.doesNotMatch(gpui.read(WF) + tauri.read(WF), /@PROJECT/);
     } finally {
       gpui.remove();
       tauri.remove();

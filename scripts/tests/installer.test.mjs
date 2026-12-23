@@ -6,9 +6,9 @@ import { describe, it } from "node:test";
 import { listSkills, MANIFEST_FILE, MARKER_FILE, REPO_ROOT, resolveDestDir, runInstaller, VERSION } from "../install.mjs";
 
 describe("install.mjs", () => {
-  it("lists all 5 railcat skills", () => {
+  it("lists all 6 railcat skills", () => {
     const skills = listSkills();
-    assert.deepEqual(skills, ["railcat", "railcat-deploy", "railcat-docs", "railcat-github", "railcat-scaffold"]);
+    assert.deepEqual(skills, ["railcat", "railcat-deploy", "railcat-docs", "railcat-github", "railcat-migrate", "railcat-scaffold"]);
   });
 
   it("resolves target paths including hermes global default", () => {
@@ -25,7 +25,7 @@ describe("install.mjs", () => {
     const dest = path.join(tmp, "skills");
     try {
       const res = runInstaller({ dest, dryRun: true });
-      assert.equal(res.actions.length, 5);
+      assert.equal(res.actions.length, 6);
       assert.equal(fs.existsSync(dest), false);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 # GPUI desktop app (Rust)
 
-A single-window desktop app on [gpui-kit](https://gpui-kit.com), on top of the Cargo workspace base in [rust.md](rust.md). Config: `desktop: { stack: gpui }`, with `frontend` and `backend` null. A web frontend or a server in the same repo is not covered.
+A single-window desktop app on [gpui-kit](https://gpui-kit.com), on top of the Cargo workspace base in [rust.md](rust.md). Config: `desktop: { stack: gpui }` with `frontend` null, and `backend` either null or `{ stack: axum, structure: feature-module, db: postgres-sqlx }`. A web frontend or a NestJS server in the same repo is not covered.
 
 ## Preconditions
 
@@ -13,7 +13,13 @@ A single-window desktop app on [gpui-kit](https://gpui-kit.com), on top of the C
 ## Scaffold
 
 ```bash
+# app only
 bash <railcat-scaffold dir>/scripts/scaffold-gpui.sh .
+```
+
+```bash
+# app and axum server
+bash <railcat-scaffold dir>/scripts/scaffold-gpui.sh . axum
 ```
 
 It runs `scaffold-rust.sh`, then adds:
@@ -25,13 +31,23 @@ It runs `scaffold-rust.sh`, then adds:
 | `Cargo.lock` | Every `gpui-kit` family crate held at that version |
 | `AGENTS.md` | GPUI rules |
 
+`axum` first runs `scaffold-axum.sh none` (server, database, checks: [axum.md](axum.md)), then adds:
+
+| Path | Content |
+|---|---|
+| `crates/api/` | `app-api`: the `GET /api/health` response types, used by server and app |
+| `apps/desktop/src/api.rs` | Blocking `ureq` client and the base URL |
+| `apps/desktop/src/view.rs` | Asks the server every 5 s off the UI thread; `UP`, `DOWN` (also when unreachable), `...` before the first answer |
+
+The app takes the server URL from `API_BASE_URL` at run time, else the value it had at build time, else `http://localhost:3000`; it does not load `.env.local`. An app opened from Finder or the Start menu has no shell environment, so set it before a release build: `API_BASE_URL=https://api.example.com bash scripts/rust.sh build`. `gpui-kit` ships only GPUI's `HttpClient` trait without an implementation, hence `ureq`.
+
 Then write `DESIGN.md` (SKILL.md section 6) and map it to the theme.
 
 ## Verify
 
 1. `(for t in lint typecheck test build; do bash scripts/rust.sh "$t" || exit 1; done)`
 2. Boundary check: `cargo add gpui-kit@=<version in Cargo.toml> -p app-core`, run `bash scripts/rust.sh lint`, confirm it fails with `crates/core must not depend on`, then restore `crates/core/Cargo.toml` and `Cargo.lock`.
-3. `cargo run -p desktop`: a window shows `Health` and an `UP` tag.
+3. `cargo run -p desktop`: a window shows `Health` and an `UP` tag. With `axum` it shows `Server health` and `DOWN` until the server runs: follow the live check in [axum.md](axum.md), and the tag turns `UP`.
 4. MUST NOT weaken lints to pass.
 
 Then commit `chore: 데스크톱 앱 생성 (#N)`, including `Cargo.lock`, and continue with `/railcat:pr`.
@@ -78,4 +94,4 @@ GPUI is pre-1.0. Upgrade in its own PR: change the version in `Cargo.toml`, then
 
 ## Out of scope
 
-Signing, installers, auto-update, app icons and bundles.
+The scaffold does not add installers, app icons or bundles: see the [railcat-deploy desktop release guide](../../railcat-deploy/references/desktop-release.md). Certificate signing and auto-update are not covered.

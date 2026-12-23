@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.10.1-orange" alt="version 0.10.1">
+  <img src="https://img.shields.io/badge/version-0.11.0-orange" alt="version 0.11.0">
   <img src="https://img.shields.io/badge/Multi_Agent-Claude%20%7C%20Antigravity%20%7C%20Codex%20%7C%20Hermes-D97757" alt="Multi-Agent plugin">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
 </p>
@@ -80,12 +80,12 @@ Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 | `/railcat:prd` | "PRD 써줘" | `docs/prd.md` |
 | `/railcat:mvp` | "MVP 범위 잡아줘" | `docs/mvp.md` |
 | `/railcat:issues` | "MVP로 이슈 만들어줘" | MVP 기준 부모-자식 GitHub 이슈 |
-| `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | FE: Vite/Next + Tailwind v4 + shadcn/ui, 4계층/FSD · BE: NestJS + PostgreSQL + Prisma 또는 Rust axum + PostgreSQL + sqlx · 둘 다: Turborepo(`apps/frontend`, `apps/backend`, NestJS는 `packages/shared`, axum은 OpenAPI 생성 타입) · lint·test·e2e 설정 · 데스크톱 앱: Tauri v2(`apps/frontend`, `apps/desktop`, `crates/core`, 선택 시 axum `apps/backend`) 또는 GPUI(`gpui-kit`, Rust) |
+| `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | FE: Vite/Next + Tailwind v4 + shadcn/ui, 4계층/FSD · BE: NestJS + PostgreSQL + Prisma 또는 Rust axum + PostgreSQL + sqlx · 둘 다: Turborepo(`apps/frontend`, `apps/backend`, NestJS는 `packages/shared`, axum은 OpenAPI 생성 타입) · lint·test·e2e 설정 · 데스크톱 앱: Tauri v2(`apps/frontend`, `apps/desktop`, `crates/core`, 선택 시 axum `apps/backend`) 또는 GPUI(`gpui-kit`, Rust, 선택 시 axum 서버 포함) |
 | `/railcat:migrate [서버 경로]` | "이 서버 Rust로 전환해줘" | 기존 백엔드(NestJS 등 Node/TS + PostgreSQL)를 axum + sqlx로 전환. [rust-anything](https://github.com/erkamyaman/rust-anything)으로 원본 응답·DB 상태를 기록하고, 포팅할 때마다 비교 |
 | `/railcat:work #N` | "#N 작업 시작해줘" | `{type}/{N}-{slug}` 브랜치 → 구현 → diff 검토 → 커밋 |
 | `/railcat:work all` | "모든 이슈 병렬로 진행해줘" | 의존 순서대로 이슈마다 worktree 워커가 구현 → PR → 자동 머지 (동시 최대 4). Claude 데스크톱 앱은 이슈마다 세션 생성, 그 외는 서브에이전트 |
 | `/railcat:pr` | "PR 올려줘" | PR → 남은 작업 이슈화 → CI 통과 시 squash merge |
-| `/railcat:deploy [setup\|run\|status]` | "배포 설정해줘", "배포 상태 봐줘" | Docker Compose + Nginx + self-hosted runner 배포(NestJS 모노레포, axum 단독, Vite/Next + axum), 헬스체크 실패 시 이전 이미지로 롤백 |
+| `/railcat:deploy [setup\|run\|status]` | "배포 설정해줘", "배포 상태 봐줘" | Docker Compose + Nginx + self-hosted runner 배포(NestJS 모노레포, axum 단독, Vite/Next + axum), 헬스체크 실패 시 이전 이미지로 롤백 · 데스크톱 앱(Tauri, GPUI): `v*` 태그로 서명 없는 설치 파일을 GitHub Release 초안에 업로드 |
 
 상위 오케스트레이터: `railcat`. 내부 스킬: `railcat-docs`, `railcat-github`, `railcat-scaffold`, `railcat-migrate`, `railcat-deploy`. 내부 에이전트: `railcat-worker` (병렬 모드).
 

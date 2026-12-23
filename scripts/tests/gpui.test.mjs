@@ -12,7 +12,7 @@ const RUST_SH = path.join(REPO_ROOT, "skills/railcat-scaffold/templates/rust/bas
 const CI_YML = path.join(REPO_ROOT, "skills/railcat-github/templates/github/workflows/ci.yml");
 
 // cargo and rustc are stubbed: the script is checked offline; the real build is a manual step (references/gpui.md).
-function scaffold(prepare = () => {}) {
+function scaffold(prepare = () => {}, args = []) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-gpui-"));
   const bin = path.join(tmp, "bin");
   const target = path.join(tmp, "app");
@@ -22,7 +22,7 @@ function scaffold(prepare = () => {}) {
   fs.writeFileSync(path.join(bin, "cargo"), `#!/bin/sh\necho "$*" >> "${log}"\n`, { mode: 0o755 });
   fs.writeFileSync(path.join(bin, "rustc"), '#!/bin/sh\necho "rustc 1.100.1 (stub)"\n', { mode: 0o755 });
   prepare(target);
-  const run = spawnSync("bash", [SCRIPT, target], {
+  const run = spawnSync("bash", [SCRIPT, target, ...args], {
     encoding: "utf8",
     env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
   });
@@ -54,6 +54,36 @@ describe("scaffold-gpui.sh", { skip: process.platform === "win32" }, () => {
       for (const file of ["main.rs", "view.rs"]) {
         assert.doesNotMatch(read(`apps/desktop/src/${file}`), /\b(oklch|rgba?|hsla)\(/);
       }
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("composes the axum server with one shared response type", () => {
+    const { tmp, target, run, read } = scaffold(() => {}, ["axum"]);
+    try {
+      assert.equal(run.status, 0, run.stderr);
+      const cargo = read("Cargo.toml");
+      assert.match(cargo, /^members = \["crates\/\*", "apps\/\*"\]$/m);
+      for (const dep of ["gpui-kit", "axum", "app-api", "ureq"]) assert.match(cargo, new RegExp(`^${dep} = `, "m"), dep);
+      assert.match(read("apps/desktop/Cargo.toml"), /^app-api\.workspace = true\nureq\.workspace = true$/m);
+      assert.match(read("apps/backend/Cargo.toml"), /^app-api\.workspace = true$/m);
+      assert.match(read("crates/api/src/lib.rs"), /pub struct HealthResponse/);
+      assert.equal(read("apps/backend/src/modules/health/response.rs"), "pub use app_api::{HealthResponse, Status};\n");
+      assert.match(read("AGENTS.md"), /## GPUI[\s\S]*## Desktop app and server/);
+      assert.match(read("AGENTS.md"), /# axum rules/);
+      assert.match(read("apps/desktop/src/api.rs"), /http:\/\/localhost:3000/);
+      assert.ok(!fs.existsSync(path.join(target, "package.json")), "no Node files");
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("writes nothing for an unknown server", () => {
+    const { tmp, target, run } = scaffold(() => {}, ["nestjs"]);
+    try {
+      assert.notEqual(run.status, 0);
+      assert.deepEqual(fs.readdirSync(target), []);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

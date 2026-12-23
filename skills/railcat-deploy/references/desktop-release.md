@@ -30,7 +30,7 @@ Only for an app with a server in `apps/backend/Cargo.toml`. The address is compi
 gh variable set API_BASE_URL --body https://api.example.com
 ```
 
-The workflow passes it to the build as `VITE_API_URL` (Tauri) or `API_BASE_URL` (GPUI), and fails before building if it is not such an origin. It is readable inside the app, so it MUST NOT contain a secret. To change it, release a new version. Without a server nothing is passed.
+The workflow passes it to the build as `VITE_API_URL` (Tauri) or `API_BASE_URL` (GPUI), and fails before building if it is not such an origin. It is readable inside the app, so it MUST NOT contain a secret. To change it, release a new version. For Tauri it wins over `apps/frontend/.env.production`, and both the UI build and the CSP in `build.rs` get it. Without a server nothing is passed.
 
 ## Release
 

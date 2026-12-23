@@ -17,7 +17,11 @@ if [ "$fe" != none ]; then
 fi
 
 # 1. Rust base (refuses a non-empty target), then the server
-bash "$D/scaffold-rust.sh" "$target"
+if [ "$fe" != none ]; then
+  RAILCAT_MONOREPO=1 bash "$D/scaffold-rust.sh" "$target"
+else
+  bash "$D/scaffold-rust.sh" "$target"
+fi
 cd "$target"
 project=$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9-\n' '-')
 mkdir -p apps

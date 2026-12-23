@@ -48,6 +48,7 @@ describe("scaffold-desktop-release.sh", { skip: process.platform === "win32" }, 
         assert.match(job(yml, "release"), /gh release create "\$GITHUB_REF_NAME" --draft --verify-tag/);
         assert.doesNotMatch(yml, /always\(\)|continue-on-error|secrets\.|curl|# >>>|# <<</);
         assert.match(job(yml, "build"), /needs: version\n/);
+        assert.match(job(yml, "build"), /uses: Swatinem\/rust-cache@v2/);
         for (const os of ["macos-latest", "windows-latest", "ubuntu-24.04"]) assert.ok(yml.includes(`- os: ${os}`), os);
         for (const pattern of has) assert.match(yml, pattern);
         // each platform uploads its own file type only

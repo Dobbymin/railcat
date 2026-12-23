@@ -18,7 +18,7 @@
 |---|---|
 | 아이디어가 채팅에 흩어지고 에이전트가 매번 맥락을 다시 묻는다 | `idea.md` → `prd.md` → `mvp.md`가 승인 단계를 거쳐 레포에 남는다 |
 | 이슈·브랜치·커밋 규칙이 세션마다 달라진다 | MVP 기준 부모-자식 이슈, `{type}/{N}-{slug}` 브랜치, CI 통과 시 squash merge |
-| 스캐폴딩·lint·테스트·배포 설정을 매번 손으로 맞춘다 | 검증된 템플릿(Vite/Next, NestJS, axum, Turborepo, Tauri, Docker Compose)을 한 번에 생성 |
+| 스캐폴딩·lint·테스트·배포 설정을 매번 손으로 맞춘다 | 검증된 템플릿(Vite/Next, NestJS, axum, Turborepo, Tauri, GPUI, Docker Compose)을 한 번에 생성 |
 | 에이전트가 main에 push하거나 DB 볼륨을 지울 수 있다 | `PreToolUse` hook이 위험한 명령을 실행 전에 차단 |
 
 ## Quick Start
@@ -128,7 +128,7 @@ apps/backend
 | Node.js 22+ | 훅(`guard-bash.mjs`, `session-start.mjs`) 및 `install.mjs` 실행 |
 | `gh` CLI + `gh auth login` | 이슈·PR. railcat은 토큰을 받지 않습니다. |
 | `bun` ([설치](https://bun.sh/docs/installation)) | `/railcat:scaffold` |
-| `cargo`·`rustup` ([설치](https://rustup.rs)) | `/railcat:scaffold`의 데스크톱 앱(Tauri, GPUI) |
+| `cargo`·`rustup` ([설치](https://rustup.rs)) | `/railcat:scaffold`의 axum 백엔드 및 데스크톱 앱(Tauri, GPUI) |
 | `cargo`·`rustup`, Docker, `rust-anything` 6.3.0 (설치 전에 물어봅니다) | `/railcat:migrate` |
 | Docker + 배포 서버의 self-hosted runner | `/railcat:deploy` |
 

@@ -20,6 +20,7 @@ Add these steps to the end of the `check` job in `.github/workflows/ci.yml`. The
 ```
 
 - `<binary>`: `[[bin]] name` in `<app>/rust/app/Cargo.toml`.
+- `migrate-check.sh` builds a debug binary to keep PR CI fast; section 7 manual verification reuses the release binary from `scripts/rust.sh build`.
 - The runner needs a Rust toolchain. `ubuntu-latest` has one; the template's `rustup toolchain install` step runs only when the root has `Cargo.toml`.
 - Dependencies of the original MUST be installed before these steps (the template's install step does it for `package.json` at the root).
 - After section 7: `bash scripts/migrate-check.sh <app> Cargo.toml backend`.

@@ -25,6 +25,8 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 
 | State | Go to |
 |---|---|
+| A railcat Tauri or GPUI app is detected (`apps/desktop/tauri.conf.json` or `gpui-kit` in `apps/desktop/Cargo.toml`) and `apps/backend/Cargo.toml` does not exist | [references/desktop-release.md](references/desktop-release.md) |
+| A railcat Tauri or GPUI app is detected and `apps/backend/Cargo.toml` exists | Ask first: server deploy (sections 2–5 below) or desktop release ([references/desktop-release.md](references/desktop-release.md)) |
 | `deploy/deploy.sh` missing | section 2 (setup) |
 | Setup done, user wants to deploy | section 4 |
 | User asks status / why it failed | section 5 |

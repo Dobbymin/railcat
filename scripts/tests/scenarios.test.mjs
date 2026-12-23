@@ -353,6 +353,7 @@ describe("S4: Multi-runtime installer & command/template consistency", () => {
       "idea.md",
       "init.md",
       "issues.md",
+      "migrate.md",
       "mvp.md",
       "pr.md",
       "prd.md",

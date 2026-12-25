@@ -20,5 +20,5 @@ fi
 # -F: ~/.ssh/config is not read, because a key set there for every host would be tried as well
 # and give more than the logs. IdentitiesOnly: the same for keys in ssh-agent.
 exec ssh -F "$conf" -T -o BatchMode=yes -o ConnectTimeout=10 \
-  -o IdentityFile="$key" -o IdentitiesOnly=yes -o PreferredAuthentications=publickey \
+  -i "$key" -o IdentitiesOnly=yes -o PreferredAuthentications=publickey \
   -o ControlPath=none -o ClearAllForwardings=yes -o ForwardAgent=no -- PROJECT-logs "$request"

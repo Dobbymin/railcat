@@ -70,6 +70,7 @@ bash deploy/logs.sh backend 1000 2h   # up to 1000 lines (max 2000) of the last 
 | Exit 78 | `~/.ssh/<app>-logs.conf` or the key is missing here. Cloud and CI agents never have it. |
 | Exit 255 | SSH failed: address, key, or host key not accepted yet (the user runs the second command of section 2 step 5 and accepts it) |
 | Exit 64 | Wrong arguments |
+| Exit 1 | The service has no container, or Docker does not answer |
 
 - Passwords, tokens, cookies and email addresses are masked on the server, best effort. A value that still gets through MUST NOT be repeated. Tell the user which code logs it and offer to fix that.
 - The database log is not available, because it can contain row values.

@@ -80,6 +80,10 @@ describe("production log access", () => {
       "postgresql://app:hunter2@db:5432/app",
       "Authorization: Bearer hunter2.x",
       "Authorization: Token hunter2",
+      "token: Bearer hunter2",
+      "x-auth-token: Basic aHVudGVyMg==hunter2",
+      "password=ab\\hunter2 password=ab[hunter2",
+      "TokenExpiredError: jwt expired",
       'Authorization: Digest username="kim", response="hunter2"',
       '{"password":"hunter2 hunter2","id":7}',
       '{"password": "a\\"hunter2", "id":8}',
@@ -104,6 +108,7 @@ describe("production log access", () => {
     assert.equal(status, 0);
     assert.doesNotMatch(stdout, /hunter2|kim@/i);
     assert.match(stdout, /"id":7/);
+    assert.match(stdout, /^TokenExpiredError: jwt expired$/m);
     assert.match(stdout, /"id":8/);
     assert.match(stdout, /"status":503,"err":"timeout"/);
     assert.match(stdout, /page=2 500/);
@@ -136,7 +141,7 @@ describe("production log access", () => {
     }
     const args = run("logs.sh", ["backend", "50", "1h"], { HOME: dir }).stdout.trim().split("\n");
     assert.deepEqual(args.slice(0, 2), ["-F", path.join(dir, ".ssh/my-app-logs.conf")]);
-    assert.ok(args.includes(`IdentityFile=${path.join(dir, ".ssh/my-app-logs")}`));
+    assert.ok(args.includes("-i") && args.includes(path.join(dir, ".ssh/my-app-logs")));
     assert.ok(args.includes("IdentitiesOnly=yes"));
     assert.ok(args.includes("ControlPath=none"));
     assert.deepEqual(args.slice(-3), ["--", "my-app-logs", "backend 50 1h"]);

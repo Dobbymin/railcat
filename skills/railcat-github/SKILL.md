@@ -107,6 +107,7 @@ Precondition: `<docs>/mvp.md` has `status: approved`. Otherwise stop and point t
    - **Surgical**: Do not reformat, rename, or refactor code the issue does not need. In an existing file, match that file's style; new files follow `docs/conventions/`. Never rewrite files only to match conventions; note the mismatch under 남은 작업. Remove only what your change made unused.
    - **Scope**: A simpler approach that changes 작업 범위 goes to 남은 작업 / 후속 이슈 후보, not into this branch.
    - **Guides**: Where the issue is silent, decide by `docs/PRODUCT.md`, `docs/DESIGN.md`, and `docs/SECURITY.md` when they exist.
+   - **Documents**: When the issue changes a document (README, guide, `docs/`; not the files `railcat-docs` lists as not covered), follow `railcat-docs` "Documents changed while working on an issue".
    - **Verify**: Turn each 완료 조건 into a check you run. `bug` issues: commit a failing regression test before the fix.
 5. Commit per logical unit:
    - Before each commit, review `git diff --staged` yourself. Check:

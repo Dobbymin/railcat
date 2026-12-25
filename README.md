@@ -81,6 +81,7 @@ Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 | `/railcat:idea [아이디어]` | "아이디어 정리해줘" | `docs/idea.md` |
 | `/railcat:prd` | "PRD 써줘" | `docs/prd.md`, `docs/PRODUCT.md`(제품 원칙), `docs/SECURITY.md`(지킬 것과 감수할 위험) |
 | `/railcat:mvp` | "MVP 범위 잡아줘" | `docs/mvp.md` |
+| — | "README 고쳐줘", "가이드 문서 써줘" | 그 밖의 문서 작성·수정. 맥락 질문 → 섹션별 작성 → 독자 테스트 |
 | `/railcat:issues` | "MVP로 이슈 만들어줘" | MVP 기준 부모-자식 GitHub 이슈 |
 | `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | FE: Vite/Next + Tailwind v4 + shadcn/ui, 4계층/FSD · BE: NestJS + PostgreSQL + Prisma 또는 Rust axum + PostgreSQL + sqlx · 둘 다: Turborepo(`apps/frontend`, `apps/backend`, NestJS는 `packages/shared`, axum은 OpenAPI 생성 타입) · lint·test·e2e 설정, `verify` 스킬, `docs/DESIGN.md` · 데스크톱 앱: Tauri v2(`apps/frontend`, `apps/desktop`, `crates/core`, 선택 시 axum `apps/backend`) 또는 GPUI(`gpui-kit`, Rust, 선택 시 axum 서버 포함) |
 | `/railcat:migrate [서버 경로]` | "이 서버 Rust로 전환해줘" | 기존 백엔드(NestJS 등 Node/TS + PostgreSQL)를 axum + sqlx로 전환. [rust-anything](https://github.com/erkamyaman/rust-anything)으로 원본 응답·DB 상태를 기록하고, 포팅할 때마다 비교 |
@@ -90,6 +91,16 @@ Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 | `/railcat:deploy [setup\|run\|status]` | "배포 설정해줘", "배포 상태 봐줘" | Docker Compose + Nginx + self-hosted runner 배포(NestJS 모노레포, axum 단독, Vite/Next + axum), 헬스체크 실패 시 이전 이미지로 롤백 · 데스크톱 앱(Tauri, GPUI): `v*` 태그로 서명 없는 설치 파일을 GitHub Release 초안에 업로드 |
 
 상위 오케스트레이터: `railcat`. 내부 스킬: `railcat-docs`, `railcat-github`, `railcat-scaffold`, `railcat-migrate`, `railcat-deploy`. 내부 에이전트: `railcat-worker` (병렬 모드), `railcat-reviewer` (머지 전 리뷰).
+
+### 문서 작성 방식
+
+기획 문서와 README, 가이드 같은 일반 문서는 Anthropic의 [`doc-coauthoring`](https://github.com/anthropics/skills/blob/main/skills/doc-coauthoring/SKILL.md) 스킬 절차로 쓰고 고칩니다. 마지막에는 대화 내용을 모르는 서브에이전트가 문서만 읽고 질문에 답하는 독자 테스트를 하고, 답하지 못한 부분을 보완합니다. 서브에이전트가 없는 런타임에서는 직접 점검으로 대신합니다. 오탈자 같은 작은 수정은 바로 고칩니다.
+
+스킬이 없으면 railcat 프로젝트(`.railcat/config.yaml`이 있는 저장소)에서 설치할지 한 번 물어봅니다. 설치하지 않아도 railcat에 포함된 같은 단계의 기본 절차로 진행합니다. 직접 설치하려면 다음 명령을 실행합니다.
+
+```bash
+npx skills add anthropics/skills --skill doc-coauthoring -g
+```
 
 ## Safety Hooks
 
@@ -165,7 +176,8 @@ desktop: null                                           # 데스크톱 앱이면
 github: { autoMerge: true, requiredChecks: [lint, typecheck, test], parallel: 4 }
 ```
 
-- 문서 작성 규칙(`MUST`/`MUST NOT`): `skills/railcat-docs/SKILL.md`
+- 문서 작성 규칙(`MUST`/`MUST NOT`): `skills/railcat-docs/SKILL.md`, 작성 절차와 독자 테스트: `skills/railcat-docs/references/coauthoring.md`
+- `doc-coauthoring` 설치 질문 끄기: `docs: { path: docs, coauthoring: false }`
 - 끄기: `/plugin disable railcat` (hook 포함 전체 비활성화)
 
 ## License

@@ -133,6 +133,7 @@ describe("verify skill and principle documents", () => {
 pushed=$(git ls-remote origin refs/heads/feat/1-a | cut -f1)
 echo "$pushed $*" >> "${calls}"
 case "$*" in
+  "api graphql "*) ;; # no comments
   "pr list "*) [ -f "${armed}" ] && echo 7; exit 0;;
   "pr view "*) echo "$pushed";;
   *--disable-auto) rm "${armed}";;
@@ -142,6 +143,11 @@ esac
         { mode: 0o755 }
       );
       const pr = (args) => sh(repo, `bash "${PR_SH}" ${args}`, { PATH: `${bin}:${process.env.PATH}` });
+      const REVIEW_SH = path.join(REPO_ROOT, "skills/railcat-github/scripts/review.sh");
+      const reviewed = () => sh(repo, `bash "${REVIEW_SH}" begin && bash "${REVIEW_SH}" pass </dev/null`);
+      fs.writeFileSync(path.join(repo, "app.txt"), "fixed\n");
+      git(repo, "commit", "-qam", "fix");
+      assert.equal(reviewed().status, 0);
       const verified = git(repo, "rev-parse", "HEAD");
       v(repo, "begin");
       v(repo, "end 통과");
@@ -152,6 +158,7 @@ esac
 
       fs.writeFileSync(path.join(repo, "app.txt"), "worse\n");
       git(repo, "commit", "-qam", "worse");
+      assert.equal(reviewed().status, 0);
       assert.notEqual(pr("merge 7 auto").status, 0, "local HEAD is not the PR head");
       v(repo, "begin");
       v(repo, "end 실패");

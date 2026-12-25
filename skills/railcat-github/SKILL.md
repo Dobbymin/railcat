@@ -1,11 +1,11 @@
 ---
 name: railcat-github
-description: Run the railcat GitHub flow — create parent/child issues from an approved mvp.md, branch per issue, commit, open a PR, turn unfinished acceptance criteria into follow-up issues, and squash-merge when the app was verified by running it and required CI checks pass; or implement all open issues in parallel worktrees. Use when the user runs /railcat:issues, /railcat:work, /railcat:work all, /railcat:pr, or asks to create issues from the MVP, start work on an issue, work on all issues in parallel, or open and merge a PR.
+description: Run the railcat GitHub flow — create parent/child issues from an approved mvp.md, branch per issue, commit, open a PR, turn unfinished acceptance criteria into follow-up issues, and squash-merge when another agent reviewed the change, the app was verified by running it, PR comments are handled, and required CI checks pass; or implement all open issues in parallel worktrees. Use when the user runs /railcat:issues, /railcat:work, /railcat:work all, /railcat:pr, or asks to create issues from the MVP, start work on an issue, work on all issues in parallel, or open and merge a PR.
 ---
 
 # railcat-github
 
-Flow: issue → branch → commit → 실행 검증 → push → PR → CI → follow-up issues → squash merge → issue closed.
+Flow: issue → branch → commit → 별도 리뷰 → 실행 검증 → push → PR → CI → follow-up issues → PR comments → squash merge → issue closed.
 
 ## Output language
 
@@ -127,25 +127,29 @@ Precondition: `<docs>/mvp.md` has `status: approved`. Otherwise stop and point t
 Run on the issue branch.
 
 1. Extract `N` from the branch name. Before pushing, review the whole branch once with `git diff origin/<default>...HEAD` against the §3-5 checklist; this catches problems that span commits (code added then removed, scope creep). Fix with a new commit.
-   Then the **실행 검증**: follow the repo's `.claude/skills/verify/SKILL.md` on `HEAD` and keep its report. A fix makes a new commit, so verify again. Then push with `bash <this skill dir>/scripts/pr.sh push`. Every later push to this branch uses the same command: it turns off auto-merge first, which would otherwise merge an unverified commit as soon as CI passes. MUST NOT run `git push` directly.
+   Then the **별도 리뷰**: another agent, which did not write the change, reviews it. Follow [references/review.md](references/review.md) section 1 until the result is `통과`, or stop as it says.
+   Then the **실행 검증**: follow the repo's `.claude/skills/verify/SKILL.md` on `HEAD` and keep its report. A fix makes a new commit, so review and verify again. Then push with `bash <this skill dir>/scripts/pr.sh push`. Every later push to this branch uses the same command: it turns off auto-merge first, which would otherwise merge an unverified commit as soon as CI passes. MUST NOT run `git push` directly.
    - The skill is missing → ask to create it with `railcat-scaffold` `references/verify.md` (as its own issue and PR). Until then, or when the user declines, the result is `미실행`, except that a diff that cannot change a running app is `해당 없음`. Parallel mode (worker): do not ask; the same results apply.
    - `실패` or `미실행` → still push and create the PR, so the work is visible, but step 4 does not merge it.
 2. Follow-ups: read the issue's 완료 조건. For each unchecked item:
    - Create a follow-up issue (same type label, same parent via `addSubIssue`, body references `#N`).
    - Show the list to the user first and create only on yes.
    - Parallel mode (worker): create nothing; list the items under 남은 작업 in the PR body and return them as 후속 이슈 후보.
-3. Create the PR with `pull_request_template.md` sections: 요약 / 관련 이슈 (`Closes #N`) / 변경 사항 / 검증 (commands actually run and their result) / 실행 검증 (the verify report as is) / 가정 (or "없음") / 남은 작업 (follow-up links or "없음") / 스크린샷.
+3. Create the PR with `pull_request_template.md` sections: 요약 / 관련 이슈 (`Closes #N`) / 변경 사항 / 검증 (commands actually run and their result) / 별도 리뷰 (result, rounds, fixed 차단 findings, open findings) / 실행 검증 (the verify report as is) / 가정 (or "없음") / 남은 작업 (follow-up links or "없음") / 스크린샷.
    - Title = the main commit subject.
 4. Merge gate — all MUST hold for automatic merge:
-   - The 실행 검증 is `통과` or `해당 없음`, recorded for the exact commit that is the PR head. After a later commit that changed only docs, comments, tests, or CI, record `해당 없음` for it (verify skill section 1). `pr.sh merge` in step 5 checks this.
+   - The 별도 리뷰 is `통과` for the change at the PR head, or `해당 없음` (documents only).
+   - `pr.sh comments <M>` lists nothing. Handle what it lists with [references/review.md](references/review.md) section 3.
+   - The 실행 검증 is `통과` or `해당 없음`, recorded for the exact commit that is the PR head. After a later commit that changed only docs, comments, tests, or CI, record `해당 없음` for it (verify skill section 1).
    - `github.autoMerge` is `true`.
    - Branch protection on the default branch lists every `github.requiredChecks` entry as a required status check.
-   If the 실행 검증 condition fails: leave the PR open, report the reason and the steps to check by hand, and stop. Merge only when a new run passes, or when the user, knowing the result, tells you to merge this PR. Parallel mode (worker): report `failed`.
+   `pr.sh merge` in step 5 checks the first three.
+   If the 별도 리뷰, comments, or 실행 검증 condition fails: leave the PR open, report the reason and the steps to check by hand, and stop. Merge only when a new run passes, or when the user, knowing the result, tells you to merge this PR. Parallel mode (worker): report `failed`.
    If another condition fails, do not auto-merge: tell the user which condition failed and ask "PR #M을 squash merge할까요?".
    Exception — protection unavailable: if the protection API returns the plan-limit 403 (or `github.branchProtection: unavailable` is set), replace the branch protection condition with the local check gate: run `gh pr checks <M> --watch`, then `gh pr checks <M> --json name,bucket`. Every `github.requiredChecks` entry MUST appear with `bucket` = `pass`. Any entry missing, failing, or cancelled → no merge (go to step 6, or ask the user if the check never ran). Any other 403/401/404 or network error is not this exception: stop and ask.
-5. Merge: `bash <this skill dir>/scripts/pr.sh merge <M> auto`. It refuses a head without a passing 실행 검증; MUST NOT work around it with `gh pr merge`, except when the user tells you to merge after seeing the result. In a repo without the verify skill, a diff that cannot change a running app adds `--not-runnable "<reason>"`. `auto` waits for required checks; GitHub merges when they pass.
+5. Merge: `bash <this skill dir>/scripts/pr.sh merge <M> auto`. It refuses a head without a passing 별도 리뷰 and 실행 검증, or with open comments; MUST NOT work around it with `gh pr merge`, except when the user tells you to merge after seeing the result. In a repo without the verify skill, a diff that cannot change a running app adds `--not-runnable "<reason>"`. `auto` waits for required checks; GitHub merges when they pass. While you wait, look at `pr.sh comments <M>` whenever you check the PR: when something new is there, first run `gh pr merge <M> --disable-auto`, then handle it.
    Local check gate: merge only after it passes, with `bash <this skill dir>/scripts/pr.sh merge <M> now`, on the commit the checks ran on, so a push after the checks cannot slip in.
-6. CI fails → read `gh run view <id> --log-failed`, fix on the same branch, commit, run the 실행 검증 again on the new commit, push with `pr.sh push`, update the report in the PR body, and repeat steps 4–5 to turn auto-merge on again. The same applies after merging the default branch into the PR. MUST NOT bypass checks or merge with failing checks.
+6. CI fails → read `gh run view <id> --log-failed`, fix on the same branch, commit, run the 별도 리뷰 and the 실행 검증 again on the new commit, push with `pr.sh push`, update the report in the PR body, and repeat steps 4–5 to turn auto-merge on again. The same applies after merging the default branch into the PR; when that merge does not touch the change itself, `review.sh gate` still passes and only the 실행 검증 is repeated. MUST NOT bypass checks or merge with failing checks.
 7. After merge: `git switch <default> && git pull`, delete the local branch, confirm issue `N` is closed.
    - Parallel mode (worker): skip this step; the orchestrator cleans up (section 6).
 
@@ -158,7 +162,8 @@ Run on the issue branch.
 | Create issues, labels, protection rules without the user's yes | Outward-facing writes |
 | Merge with failing or missing required checks | Breaks the auto-merge safety contract |
 | Run parallel mode without the section 4-4 merge gate (auto-merge or local check gate) | Waves depend on automatic merge |
-| Merge automatically with 실행 검증 `실패` or `미실행`, or report `통과` for something you did not run | Nobody looks at the app after an automatic merge |
+| Review your own change as the 별도 리뷰, or record its result yourself | The author misses the same thing twice |
+| Merge automatically with 별도 리뷰 `차단` or `미실행`, 실행 검증 `실패` or `미실행`, or report `통과` for something you did not run | Nobody looks at the app after an automatic merge |
 | Ask for or print tokens | Secrets stay out of chat |
 
 ## 6. `/railcat:work all` — parallel implementation
@@ -175,13 +180,14 @@ Run from the main checkout. Choose the execution mode matching the current runti
 1. Preconditions — stop with the reason when one fails:
    - The section 4-4 merge gate holds: auto-merge with protection, or the local check gate when protection is unavailable (`github.branchProtection: unavailable`). Without either, waves cannot advance; point to section 1 steps 4–5, or to `/railcat:work #N` one at a time.
    - `.claude/skills/verify/SKILL.md` exists, and what it needs is available here (e.g. Docker is running, the Playwright browser is installed, a desktop window can be operated). Check this now, because workers cannot ask. Skill missing → offer to create it first (section 4-1). Something else missing → tell the user which issues will stop at `미실행` with their PR open, and continue only on yes.
+   - Workers can start another agent for the 별도 리뷰 (Tier 0–2 runtimes with nested agents). If not, tell the user that every PR will stop open for their review, and continue only on yes.
    - The main checkout has no uncommitted changes.
 2. Collect open task issues (`gh issue list --state open`; tasks only, not epics) and each one's 의존 이슈. An issue is ready when every 의존 이슈 is closed. Leave out issues whose body says `사용자 승인 필요: 병렬 실행 제외` and everything that depends on them; list them in the plan and the report as work for `/railcat:work #N`.
-3. Show a wave plan table (wave, issue, title, depends-on) and ask once: "N개 이슈를 병렬로 구현하고, 실행 검증과 CI를 통과하면 자동 머지할까요? (동시 최대 P개)". P = `github.parallel`. Start nothing before yes.
+3. Show a wave plan table (wave, issue, title, depends-on) and ask once: "N개 이슈를 병렬로 구현하고, 별도 리뷰, 실행 검증, CI를 통과하면 자동 머지할까요? (동시 최대 P개)". P = `github.parallel`. Start nothing before yes.
 4. Launch ready issues using the highest available tier above (at most `P` concurrently for Tiers 0–2; 1 at a time for Tier 3). Queue the rest.
 5. When a worker (or sequential issue) returns — Tier 0: when a session's turn-end note arrives, treat the note as a hint only and take the status from `gh pr view <M> --json state` (`MERGED` → `merged`). If notes stop arriving after many automatic continuations, report the running sessions and ask the user to say "계속":
    - `merged` → note the worktree's branches, `git worktree remove <worktree>`, delete those local branches (`git branch -D`), `git pull` in the main checkout, then launch newly ready issues into free slots.
-   - `failed` → mark the issue and every issue that depends on it, directly or transitively, as `blocked`. Keep its worktree. Independent issues continue. When only the 실행 검증 is missing, list the open PR and what to check by hand; once the user has checked and merged it, dependent issues are ready again.
+   - `failed` → mark the issue and every issue that depends on it, directly or transitively, as `blocked`. Keep its worktree. Independent issues continue. When only the 별도 리뷰, an answer to a comment, or the 실행 검증 is missing, list the open PR and what to check by hand; once the user has checked and merged it, dependent issues are ready again.
    - `pending` → check `gh pr view <M> --json state` later; treat it as `merged` once merged.
 6. When no worker is running and no issue is ready: collect every 후속 이슈 후보, show them, and create them via section 4-2 only on yes. New follow-up issues are not started automatically; list them in the report.
 7. Report a table: issue, status (`merged` / `blocked` / `pending`), PR, reason. Point to `/railcat:work #N` for blocked issues; their worktrees are kept.

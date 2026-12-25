@@ -10,6 +10,9 @@
 // `subs` are the lists inside $(...), `...` and <(...). `stdin` is here-document/here-string text.
 
 const SUB_PLACEHOLDER = "$()";
+// Only these separate words; NBSP, VT and FF are ordinary characters to the shell
+const BLANKS = " \t\r";
+const WORD_END = new Set([...BLANKS, ..."\n;&|()<>"]);
 
 class Parser {
   constructor(src) {
@@ -55,7 +58,7 @@ class Parser {
         // A newline right after && || | continues the same and-or list
         const continues = isEmpty(command) && (pipeline.length > 0 || op !== null);
         if (!continues) endAndOr();
-      } else if (c === " " || c === "\t" || c === "\r") {
+      } else if (BLANKS.includes(c)) {
         this.pos += 1;
       } else if (this.startsWith("\\\n")) {
         this.pos += 2;
@@ -85,7 +88,13 @@ class Parser {
         endAndOr();
         if (nested) return list;
       } else if (!this.readRedirection(command)) {
+        const start = this.pos;
         command.words.push(this.readWord(command));
+        if (this.pos === start) {
+          // Never expected, but a stalled hook would let the command through
+          this.incomplete = true;
+          this.pos += 1;
+        }
       }
     }
     if (nested || this.pendingHeredocs.length > 0) this.incomplete = true;
@@ -202,7 +211,7 @@ class Parser {
         dynamic = true;
         continue;
       }
-      if (/[\s;&|()<>]/.test(c)) break;
+      if (WORD_END.has(c)) break;
       if (c === "\\") {
         if (this.src[this.pos + 1] !== "\n") text += this.src[this.pos + 1] ?? "";
         this.pos += 2;

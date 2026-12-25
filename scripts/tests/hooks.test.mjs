@@ -20,6 +20,7 @@ function runGuard(payload, cwd) {
     input,
     cwd,
     encoding: "utf8",
+    timeout: 10_000,
   });
 }
 
@@ -120,6 +121,19 @@ describe("guard-bash.mjs", () => {
       check(2, "main", "git checkout docs && git commit -m x");
       check(2, "main", 'git switch "$BRANCH" && git commit -m x');
 
+      // checkout forms that only edit files
+      check(2, "main", "git checkout -p feat/1-x && git commit -m x");
+      check(2, "main", "git checkout --patch feat/1-x && git commit -m x");
+      check(2, "main", "git checkout --patc feat/1-x && git commit -m x");
+      check(2, "main", "git checkout --pathspec-from-file=list feat/1-x && git commit -m x");
+      check(0, "main", "git checkout feat/1-x && git commit -m x");
+
+      // Unusual whitespace is part of a word and must not stall the parser
+      for (const space of ["\u00a0", "\v", "\f", "\u3000"]) {
+        check(0, "main", `echo${space}ok ${space} done`);
+        check(2, "main", `echo a${space}b; git commit -m x`);
+      }
+
       // Quoted text and other commands' arguments are not commands
       check(0, "main", 'grep "git commit" docs');
       check(0, "main", "echo git push origin main");
@@ -156,6 +170,14 @@ describe("guard-bash.mjs", () => {
       assert.equal(status(`cd "${wt}" && git commit -m x`, repo), 0);
       assert.equal(status(`cd ${repo} && git commit -m x`, wt), 2);
       assert.equal(status(`(cd ${wt}); git commit -m x`, repo), 2);
+      assert.equal(status(`cd ${wt} | cat; git commit -m x`, repo), 2);
+      assert.equal(status(`cd ${wt} | cat && git commit -m x`, repo), 2);
+      assert.equal(status(`cd ${wt} & git commit -m x`, repo), 2);
+      assert.equal(status(`if false; then cd ${wt}; fi\ngit commit -m x`, repo), 2);
+      assert.equal(status(`cd ${wt}; git commit -m x`, repo), 2);
+      assert.equal(status(`cd ${wt} || git commit -m x`, repo), 2);
+      assert.equal(status(`cd ${wt} && cd - && git commit -m x`, repo), 2);
+      assert.equal(status(`cd ${wt} && git add . && git commit -m x`, repo), 0);
       assert.equal(status(`git -C ${wt} switch -c feat/4-w && git commit -m x`, repo), 2);
     } finally {
       fs.rmSync(wtParent, { recursive: true, force: true });

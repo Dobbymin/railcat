@@ -47,6 +47,7 @@ function splitAtQuotes(text) {
 
 class Blocked extends Error {}
 
+const MAX_WORLDS = 500;
 const DEFAULT_BRANCHES = new Set(["main", "master"]);
 const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
 // Commands that run the command given in their arguments
@@ -107,16 +108,20 @@ function parseArgs(words, spec) {
   }
   const has = (...names) => options.some(({ name }) => names.includes(name));
   const valueOf = (...names) => options.findLast(({ name }) => names.includes(name))?.value ?? null;
-  return { has, valueOf, positionals, afterDashes: words.slice(i + 1) };
+  return { options, has, valueOf, positionals, afterDashes: words.slice(i + 1) };
 }
 
 /**
  * Walks the parsed command in order and throws Blocked at the first forbidden one.
  *
  * Nothing is executed, so whether `git switch` succeeds is unknown. Every step therefore maps a
- * "world" { cwd, branches } to the worlds it may leave behind on success (ok) and on failure
+ * "world" (working directory and branches) to the worlds it may leave behind on success (ok) and on failure
  * (fail). `&&` continues from ok, `||` from fail, `;` from both; a commit or push is blocked when
  * any world that reaches it is on the default branch.
+ *
+ * The world where a `cd` or switch failed equals the one where it never ran, so skipped `if`
+ * bodies, background jobs and `cd x | y` (which leaves the parent shell in place) need no
+ * modelling of their own: everything after them starts from both.
  */
 class Guard {
   constructor() {
@@ -150,6 +155,8 @@ class Guard {
     let result = { ok: worlds, fail: [] };
     for (const command of pipeline) {
       const starts = union(result.ok, result.fail);
+      // Independent switches multiply; a hook that times out would let the command through
+      if (starts.length > MAX_WORLDS) throw new Blocked("명령이 너무 복잡해 판정할 수 없습니다. 나눠서 실행하세요.");
       result = merge(starts.map((world) => this.runCommand(command, world)));
     }
     if (pipeline.length === 1) return result;
@@ -161,7 +168,8 @@ class Guard {
   // A subshell can switch the branch for everyone, but its `cd` ends with it
   runSubshell(list, world) {
     const { ok, fail } = this.runList(list, [world]);
-    const restore = (worlds) => union(worlds.map((w) => ({ ...w, cwd: world.cwd })), []);
+    const { cwd, previousCwd, cdFailed } = world;
+    const restore = (worlds) => union(worlds.map((w) => ({ ...w, cwd, previousCwd, cdFailed })), []);
     return { ok: restore(ok), fail: restore(fail) };
   }
 
@@ -232,10 +240,12 @@ class Guard {
     return unchanged(world);
   }
 
+  // An unresolvable target (a variable, a directory created earlier in the command) stays put
   runCd(args, world) {
-    const target = args.find(({ text }) => !text.startsWith("-"));
-    const cwd = target ? resolveDirectory(target.text, world.cwd) : null;
-    return cwd ? { ok: [{ ...world, cwd }], fail: [] } : unchanged(world);
+    const target = args.find(({ text }) => text === "-" || !text.startsWith("-"))?.text;
+    const cwd = target === "-" ? world.previousCwd : target && resolveDirectory(target, world.cwd);
+    if (!cwd) return unchanged(world);
+    return { ok: [{ ...world, cwd, previousCwd: world.cwd, cdFailed: false }], fail: [{ ...world, cdFailed: true }] };
   }
 
   runGitCommand(args, world) {
@@ -269,6 +279,8 @@ class Guard {
       previous: null,
       switchFailed: false,
     };
+
+    repo.uncertain = world.cdFailed || repo.state.switchFailed;
 
     if (subcommand === "commit") checkCommit(repo);
     if (subcommand === "push") checkPush(parsed, repo);
@@ -308,17 +320,17 @@ function resolveDirectory(target, cwd) {
   return fs.existsSync(resolved) && fs.statSync(resolved).isDirectory() ? resolved : null;
 }
 
-function checkCommit({ git, state }) {
+function checkCommit({ git, state, uncertain }) {
   if (!DEFAULT_BRANCHES.has(state.branch)) return;
   // First commit in an empty repo is the only allowed default-branch commit
   if (git(["rev-parse", "--verify", "-q", "HEAD"]) === null) return;
-  if (state.switchFailed) {
-    throw new Blocked("앞의 브랜치 전환이 실패하면 main에 commit됩니다. 전환과 commit을 && 로 이으세요.");
+  if (uncertain) {
+    throw new Blocked("앞의 브랜치 전환이나 cd가 실패하면 main에 commit됩니다. commit까지 && 로 이으세요.");
   }
   throw new Blocked("main 브랜치에서 commit 금지. /railcat:work 로 이슈 브랜치를 만드세요.");
 }
 
-function checkPush(parsed, { git, state }) {
+function checkPush(parsed, { git, state, uncertain }) {
   const refspecs = [...parsed.positionals, ...parsed.afterDashes].slice(1).map(({ text }) => text);
   const pushesToDefault = refspecs.some((refspec) => {
     const target = refspec.replace(/^\+/, "").split(":").at(-1).replace(/^(refs\/)?heads\//, "");
@@ -335,8 +347,8 @@ function checkPush(parsed, { git, state }) {
     git(["rev-list", "--count", "HEAD"]) === "1" && git(["for-each-ref", "refs/remotes/origin"]) === "";
   if (firstPush) return;
   if (pushesToDefault) throw new Blocked("main 직접 push 금지. 이슈 브랜치와 PR을 사용하세요.");
-  if (state.switchFailed) {
-    throw new Blocked("앞의 브랜치 전환이 실패하면 main에서 push됩니다. 전환과 push를 && 로 이으세요.");
+  if (uncertain) {
+    throw new Blocked("앞의 브랜치 전환이나 cd가 실패하면 main에서 push됩니다. push까지 && 로 이으세요.");
   }
   throw new Blocked("main 브랜치에서 push 금지. /railcat:work 로 이슈 브랜치를 만드세요.");
 }
@@ -355,6 +367,10 @@ function switchBranch(subcommand, parsed, repo, world) {
 
 // Branch that `git switch`/`git checkout` moves to ("" when detached), or null when it stays.
 function switchTarget(subcommand, parsed, { git, state }) {
+  // --patch and --pathspec-from-file (and their prefixes) edit files and leave HEAD alone
+  if (subcommand === "checkout" && parsed.options.some(({ name }) => name === "-p" || name.startsWith("--pat"))) {
+    return null;
+  }
   const created = parsed.valueOf("-c", "-C", "-b", "-B", "--create", "--force-create", "--orphan");
   if (created) return { name: created.text, dynamic: created.dynamic };
 
@@ -398,7 +414,7 @@ function checkDocker(args) {
 
 export function evaluateGuard({ command, cwd = process.cwd() }) {
   try {
-    new Guard().runScript(String(command ?? ""), [{ cwd, branches: {} }]);
+    new Guard().runScript(String(command ?? ""), [{ cwd, previousCwd: null, cdFailed: false, branches: {} }]);
   } catch (error) {
     if (error instanceof Blocked) return { blocked: true, reason: error.message };
     throw error;

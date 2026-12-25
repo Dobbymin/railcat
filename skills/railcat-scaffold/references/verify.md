@@ -5,16 +5,16 @@ Creates `.claude/skills/verify/SKILL.md` and the guide table in `AGENTS.md`. Use
 ## Create
 
 1. Never overwrite. `.claude/skills/verify/SKILL.md` exists → keep it, compare it with the template, and offer the missing parts.
-2. Copy `templates/project/.claude/skills/verify/SKILL.md` (relative to the railcat-scaffold SKILL.md) to the repo root. One file per repo; add a nested one (`apps/<app>/.claude/skills/verify/SKILL.md`) only when an app cannot be checked together with the others.
+2. Copy the folder `templates/project/.claude/skills/verify/` (`SKILL.md` and `verify.sh`, relative to the railcat-scaffold SKILL.md) to the same path in the repo. One file per repo; add a nested `SKILL.md` (`apps/<app>/.claude/skills/verify/`, using the root `verify.sh`) only when an app cannot be checked together with the others.
 3. Replace each `<!-- FILL -->` comment and its empty table:
    - Repo scaffolded by railcat: take the rows from the tables below.
    - Any other repo: find the commands in `package.json` scripts, `Makefile`, compose files, CI workflows and the README. Ask only what the repo cannot answer (e.g. a test account); MUST NOT write a secret value into the file.
 4. Append `templates/project/AGENTS.guides.md` to the root `AGENTS.md` unless `BEGIN:railcat-guides` is already there. Remove the rows whose file does not exist and will not be created (e.g. `docs/DESIGN.md` in a server-only repo). Make sure `CLAUDE.md` contains `@AGENTS.md`.
-5. Prove it: follow the new skill once from start to stop and correct every command that did not work as written. For the scaffold PR this run is also its 실행 검증. Missing Docker, browser or display → say so now, because it will block automatic merges later.
+5. Commit, then prove it: follow the new skill once from start to stop and correct every command that did not work as written. Fixing the skill afterwards makes a new commit; when only the skill changed, record it with `verify.sh skip`. For the scaffold PR this run is also its 실행 검증. Missing Docker, browser or display → say so now, because it will block automatic merges later.
 
 ## Start commands (railcat stacks)
 
-`<project>` = the root folder name. Run from the repo root; in a single-app repo drop the `cd`. Leave out the processes the repo does not have.
+`<project>` = the root folder name. Run from the repo root; in a single-app repo drop the `cd`. Pass every long-running command to `verify.sh start <name> '<command>'` as one string, environment variables included; the `docker run -d` line runs directly after `verify.sh container <project>-verify-db`. Leave out the processes the repo does not have.
 
 | Process | Start command | Ready when |
 |---|---|---|

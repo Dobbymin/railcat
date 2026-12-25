@@ -10,9 +10,9 @@ Use the `railcat-github` skill in **parallel mode**: section 0, every step of se
 
 Run the 실행 검증 (section 4-1) before the first push. When it ends as `실패` or `미실행`, create the PR, do not merge or turn on auto-merge, and report `failed` with that reason. MUST NOT report `통과` for a check you did not do.
 
-Merge as section 4-4/4-5 says: `gh pr merge --squash --auto` when protection exists, or the local check gate (merge with `--match-head-commit` after checks pass) when protection is unavailable (private repo on a free plan, personal or organization). Never pass `--auto` in the local-gate case: GitHub rejects it with "Auto merge is not allowed for this repository". Then wait until the PR is merged, for at most 30 minutes; after every push in the local-gate case, run the gate again:
-- Required checks fail → fix on the same branch, verify again when the fix can change the running app, then push (section 4-6).
-- PR is behind or conflicts with the default branch → `git fetch origin && git merge origin/<default> -m "chore: <default> 병합 (#N)"`, resolve, re-run the project's checks and the 실행 검증, push. MUST NOT rebase or force push.
+Merge as section 4-4/4-5 says: `scripts/pr.sh merge <M> auto` when protection exists, or the local check gate (`scripts/pr.sh merge <M> now` after checks pass) when protection is unavailable (private repo on a free plan, personal or organization). Never use `auto` in the local-gate case: GitHub rejects it with "Auto merge is not allowed for this repository". Then wait until the PR is merged, for at most 30 minutes; push only with `scripts/pr.sh push`, which turns auto-merge off, so after every push repeat the 실행 검증 result check and the merge step:
+- Required checks fail → fix on the same branch, commit, verify again, push, merge step again (section 4-6).
+- PR is behind or conflicts with the default branch → `git fetch origin && git merge origin/<default> -m "chore: <default> 병합 (#N)"`, resolve, re-run the project's checks and the 실행 검증, push, merge step again. MUST NOT rebase or force push.
 - A conflict you cannot resolve with confidence, or checks you cannot fix → stop and report `failed`.
 
 Final message, in Korean, exactly these fields:

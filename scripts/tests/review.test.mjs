@@ -179,6 +179,7 @@ describe("PR comments before the merge", () => {
 for last; do :; done
 case "$*" in
   "api graphql "*reviewThreads*) jq -r "$last" "${data}";;
+  "api graphql "*isMergeQueueEnabled*) cat "${root}/queue" 2>/dev/null || echo false;;
   "api repos/{owner}/{repo}/collaborators/owner/permission"*) echo admin;;
   "api repos/{owner}/{repo}/collaborators/reader/permission"*) echo read;;
   "api repos/{owner}/{repo}/collaborators/down/permission"*) echo "HTTP 500" >&2; exit 1;;
@@ -190,9 +191,10 @@ case "$*" in
     printf 'check\\ttest\\t%s\\n' "$(cat "${root}/bucket" 2>/dev/null || echo pass)";;
   "api graphql "*) printf '%s\\n' "$*" >> "${root}/mutations";;
   "pr comment "*) cat >> "${root}/posted";;
-  "api -X PUT repos/{owner}/{repo}/pulls/7/merge "*)
-    [ ! -f "${root}/no-merge" ] || { echo "HTTP 405" >&2; exit 1; }
-    case "$*" in *"sha=$(git rev-parse HEAD)"*) ;; *) exit 1;; esac
+  "pr merge "*--delete-branch*|"pr merge "*--admin*|"pr merge "*--auto*) echo "wrong flag" >&2; exit 1;;
+  "pr merge "*)
+    case "$(cat "${root}/no-merge" 2>/dev/null)" in behind) echo "is not mergeable" >&2; exit 1;; later) exit 0;; esac
+    case "$*" in *"--match-head-commit $(git rev-parse HEAD)"*) ;; *) exit 1;; esac
     echo merged >> "${root}/merged";;
 esac
 `,
@@ -325,8 +327,13 @@ esac
       serve();
       const branch = ctx.git("branch", "--show-current").trim();
       ctx.git("push", "-q", "origin", "HEAD");
-      fs.writeFileSync(file("no-merge"), ""); // e.g. the repository uses a merge queue
-      refused(merge(), /405/);
+      fs.writeFileSync(file("queue"), "true");
+      refused(merge(), /merge queue/);
+      fs.rmSync(file("queue"));
+      fs.writeFileSync(file("no-merge"), "behind"); // gh refuses: branch protection is not satisfied
+      refused(merge(), /not mergeable/);
+      fs.writeFileSync(file("no-merge"), "later"); // gh exits with 0 without merging
+      refused(merge(), /not merged yet/);
       assert.notEqual(ctx.git("ls-remote", "origin", branch).trim(), "", "the branch of an open PR stays");
       fs.rmSync(file("no-merge"));
       ok(merge());

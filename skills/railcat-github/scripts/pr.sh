@@ -140,16 +140,21 @@ case ${1:-} in
 $left"
     }
     pr_head_is_ours "$pr"
-    # an earlier run may have been cut off after the merge
-    if [ "$(gh pr view "$pr" --json state --jq .state)" = MERGED ]; then
+    merged() { [ "$(gh pr view "$pr" --json state --jq .state)" = MERGED ]; }
+    if merged; then # an earlier run was cut off after the merge
       echo "PR $pr is already merged"
     else
       gates # do not wait for CI when something is missing already
       wait_for_checks "$pr" "$@"
       gates # again: comments and commits may have arrived meanwhile
-      # not `gh pr merge`: with a merge queue it only queues the PR and exits with 0, and in a worktree --delete-branch
-      # fails after the merge. The API merges this commit now or fails.
-      gh api -X PUT "repos/{owner}/{repo}/pulls/$pr/merge" -f merge_method=squash -f sha="$head" --jq .message
+      # a queue merges later, over comments that arrive meanwhile
+      queue=$(gh api graphql -F owner='{owner}' -F name='{repo}' -F number="$pr" --jq .data.repository.pullRequest.isMergeQueueEnabled \
+        -f query='query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){isMergeQueueEnabled}}}')
+      [ "$queue" = false ] || die "the default branch uses a merge queue: PR $pr stays open, ask the user"
+      # not the REST merge: for an admin it ignores branch protection, while gh refuses a PR that is behind or blocked.
+      # not --delete-branch: in a worktree gh then fails after the merge, because it cannot switch to the default branch.
+      gh pr merge "$pr" --squash --match-head-commit "$head"
+      merged || die "PR $pr is not merged yet: look at it on GitHub, its branch is kept"
     fi
     git push --quiet origin --delete "$branch" 2>/dev/null || echo "merged; remote branch $branch is already gone or could not be deleted" >&2 ;;
   comments)

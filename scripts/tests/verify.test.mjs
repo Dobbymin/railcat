@@ -134,12 +134,14 @@ describe("verify skill and principle documents", () => {
 pushed=$(git ls-remote origin refs/heads/feat/1-a | cut -f1)
 echo "$pushed $*" >> "${calls}"
 case "$*" in
+  "api graphql "*isMergeQueueEnabled*) echo false;;
   "api graphql "*) ;; # no comments
   "pr list "*) [ -f "${armed}" ] && echo 7; exit 0;;
+  "pr view "*state*) [ -f "${mergedFile}" ] && echo MERGED; exit 0;;
   "pr view "*) echo "$pushed";;
   *--disable-auto) rm "${armed}";;
   "pr checks "*) printf 'check\\ttest\\tpass\\n';;
-  "api -X PUT "*/merge*) touch "${mergedFile}";;
+  "pr merge "*) touch "${mergedFile}";;
 esac
 `,
         { mode: 0o755 }

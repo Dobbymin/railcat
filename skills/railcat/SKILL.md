@@ -36,6 +36,7 @@ Rules:
 | User intent / command | Sub-skill | Target section |
 |---|---|---|
 | Idea, PRD, MVP (`/railcat:idea`, `/railcat:prd`, `/railcat:mvp`) | `railcat-docs` | Stage A / B, B-2 / C |
+| Write or edit any other document (README, guide, proposal, spec) | `railcat-docs` | Stage D |
 | Create issues (`/railcat:issues`) | `railcat-github` | Sections 0, 1, 2 |
 | Work on issue `#N` (`/railcat:work #N`) | `railcat-github` | Sections 0, 3 |
 | Work all open issues (`/railcat:work all`) | `railcat-github` | Sections 0, 6 |

@@ -18,11 +18,26 @@ describe("e2e-local.mjs", () => {
     }
   });
 
-  it("rejects an unknown or missing --only value", () => {
-    for (const args of [["--only", "axum,nope"], ["--only"]]) {
-      const { status, stderr } = run(...args);
-      assert.equal(status, 1);
-      assert.match(stderr, /Unknown --only value/);
+  it("selects only the requested projects in both --only forms", () => {
+    const keys = (...args) => run("--list", ...args).stdout.trim().split("\n").map((line) => line.split("\t")[0]);
+    assert.deepEqual(keys("--only=axum"), ["axum"]);
+    assert.deepEqual(keys("--only", "gpui,axum"), ["axum", "gpui"]);
+  });
+
+  it("stops on bad arguments instead of running every project", () => {
+    for (const args of [
+      ["--only", "axum,nope"],
+      ["--only=nope"],
+      ["--only="],
+      ["--only"],
+      ["--only", "axum", "--only", "gpui"],
+      ["--onyl", "axum"],
+      ["axum"],
+    ]) {
+      const { status, stdout, stderr } = run(...args);
+      assert.equal(status, 1, args.join(" "));
+      assert.match(stderr, /Usage:/, args.join(" "));
+      assert.equal(stdout, "", args.join(" "));
     }
   });
 

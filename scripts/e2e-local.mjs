@@ -12,10 +12,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { CHECKS, SCAFFOLD_DIR, argValue, assertFrontendBoundary, runJsChecks, runRaw } from "./e2e/common.mjs";
+import { parseArgs } from "node:util";
+import { CHECKS, SCAFFOLD_DIR, assertFrontendBoundary, runJsChecks, runRaw } from "./e2e/common.mjs";
 
 const JS = ["bun", "node", "npm"];
-const RUST = ["cargo", "rustup"];
+const RUST = ["cargo", "rustc", "rustup"];
 // Linux only, as in ci.yml: pkg-config names of the system libraries the desktop apps link against
 const TAURI_LIBS = ["webkit2gtk-4.1", "librsvg-2.0"];
 const GPUI_LIBS = ["fontconfig", "wayland-client", "xkbcommon-x11", "x11-xcb"];
@@ -36,22 +37,29 @@ const PROJECTS = [
   { key: "gpui-axum", scaffold: ["scaffold-gpui.sh", ".", "axum"], tools: RUST, libs: GPUI_LIBS },
 ];
 
-function selectProjects() {
-  if (!process.argv.includes("--only")) return PROJECTS;
-  const keys = (argValue("--only") ?? "").split(",");
-  const unknown = keys.filter((key) => !PROJECTS.some((p) => p.key === key));
-  if (unknown.length > 0) {
-    console.error(`Unknown --only value "${unknown.join(",")}". Expected: ${PROJECTS.map((p) => p.key).join(", ")}`);
+/** Strict: a typo must stop here, not fall back to running every project. */
+function parseOptions() {
+  try {
+    const { values } = parseArgs({ options: { list: { type: "boolean" }, only: { type: "string", multiple: true } } });
+    if (!values.only) return { list: values.list, projects: PROJECTS };
+    if (values.only.length > 1) throw new Error("--only given more than once: separate keys with commas");
+    const keys = values.only[0].split(",");
+    const unknown = keys.filter((key) => !PROJECTS.some((p) => p.key === key));
+    if (unknown.length > 0) {
+      throw new Error(`Unknown --only value "${unknown.join(",")}". Expected: ${PROJECTS.map((p) => p.key).join(", ")}`);
+    }
+    return { list: values.list, projects: PROJECTS.filter((p) => keys.includes(p.key)) };
+  } catch (err) {
+    console.error(`${err.message}\nUsage: node scripts/e2e-local.mjs [--list] [--only <key>[,<key>...]]`);
     process.exit(1);
   }
-  return PROJECTS.filter((p) => keys.includes(p.key));
 }
 
 /** Fails before the first scaffold instead of skipping a project silently. */
 function preflight(projects) {
   const missing = new Set();
   for (const { tools, libs = [] } of projects) {
-    for (const tool of tools) if (runRaw(tool, ["--version"]).error) missing.add(tool);
+    for (const tool of ["git", "bash", ...tools]) if (runRaw(tool, ["--version"]).status !== 0) missing.add(tool);
     if (process.platform !== "linux") continue;
     for (const lib of libs) if (runRaw("pkg-config", ["--exists", lib]).status !== 0) missing.add(`${lib} (pkg-config)`);
   }
@@ -98,12 +106,12 @@ function verifyProject({ key, scaffold: [script, ...scaffoldArgs], fe }, workDir
   }
 }
 
-if (process.argv.includes("--list")) {
-  for (const { key, scaffold } of PROJECTS) console.log(`${key}\t${scaffold.join(" ")}`);
+const { list, projects } = parseOptions();
+if (list) {
+  for (const { key, scaffold } of projects) console.log(`${key}\t${scaffold.join(" ")}`);
   process.exit(0);
 }
 
-const projects = selectProjects();
 preflight(projects);
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-e2e-local-"));

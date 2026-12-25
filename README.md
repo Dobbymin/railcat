@@ -93,9 +93,9 @@ Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 
 ### 문서 작성 방식
 
-모든 문서는 Anthropic의 [`doc-coauthoring`](https://github.com/anthropics/skills/blob/main/skills/doc-coauthoring/SKILL.md) 스킬 절차로 쓰고 고칩니다. 마지막에는 대화 내용을 모르는 서브에이전트가 문서만 읽고 질문에 답하는 독자 테스트를 하고, 답하지 못한 부분을 보완합니다. 오탈자 같은 작은 수정은 바로 고칩니다.
+기획 문서와 README, 가이드 같은 일반 문서는 Anthropic의 [`doc-coauthoring`](https://github.com/anthropics/skills/blob/main/skills/doc-coauthoring/SKILL.md) 스킬 절차로 쓰고 고칩니다. 마지막에는 대화 내용을 모르는 서브에이전트가 문서만 읽고 질문에 답하는 독자 테스트를 하고, 답하지 못한 부분을 보완합니다. 서브에이전트가 없는 런타임에서는 직접 점검으로 대신합니다. 오탈자 같은 작은 수정은 바로 고칩니다.
 
-스킬이 없으면 설치할지 한 번 물어봅니다. 설치하지 않아도 railcat에 포함된 같은 단계의 기본 절차로 진행합니다. 직접 설치하려면 다음 명령을 실행합니다.
+스킬이 없으면 railcat 프로젝트(`.railcat/config.yaml`이 있는 저장소)에서 설치할지 한 번 물어봅니다. 설치하지 않아도 railcat에 포함된 같은 단계의 기본 절차로 진행합니다. 직접 설치하려면 다음 명령을 실행합니다.
 
 ```bash
 npx skills add anthropics/skills --skill doc-coauthoring -g

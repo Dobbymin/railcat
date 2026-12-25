@@ -22,10 +22,9 @@ describe("railcat-docs", () => {
     assert.doesNotMatch(description, /: | #/);
   });
 
-  it("runs the reader test before asking for approval", () => {
-    const gate = skill.slice(skill.indexOf("## 4. Approval gate"));
-    assert.ok(gate.indexOf("reader test") > 0);
-    assert.ok(gate.indexOf("reader test") < gate.indexOf("이 문서를 승인할까요?"));
-    assert.match(coauthoring, /^## 4\. Reader test$/m);
+  it("points to sections of coauthoring.md that exist under the expected title", () => {
+    const heading = (n) => coauthoring.match(new RegExp(`^## ${n}\\. (.*)$`, "m"))?.[1];
+    assert.equal(heading(skill.match(/Run the reader test \(`references\/coauthoring\.md` section (\d)\)/)[1]), "Reader test");
+    assert.equal(heading(skill.match(/A small edit \(`references\/coauthoring\.md` section (\d)\)/)[1]), "Sort the change");
   });
 });

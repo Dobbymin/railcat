@@ -115,6 +115,17 @@ Codex 플러그인도 같은 훅을 쓰지만, `/hooks`에서 신뢰해야 실�
 
 > Hermes Agent, Gemini CLI, 스킬만 설치한 환경처럼 `PreToolUse` 훅이 없는 곳에서는 스킬 규칙(`MUST NOT`)과 `lefthook` git hook이 안전 가드를 보완합니다.
 
+```bash
+npm run check
+```
+
+스캐폴드를 바꿨다면 프로젝트를 실제로 만들고 빌드해 봅니다. GitHub 저장소와 서버는 쓰지 않으며, 패키지는 내려받습니다.
+
+```bash
+npm run test:local -- --list            # 조합 목록 (NestJS, axum, Tauri, GPUI)
+npm run test:local -- --only axum,gpui  # 생략하면 전체 실행
+```
+
 ### 권한 확인 줄이기
 
 `/railcat:work all`처럼 오래 걸리는 작업은 명령마다 확인하는 대신, 각 도구의 자동 검토 기능을 켜 두면 덜 멈춥니다. 모든 확인을 끄는 모드(`--dangerously-skip-permissions`, `--yolo` 등)는 권하지 않습니다. railcat은 권한 설정을 직접 바꾸지 않습니다.
@@ -131,17 +142,6 @@ Codex 플러그인도 같은 훅을 쓰지만, `/hooks`에서 신뢰해야 실�
 - Claude Code의 auto mode는 `main` push를 기본으로 허용합니다. railcat 훅은 auto mode에서도 이를 차단합니다.
 - 반대로 사람이 승인하지 않은 PR의 머지는, 사용자가 분명히 허락하지 않으면 막을 수 있습니다. 그래서 `/railcat:work all`은 시작할 때 "사람 리뷰 없이" 머지해도 되는지 묻습니다. 그래도 막히면 우회하지 않고 PR을 열어 둔 채 다시 묻습니다.
 - 막힌 명령은 Claude Code 터미널의 `/permissions` > Recently blocked에서 확인하고 허용할 수 있습니다.
-
-```bash
-npm run check
-```
-
-스캐폴드를 바꿨다면 프로젝트를 실제로 만들고 빌드해 봅니다. GitHub 저장소와 서버는 쓰지 않으며, 패키지는 내려받습니다.
-
-```bash
-npm run test:local -- --list            # 조합 목록 (NestJS, axum, Tauri, GPUI)
-npm run test:local -- --only axum,gpui  # 생략하면 전체 실행
-```
 
 ## Workflow
 

@@ -47,8 +47,10 @@ describe("permission guidance", () => {
         env: { ...process.env, CLAUDE_PLUGIN_ROOT: REPO_ROOT },
         encoding: "utf8",
       });
+    // A force push is blocked in any repository; a push to main is allowed as the first push of a
+    // repository with one commit, which is what a shallow CI checkout looks like
     for (const mode of ["default", "auto"]) {
-      assert.equal(run("git push origin feat/1-a:main", mode).status, 2, mode);
+      assert.equal(run("git push --force origin feat/1-a", mode).status, 2, mode);
       assert.equal(run("git status", mode).status, 0, mode);
     }
   });

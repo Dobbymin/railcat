@@ -120,6 +120,12 @@ for (const rel of scriptFiles) {
   }
 }
 
+// Sourced by the scaffold scripts, so it needs no executable bit
+const scaffoldLib = "skills/railcat-scaffold/scripts/lib.sh";
+if (!fs.existsSync(path.join(REPO_ROOT, scaffoldLib))) {
+  fail(`Missing script: ${scaffoldLib}`);
+}
+
 // 5. Hooks validation
 const claudeHooks = readJson("hooks/hooks.json");
 if (claudeHooks) {

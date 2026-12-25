@@ -11,46 +11,28 @@ case $server in
   *) echo "server must be none|axum" >&2; exit 1 ;;
 esac
 D="$(cd "$(dirname "$0")" && pwd)"
+. "$D/lib.sh"
 T="$(cd "$D/../templates" && pwd)"
 # checked before the tools and before anything is written
-if [ -d "$target" ] && [ -n "$(ls -A "$target" | grep -vE '^(\.git|\.github|\.railcat|docs|README\.md|LICENSE|AGENTS\.md|CLAUDE\.md|\.gitignore)$' || true)" ]; then
-  echo "target is not empty: $target" >&2; exit 1
-fi
+require_empty_target "$target"
 for tool in bun node npm cargo rustc; do
   command -v "$tool" >/dev/null || { echo "$tool not found" >&2; exit 1; }
 done
 mkdir -p "$target"; target="$(cd "$target" && pwd)"
 cd "$target"
-project=$(basename "$target" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9-\n' '-')
+project=$(project_name "$target")
 
 if [ "$server" = none ]; then
 # 1. Cargo workspace base (needs the still-empty target)
 RAILCAT_MONOREPO=1 bash "$D/scaffold-rust.sh" .
 
 # 2. JS root
-cp "$T/monorepo/turbo.json" .
-cat "$T/monorepo/.gitignore" >> .gitignore
-[ -f package.json ] || echo '{}' > package.json
-npm pkg set name="$project" type=module packageManager="bun@$(bun -v)" \
-  scripts.build="turbo run build" scripts.lint="turbo run lint" scripts.typecheck="turbo run typecheck" \
-  scripts.test="turbo run test" scripts.e2e="turbo run e2e" scripts.e2e:install="turbo run e2e:install" \
-  scripts.dev="tauri dev" scripts.tauri="tauri" scripts.format="turbo run format" \
-  scripts.prepare="lefthook install || echo lefthook-not-installed"
-npm pkg set private=true workspaces='["apps/*"]' \
-  trustedDependencies='["esbuild","sharp","unrs-resolver","lefthook"]' --json
-bun add -d turbo lefthook
-lts=$(curl -fsSL https://nodejs.org/dist/index.json 2>/dev/null | python3 -c 'import json,sys; print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]).lstrip("v").split(".")[0])' 2>/dev/null) || lts=$(node -p 'process.versions.node.split(".")[0]')
-echo "$lts" > .nvmrc
+write_monorepo_root "$T" "$project" '["apps/*"]' '["esbuild","sharp","unrs-resolver","lefthook"]' \
+  scripts.dev="tauri dev" scripts.tauri="tauri"
 
 # 3. UI
 RAILCAT_MONOREPO=1 bash "$D/scaffold-frontend.sh" vite "$structure" apps/frontend
-for job in 'oxlint|*.{js,jsx,ts,tsx}|bunx --no-install oxlint --max-warnings=0 {staged_files}' \
-  'prettier|*.{js,jsx,ts,tsx,json,css,md}|bunx --no-install prettier --write {staged_files}' \
-  'typecheck|*.{ts,tsx}|bun run typecheck'; do
-  IFS='|' read -r name glob run <<< "$job"
-  printf '    - name: frontend-%s\n      root: apps/frontend/\n      glob: "%s"\n      run: %s\n' "$name" "$glob" "$run" >> lefthook.yml
-  if [ "$name" = prettier ]; then printf '      stage_fixed: true\n' >> lefthook.yml; fi
-done
+frontend_hook_jobs >> lefthook.yml
 
 else
 # 1-3. Rust base, apps/backend, JS root and apps/frontend
@@ -125,7 +107,5 @@ bun install
 cargo fmt --all
 UPDATE_BINDINGS=1 cargo test -p desktop bindings
 (cd apps/frontend && bunx --no-install prettier --write . >/dev/null)
-if git rev-parse --git-dir >/dev/null 2>&1; then
-  bunx --no-install lefthook install || echo "WARN: lefthook hook not installed (core.hooksPath is set). See railcat-scaffold SKILL.md." >&2
-fi
+install_git_hook
 echo "scaffold-tauri: $project ($structure, server=$server) done in $target"

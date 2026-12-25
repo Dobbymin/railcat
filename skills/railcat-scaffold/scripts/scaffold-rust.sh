@@ -2,12 +2,11 @@
 # Usage: scaffold-rust.sh <target-dir>
 # Cargo workspace base shared by the Rust stacks: crates/core, lints, pinned toolchain, checks, git hook. No Node.
 set -euo pipefail
+. "$(dirname "$0")/lib.sh"
 target=$1
 T="$(cd "$(dirname "$0")/../templates/rust" && pwd)"
 mkdir -p "$target"; target="$(cd "$target" && pwd)"
-if [ -n "$(ls -A "$target" | grep -vE '^(\.git|\.github|\.railcat|docs|README\.md|LICENSE|AGENTS\.md|CLAUDE\.md|\.gitignore)$' || true)" ]; then
-  echo "target is not empty: $target" >&2; exit 1
-fi
+require_empty_target "$target"
 doc=docs/conventions/rust.md
 if [ -e "$target/$doc" ] || [ -L "$target/$doc" ] || [ -L "$target/docs" ] || [ -L "$target/docs/conventions" ]; then
   echo "$doc already exists or its path contains a symlink: move it first" >&2; exit 1

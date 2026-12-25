@@ -3,6 +3,7 @@
 # RAILCAT_MONOREPO=1: app only (no lockfile, lefthook, .nvmrc); the monorepo root owns those.
 # Tier 1 frontend: official CLI (shadcn init → Vite/Next + Tailwind v4 + shadcn/ui) + railcat overlay.
 set -euo pipefail
+. "$(dirname "$0")/lib.sh"
 stack=$1 structure=$2 target=$3
 mono=${RAILCAT_MONOREPO:-}
 case $stack in vite|next) ;; *) echo "stack must be vite|next" >&2; exit 1;; esac
@@ -10,9 +11,7 @@ case $structure in four-layer|fsd) ;; *) echo "structure must be four-layer|fsd"
 
 T="$(cd "$(dirname "$0")/../templates/frontend" && pwd)"
 mkdir -p "$target"; target="$(cd "$target" && pwd)"
-if [ -n "$(ls -A "$target" | grep -vE '^(\.git|\.github|\.railcat|docs|README\.md|LICENSE|AGENTS\.md|CLAUDE\.md|\.gitignore)$' || true)" ]; then
-  echo "target is not empty: $target" >&2; exit 1
-fi
+require_empty_target "$target"
 
 # 1. official CLI into a temp dir, then copy without its .git / node_modules
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -74,14 +73,10 @@ fi
 if [ "$stack" = vite ]; then npm pkg set scripts.typecheck="tsc -b"; else npm pkg set scripts.typecheck="tsc --noEmit"; fi
 
 # 5. Node LTS pin, env, ignores
-lts=$(curl -fsSL https://nodejs.org/dist/index.json 2>/dev/null | python3 -c 'import json,sys; print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]).lstrip("v").split(".")[0])' 2>/dev/null) || lts=$(node -p 'process.versions.node.split(".")[0]')
-[ -z "$mono" ] && echo "$lts" > .nvmrc
+[ -z "$mono" ] && write_nvmrc
 printf '\n# railcat\n.env.local\nplaywright-report/\ntest-results/\n' >> .gitignore
 
 [ -z "$mono" ] && bun install
 bunx --no-install prettier --write . >/dev/null
-# prepare does not always run on bun install; install the git hook explicitly
-if [ -z "$mono" ] && git rev-parse --git-dir >/dev/null 2>&1; then
-  bunx --no-install lefthook install || echo "WARN: lefthook hook not installed (core.hooksPath is set). See railcat-scaffold SKILL.md." >&2
-fi
+[ -z "$mono" ] && install_git_hook
 echo "scaffold-frontend: $stack $structure done in $target"

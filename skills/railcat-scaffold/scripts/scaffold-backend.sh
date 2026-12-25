@@ -3,13 +3,12 @@
 # RAILCAT_MONOREPO=1: app only (no lockfile, lefthook, .nvmrc); the monorepo root owns those.
 # Tier 1 backend: official CLI (nest new) + railcat overlay (feature-module, PostgreSQL + Prisma, oxlint boundaries).
 set -euo pipefail
+. "$(dirname "$0")/lib.sh"
 target=$1
 mono=${RAILCAT_MONOREPO:-}
 T="$(cd "$(dirname "$0")/../templates" && pwd)"
 mkdir -p "$target"; target="$(cd "$target" && pwd)"
-if [ -n "$(ls -A "$target" | grep -vE '^(\.git|\.github|\.railcat|docs|README\.md|LICENSE|AGENTS\.md|CLAUDE\.md|\.gitignore)$' || true)" ]; then
-  echo "target is not empty: $target" >&2; exit 1
-fi
+require_empty_target "$target"
 
 # 1. official CLI into a temp dir (ESM + Vitest defaults), copy without .git / node_modules
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -42,14 +41,11 @@ fi
 npm pkg delete scripts.test:e2e scripts.deploy
 
 # 4. Node LTS pin, ignores
-lts=$(curl -fsSL https://nodejs.org/dist/index.json 2>/dev/null | python3 -c 'import json,sys; print(next(r["version"] for r in json.load(sys.stdin) if r["lts"]).lstrip("v").split(".")[0])' 2>/dev/null) || lts=$(node -p 'process.versions.node.split(".")[0]')
-[ -z "$mono" ] && echo "$lts" > .nvmrc
+[ -z "$mono" ] && write_nvmrc
 printf 'node_modules/\ndist/\ncoverage/\n.env\n.env.local\nsrc/core/database/generated/\n*.tsbuildinfo\n' >> .gitignore
 
 [ -z "$mono" ] && bun install
 bunx --no-install prisma generate  # postinstall is skipped when install is a no-op
 bunx --no-install prettier --write . >/dev/null
-if [ -z "$mono" ] && git rev-parse --git-dir >/dev/null 2>&1; then
-  bunx --no-install lefthook install || echo "WARN: lefthook hook not installed (core.hooksPath is set). See railcat-scaffold SKILL.md." >&2
-fi
+[ -z "$mono" ] && install_git_hook
 echo "scaffold-backend: nest done in $target"

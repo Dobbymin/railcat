@@ -138,7 +138,7 @@ case "$*" in
   "pr list "*) [ -f "${armed}" ] && echo 7; exit 0;;
   "pr view "*) echo "$pushed";;
   *--disable-auto) rm "${armed}";;
-  "pr checks "*) printf 'test\\tpass\\n';;
+  "pr checks "*) printf 'check\\ttest\\tpass\\n';;
   "pr merge "*) touch "${mergedFile}";;
 esac
 `,
@@ -159,6 +159,7 @@ esac
       assert.equal(fs.existsSync(mergedFile), true);
       assert.doesNotMatch(fs.readFileSync(calls, "utf8"), /--auto/);
       fs.rmSync(mergedFile);
+      git(repo, "push", "-q", "origin", "HEAD"); // the merge deleted the remote branch
       fs.writeFileSync(armed, ""); // somebody turned auto-merge on in the browser
 
       fs.writeFileSync(path.join(repo, "app.txt"), "worse\n");

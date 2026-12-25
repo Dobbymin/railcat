@@ -58,7 +58,7 @@ open_comments() { # <PR>
         | ([$said[] | who + ": " + .body] | join("\n") | text) as $text
         | (.comments.nodes[] | marked), ($said[] | [$kind, $id, who, .url, $text])),
       (.latestOpinionatedReviews.nodes[] | select(.state == "CHANGES_REQUESTED") | ["changes-requested", .id, who, .url, "-"]),
-      (.reviews.nodes[] | select(.state != "CHANGES_REQUESTED" and .state != "DISMISSED" and .state != "PENDING" and .body != "") | ["review", .id, who, .url, (.body | text)]),
+      (.reviews.nodes[] | select(.state != "CHANGES_REQUESTED" and .state != "PENDING" and .body != "") | ["review", .id, who, .url, (.body | text)]),
       (.comments.nodes[] | if answers == [] then ["comment", .id, who, .url, (.body | text)] else marked end)
     | @tsv') || die "could not read the comments of PR $1"
   if [ -f "$seen" ]; then answered=" $(tr '\n' ' ' < "$seen") "; fi
@@ -89,11 +89,12 @@ pr_head_is_ours() { # <PR>
 }
 
 wait_for_checks() { # <PR> <check>...
-  local pr=$1 end rows name states running; shift
-  end=$(( $(date +%s) + ${RAILCAT_CHECK_WAIT:-100} ))
+  local pr=$1 end out rows name states running; shift
+  end=$(( $(date +%s) + ${RAILCAT_CHECK_WAIT:-75} ))
   while :; do
     # gh exits with 1 or 8 while a check fails or runs, and prints nothing when there is none yet
-    rows=$(gh pr checks "$pr" --json name,bucket --jq '.[] | [.name, .bucket] | @tsv' 2>/dev/null || true)
+    out=$(gh pr checks "$pr" --json name,bucket --jq '.[] | ["check", .name, .bucket] | @tsv' 2>&1 || true)
+    rows=$(printf '%s\n' "$out" | sed -n $'s/^check\t//p')
     running=
     for name in "$@"; do
       states=$(printf '%s\n' "$rows" | awk -F'\t' -v n="$name" '$1 == n { print $2 }' | sort -u | tr '\n' ' ')
@@ -104,7 +105,8 @@ wait_for_checks() { # <PR> <check>...
       esac
     done
     [ -n "$running" ] || return 0
-    [ "$(date +%s)" -lt "$end" ] || die "no result yet:$running" 75
+    [ "$(date +%s)" -lt "$end" ] || die "no result yet:$running
+$out" 75
     sleep "${RAILCAT_CHECK_INTERVAL:-15}"
   done
 }
@@ -137,10 +139,15 @@ case ${1:-} in
       [ -z "$left" ] || die "open comments on PR $pr:
 $left"
     }
+    pr_head_is_ours "$pr"
+    # an earlier run may have been cut off after the merge
+    if [ "$(gh pr view "$pr" --json state --jq .state)" = MERGED ]; then echo "PR $pr is already merged"; exit 0; fi
     gates # do not wait for CI when something is missing already
     wait_for_checks "$pr" "$@"
     gates # again: comments and commits may have arrived meanwhile
-    gh pr merge "$pr" --squash --delete-branch --match-head-commit "$head" ;;
+    # not --delete-branch: in a worktree gh then fails after the merge, because it cannot switch to the default branch
+    gh pr merge "$pr" --squash --match-head-commit "$head"
+    git push --quiet origin --delete "$branch" 2>/dev/null || echo "merged; remote branch $branch is already gone or could not be deleted" >&2 ;;
   comments)
     [ $# -eq 2 ] || die "usage: comments <PR>"
     open_comments "$2" ;;

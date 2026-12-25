@@ -183,12 +183,14 @@ case "$*" in
   "api repos/{owner}/{repo}/collaborators/reader/permission"*) echo read;;
   "api repos/{owner}/{repo}/collaborators/down/permission"*) echo "HTTP 500" >&2; exit 1;;
   "api repos/{owner}/{repo}/collaborators/"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1;;
+  "pr view "*state*) if [ -f "${root}/merged" ]; then echo MERGED; else echo OPEN; fi;;
   "pr view "*) git rev-parse HEAD;;
   "pr checks "*) n=$(cat "${root}/polls" 2>/dev/null || echo 0); echo $((n + 1)) > "${root}/polls"
     [ ! -f "${root}/on-poll" ] || bash "${root}/on-poll" "$n"
-    printf 'test\\t%s\\n' "$(cat "${root}/bucket" 2>/dev/null || echo pass)";;
+    printf 'check\\ttest\\t%s\\n' "$(cat "${root}/bucket" 2>/dev/null || echo pass)";;
   "api graphql "*) printf '%s\\n' "$*" >> "${root}/mutations";;
   "pr comment "*) cat >> "${root}/posted";;
+  "pr merge "*--delete-branch*) exit 1;; # what gh does in a worktree, after the merge
   "pr merge "*) echo merged >> "${root}/merged";;
 esac
 `,
@@ -315,9 +317,18 @@ esac
       refused(merge(), /open comments/);
       assert.ok(Number(fs.readFileSync(file("polls"), "utf8")) >= 2, "it waited for CI first");
       assert.equal(merged(), false);
+      serve({ reviews: [by("owner", { id: "R1", state: "DISMISSED", body: "좋지만 X는 고쳐 주세요" })] });
+      refused(merge(), /open comments/);
+
       serve();
+      const branch = ctx.git("branch", "--show-current").trim();
+      ctx.git("push", "-q", "origin", "HEAD");
       ok(merge());
       assert.equal(merged(), true);
+      assert.equal(ctx.git("ls-remote", "origin", branch).trim(), "");
+      // a run that was cut off after the merge is repeated
+      ok(merge());
+      assert.equal(fs.readFileSync(file("merged"), "utf8"), "merged\n");
     })
   );
 
@@ -339,6 +350,7 @@ esac
       assert.equal(merged(), false);
       ok(merge());
       assert.equal(merged(), true);
+      fs.rmSync(path.join(ctx.root, "merged"));
       ctx.commit("app.txt", "changed again\n");
       refused(merge(), /별도 리뷰 미실행/);
     })

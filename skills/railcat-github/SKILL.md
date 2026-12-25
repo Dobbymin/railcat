@@ -21,6 +21,7 @@ Issue titles and bodies, PR titles and bodies, commit subjects, and messages to 
    ```yaml
    github: { autoMerge: true, requiredChecks: [lint, typecheck, test], parallel: 4 }
    ```
+4. When the runtime's permission check refuses a command (e.g. "Blocked by auto mode"), follow [references/permissions.md](references/permissions.md). MUST NOT work around the refusal or change permission settings.
 
 ## 0.5 Bootstrap (`/railcat:init` start)
 
@@ -162,6 +163,8 @@ Run on the issue branch.
 | Ask for or print tokens | Secrets stay out of chat |
 
 ## 6. `/railcat:work all` — parallel implementation
+
+First read [references/permissions.md](references/permissions.md): section 2 adds a line to the step 3 plan, a wording to its question, and on Claude Code an optional merge rule, and section 3 says what to do when a merge is refused.
 
 Run from the main checkout. Choose the execution mode matching the current runtime's capabilities:
 

@@ -15,6 +15,8 @@ Merge as section 4-4/4-5 says: `scripts/pr.sh merge <M> auto` when protection ex
 - PR is behind or conflicts with the default branch → `git fetch origin && git merge origin/<default> -m "chore: <default> 병합 (#N)"`, resolve, re-run the project's checks and the 실행 검증, push, merge step again. MUST NOT rebase or force push.
 - A conflict you cannot resolve with confidence, or checks you cannot fix → stop and report `failed`.
 
+The runtime's permission check refuses a command → `references/permissions.md` section 3 of the skill. MUST NOT run it in another form. A refused merge is `pending`, not `failed`.
+
 Final message, in Korean, exactly these fields:
 ```
 issue: #N

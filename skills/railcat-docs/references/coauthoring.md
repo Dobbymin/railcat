@@ -28,7 +28,7 @@ Where the skill and railcat differ, railcat wins.
 |---|---|
 | Offers the workflow and asks whether to use it | Do not ask. State the steps in one line and start. The user can say "바로 써줘" to skip to a draft; the reader test still runs |
 | Open questions, then 5–10 clarifying questions | The SKILL.md Stage A round format: numbered, each with a recommended answer, only what files and earlier documents cannot answer. For `idea.md` the Stage A interview **is** this step; do not interview twice |
-| Asks for a template and the section list | `idea`, `prd`, `PRODUCT`, `SECURITY`, `mvp`, `adr` use the matching file in `references/`. Do not add, drop or reorder sections |
+| Asks for a template and the section list | `idea`, `prd`, `PRODUCT`, `SECURITY`, `mvp`, `adr` use the matching file in `references/`. Do not add, drop or reorder sections (except an ADR in the repo's own format, Stage D) |
 | Brainstorms 5–20 options for every section | Only for a section with an open decision. A section that follows from an approved document is drafted directly |
 | Artifact, or a file in the working directory | The file at its final path, edited in place |
 | Confirmations between steps: which section first, gap check per section, ready for the next section, ready for the reader test | Do not ask; continue |

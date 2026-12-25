@@ -127,13 +127,15 @@ Not covered: issue and PR bodies and commit messages (`railcat-github` templates
 The issue is the settled context: no install question and no interview. Run the reader test when `references/coauthoring.md` section 1 asks for it. Parallel mode (worker) has no user, so there is also no approval gate:
 - A point the issue leaves open goes under 가정 or 남은 작업 in the PR body, not into the document as a fact.
 - A new or draft railcat document stays `status: draft`; list it under 남은 작업 for approval.
-- Beyond a small edit, an approved document (section 2 frontmatter) may change only as the issue spells out: bump `version`, keep `status: approved`, and say so in the PR body. When it needs any other change in meaning, stop and report `failed`.
+- Beyond a small edit, an approved document (section 2 frontmatter) may change only as the issue spells out: bump `version`, keep `status: approved` (unless the issue explicitly says to set `superseded`), and say so in the PR body. When it needs any other change in meaning, stop and report `failed`.
 
 ### ADR (`<docs>/adr/NNNN-<slug>.md`)
 
 When a stage settles an architecture decision with real trade-offs, write an ADR from `references/adr.md`. `NNNN` = next 4-digit number.
 
-An ADR the user asks for directly works the same way, with the approval gate. When the repo already keeps ADRs in another format, that is Stage D: follow their folder, numbering and format. Without `.railcat/config.yaml`, use `docs/adr/` and do not create the config.
+An ADR the user asks for directly works the same way, with the approval gate. Without `.railcat/config.yaml`, use `docs/adr/` and do not create the config.
+
+In either case, when the repo already keeps ADRs in another format, that is Stage D: follow their folder, numbering and format.
 
 ## 4. Approval gate
 

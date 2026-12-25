@@ -126,6 +126,7 @@ describe("verify skill and principle documents", () => {
       const bin = path.join(root, "bin");
       const armed = path.join(root, "armed");
       const calls = path.join(root, "calls");
+      const mergedFile = path.join(root, "merged");
       fs.mkdirSync(bin);
       fs.writeFileSync(
         path.join(bin, "gh"),
@@ -133,26 +134,41 @@ describe("verify skill and principle documents", () => {
 pushed=$(git ls-remote origin refs/heads/feat/1-a | cut -f1)
 echo "$pushed $*" >> "${calls}"
 case "$*" in
+  "api graphql "*isMergeQueueEnabled*) echo false;;
+  "api graphql "*) ;; # no comments
   "pr list "*) [ -f "${armed}" ] && echo 7; exit 0;;
+  "pr view "*mergeStateStatus*) echo CLEAN;;
+  "pr view "*state*) [ -f "${mergedFile}" ] && echo MERGED; exit 0;;
   "pr view "*) echo "$pushed";;
   *--disable-auto) rm "${armed}";;
-  "pr merge "*--auto*) touch "${armed}";;
+  "pr checks "*) printf 'check\\ttest\\tpass\\n';;
+  "pr merge "*) touch "${mergedFile}";;
 esac
 `,
         { mode: 0o755 }
       );
       const pr = (args) => sh(repo, `bash "${PR_SH}" ${args}`, { PATH: `${bin}:${process.env.PATH}` });
+      const REVIEW_SH = path.join(REPO_ROOT, "skills/railcat-github/scripts/review.sh");
+      const reviewed = () => sh(repo, `bash "${REVIEW_SH}" begin && bash "${REVIEW_SH}" pass </dev/null`);
+      fs.writeFileSync(path.join(repo, "app.txt"), "fixed\n");
+      git(repo, "commit", "-qam", "fix");
+      assert.equal(reviewed().status, 0);
       const verified = git(repo, "rev-parse", "HEAD");
       v(repo, "begin");
       v(repo, "end 통과");
       assert.equal(pr("push").status, 0);
-      const merged = pr("merge 7 auto");
+      const merged = pr("merge 7 test");
       assert.equal(merged.status, 0, merged.stderr);
-      assert.equal(fs.existsSync(armed), true);
+      assert.equal(fs.existsSync(mergedFile), true);
+      assert.doesNotMatch(fs.readFileSync(calls, "utf8"), /--auto/);
+      fs.rmSync(mergedFile);
+      git(repo, "push", "-q", "origin", "HEAD"); // the merge deleted the remote branch
+      fs.writeFileSync(armed, ""); // somebody turned auto-merge on in the browser
 
       fs.writeFileSync(path.join(repo, "app.txt"), "worse\n");
       git(repo, "commit", "-qam", "worse");
-      assert.notEqual(pr("merge 7 auto").status, 0, "local HEAD is not the PR head");
+      assert.equal(reviewed().status, 0);
+      assert.notEqual(pr("merge 7 test").status, 0, "local HEAD is not the PR head");
       v(repo, "begin");
       v(repo, "end 실패");
       assert.equal(pr("push").status, 0);
@@ -160,9 +176,8 @@ esac
       const disable = fs.readFileSync(calls, "utf8").split("\n").find((l) => l.includes("--disable-auto"));
       assert.ok(disable.startsWith(verified), "turned off while the verified commit was still the head");
       assert.notEqual(v(repo, "skip docs").status, 0, "a failed commit cannot be waved through");
-      assert.notEqual(pr("merge 7 auto").status, 0);
-      assert.notEqual(pr("merge 7 now").status, 0);
-      assert.equal(fs.existsSync(armed), false);
+      assert.notEqual(pr("merge 7 test").status, 0);
+      assert.equal(fs.existsSync(mergedFile), false);
       git(repo, "switch", "-q", "main");
       assert.notEqual(pr("push").status, 0, "never on the default branch");
     }));

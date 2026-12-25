@@ -3,7 +3,7 @@
 #   pr.sh push                              turn off auto-merge of the open PR, then push HEAD
 #   pr.sh merge <PR> [--not-runnable <reason>] <required check>...
 #                                           wait for the checks, then merge if HEAD is the PR head, passed the review
-#                                           and verify gates, and no comment is open. Exit 75: checks still running,
+#                                           and verify gates, and no comment is open. Exit 75: no answer yet,
 #                                           run it again
 #   pr.sh comments <PR>                     list open comments of people with write access: id, author, kind, url
 #   pr.sh answer <PR> <id> <file>           reply with the file; resolves a review thread
@@ -29,7 +29,7 @@ can_write() { # <login>
   case $denied in *" $1 "*) return 1;; esac
   # an account that is not a collaborator, such as a bot, is a 404
   if ! permission=$(gh api "repos/{owner}/{repo}/collaborators/$1/permission" --jq .permission 2>&1); then
-    case $permission in *404*) permission=none;; *) die "could not read the permission of $1: $permission";; esac
+    case $permission in *"HTTP 404"*) permission=none;; *) die "could not read the permission of $1: $permission";; esac
   fi
   case $permission in admin|write|maintain) allowed="$allowed$1 "; return 0;; esac
   denied="$denied$1 "; return 1
@@ -111,6 +111,21 @@ $out" 75
   done
 }
 
+# Merge only when GitHub says it can be merged. An admin is not held back by branch protection, and gh lets through
+# every state it does not know as bad. UNKNOWN: GitHub is still computing, e.g. right after another merge.
+mergeable_now() { # <PR>
+  local state i
+  for i in 1 2 3 4 5 6; do
+    state=$(gh pr view "$1" --json mergeStateStatus --jq .mergeStateStatus)
+    case $state in
+      CLEAN|HAS_HOOKS|UNSTABLE) return 0;; # UNSTABLE: only a check that is not required fails
+      UNKNOWN) [ "$i" = 6 ] || sleep "${RAILCAT_STATE_INTERVAL:-3}";;
+      *) die "PR $1 is not mergeable: $state";;
+    esac
+  done
+  die "GitHub is still computing whether PR $1 can be merged" 75
+}
+
 versioned() { case $1 in *[!A-Za-z0-9_=@-]*|*@*@*) false;; ?*@????????????) true;; *) false;; esac || die "$1 is not an id printed by comments"; }
 
 case ${1:-} in
@@ -151,7 +166,7 @@ $left"
       queue=$(gh api graphql -F owner='{owner}' -F name='{repo}' -F number="$pr" --jq .data.repository.pullRequest.isMergeQueueEnabled \
         -f query='query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){isMergeQueueEnabled}}}')
       [ "$queue" = false ] || die "the default branch uses a merge queue: PR $pr stays open, ask the user"
-      # not the REST merge: for an admin it ignores branch protection, while gh refuses a PR that is behind or blocked.
+      mergeable_now "$pr"
       # not --delete-branch: in a worktree gh then fails after the merge, because it cannot switch to the default branch.
       gh pr merge "$pr" --squash --match-head-commit "$head"
       merged || die "PR $pr is not merged yet: look at it on GitHub, its branch is kept"

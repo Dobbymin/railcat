@@ -184,6 +184,7 @@ case "$*" in
   "api repos/{owner}/{repo}/collaborators/reader/permission"*) echo read;;
   "api repos/{owner}/{repo}/collaborators/down/permission"*) echo "HTTP 500" >&2; exit 1;;
   "api repos/{owner}/{repo}/collaborators/"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1;;
+  "pr view "*mergeStateStatus*) cat "${root}/state" 2>/dev/null || echo CLEAN;;
   "pr view "*state*) if [ -f "${root}/merged" ]; then echo MERGED; else echo OPEN; fi;;
   "pr view "*) git rev-parse HEAD;;
   "pr checks "*) n=$(cat "${root}/polls" 2>/dev/null || echo 0); echo $((n + 1)) > "${root}/polls"
@@ -193,7 +194,7 @@ case "$*" in
   "pr comment "*) cat >> "${root}/posted";;
   "pr merge "*--delete-branch*|"pr merge "*--admin*|"pr merge "*--auto*) echo "wrong flag" >&2; exit 1;;
   "pr merge "*)
-    case "$(cat "${root}/no-merge" 2>/dev/null)" in behind) echo "is not mergeable" >&2; exit 1;; later) exit 0;; esac
+    case "$(cat "${root}/no-merge" 2>/dev/null)" in later) exit 0;; esac
     case "$*" in *"--match-head-commit $(git rev-parse HEAD)"*) ;; *) exit 1;; esac
     echo merged >> "${root}/merged";;
 esac
@@ -304,7 +305,7 @@ esac
     withRepo((ctx) => {
       const { by, serve, merged } = setup(ctx);
       const file = (name) => path.join(ctx.root, name);
-      const merge = () => ctx.run("pr.sh", ["merge", "7", "--not-runnable", "test", "test"], "", { RAILCAT_CHECK_INTERVAL: "0.1", RAILCAT_CHECK_WAIT: "2" });
+      const merge = () => ctx.run("pr.sh", ["merge", "7", "--not-runnable", "test", "test"], "", { RAILCAT_CHECK_INTERVAL: "0.1", RAILCAT_CHECK_WAIT: "2", RAILCAT_STATE_INTERVAL: "0.01" });
       serve();
       fs.writeFileSync(file("bucket"), "pending");
       assert.equal(merge().status, 75);
@@ -330,8 +331,14 @@ esac
       fs.writeFileSync(file("queue"), "true");
       refused(merge(), /merge queue/);
       fs.rmSync(file("queue"));
-      fs.writeFileSync(file("no-merge"), "behind"); // gh refuses: branch protection is not satisfied
-      refused(merge(), /not mergeable/);
+      for (const state of ["BEHIND", "BLOCKED", "DIRTY", "DRAFT", "SOMETHING_NEW"]) {
+        fs.writeFileSync(file("state"), state);
+        refused(merge(), new RegExp(`not mergeable: ${state}`));
+      }
+      fs.writeFileSync(file("state"), "UNKNOWN"); // GitHub computes again after another PR was merged
+      assert.equal(merge().status, 75);
+      assert.equal(merged(), false);
+      fs.rmSync(file("state"));
       fs.writeFileSync(file("no-merge"), "later"); // gh exits with 0 without merging
       refused(merge(), /not merged yet/);
       assert.notEqual(ctx.git("ls-remote", "origin", branch).trim(), "", "the branch of an open PR stays");

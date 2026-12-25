@@ -137,6 +137,7 @@ case "$*" in
   "api graphql "*isMergeQueueEnabled*) echo false;;
   "api graphql "*) ;; # no comments
   "pr list "*) [ -f "${armed}" ] && echo 7; exit 0;;
+  "pr view "*mergeStateStatus*) echo CLEAN;;
   "pr view "*state*) [ -f "${mergedFile}" ] && echo MERGED; exit 0;;
   "pr view "*) echo "$pushed";;
   *--disable-auto) rm "${armed}";;

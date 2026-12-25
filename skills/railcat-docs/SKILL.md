@@ -1,17 +1,21 @@
 ---
 name: railcat-docs
-description: Turn a raw product idea into AI-agent-readable documents — idea, PRD, product and security principles, MVP — through a round-based interview and staged approval. Use when the user runs /railcat:idea, /railcat:prd, /railcat:mvp, /railcat:init, or asks to refine an idea, write a PRD, write product principles or a threat model, or plan an MVP for a new project.
+description: Write and edit documents. Turns a raw product idea into AI-agent-readable documents — idea, PRD, product and security principles, MVP — through a round-based interview and staged approval, and co-authors any other document (README, guide, proposal, spec, ADR, report) with the doc-coauthoring workflow and a fresh-reader test. Use when the user runs /railcat:idea, /railcat:prd, /railcat:mvp, /railcat:init, asks to refine an idea, write a PRD, write product principles or a threat model, or plan an MVP, or asks to write, draft, rewrite, revise or restructure any document ("문서 써줘", "README 고쳐줘", "가이드 정리해줘").
 ---
 
 # railcat-docs
 
-Produce `idea.md` → `prd.md` → `PRODUCT.md` + `SECURITY.md` → `mvp.md`. Each stage reads the previous stage's approved document.
+Produce `idea.md` → `prd.md` → `PRODUCT.md` + `SECURITY.md` → `mvp.md`. Each stage reads the previous stage's approved document. Any other document is Stage D.
+
+Before writing or editing any document, read `references/coauthoring.md` and follow it: it loads the `doc-coauthoring` skill when available and defines the reader test.
 
 ## Output language
 
 All generated documents and all questions to the user MUST be written in Korean. Keep code, paths, symbols, and `MUST` / `MUST NOT` / `SHOULD` keywords as-is.
 
 ## 1. Resolve the docs path
+
+Skip this section for Stage D when the user names a file or the document already exists.
 
 1. If `.railcat/config.yaml` exists and has `docs.path`, use it.
 2. Otherwise ask the user once: "문서를 저장할 경로가 있나요? (기본: `docs/`)". An Obsidian vault path is allowed.
@@ -24,7 +28,7 @@ All generated documents and all questions to the user MUST be written in Korean.
 
 Paths below are relative to the resolved docs path (`<docs>`).
 
-## 2. Writing rules (every document)
+## 2. Writing rules (Stages A–C and ADR)
 
 | Rule | Requirement |
 |---|---|
@@ -107,6 +111,17 @@ Write from `references/mvp.md`:
 - Every threat in `docs/SECURITY.md` 막을 위협 MUST be handled in the acceptance criteria of the task it concerns.
 - Every `MUST` FR in the PRD MUST be covered by at least one task, or listed under 범위 밖 with a reason.
 
+### Stage D — any other document
+
+README, guide, proposal, spec, report, or an edit to a document railcat did not write. No precondition; does not need `idea.md` or `.railcat/config.yaml`.
+
+1. New document: agree on the reader, the path and the section list in the first round. Existing document: keep its format, language, tone and frontmatter; section 2 and the Korean rule above do not apply to it.
+2. Follow `references/coauthoring.md`.
+3. Check every command, path and symbol you write against the repo. MUST NOT describe behavior you did not confirm.
+4. Finish with the reader test result and the path. The approval gate applies only when the document has a `status` field.
+
+Not covered: issue and PR bodies and commit messages (`railcat-github` templates), and code comments. A document changed as part of an issue in parallel mode has no user to ask: follow the issue, skip the interview, and run the reader test when a subagent is available.
+
 ### ADR (`<docs>/adr/NNNN-<slug>.md`)
 
 When a stage settles an architecture decision with real trade-offs, write an ADR from `references/adr.md`. `NNNN` = next 4-digit number.
@@ -114,9 +129,10 @@ When a stage settles an architecture decision with real trade-offs, write an ADR
 ## 4. Approval gate
 
 After writing each document (Stage B-2: both files together):
-1. Show the user a short summary: path, section list, open items.
-2. Ask: "이 문서를 승인할까요?" and end your turn to wait for explicit user approval.
-3. On approval set `status: approved`. On change requests edit, bump nothing, ask again.
-4. MUST NOT start the next stage before approval.
+1. Run the reader test (`references/coauthoring.md` section 4) and fix what it finds.
+2. Show the user a short summary: path, section list, open items, reader test result.
+3. Ask: "이 문서를 승인할까요?" and end your turn to wait for explicit user approval.
+4. On approval set `status: approved`. On change requests edit, bump nothing, ask again.
+5. MUST NOT start the next stage before approval.
 
 Resuming a `status: draft` document: do not overwrite it silently; ask whether to review/approve the existing draft or revise it. Editing an approved document: bump `version`, set `status: draft`, re-run the gate. Downstream documents built from the old version SHOULD be re-checked.

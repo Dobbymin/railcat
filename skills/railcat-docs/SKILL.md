@@ -1,6 +1,6 @@
 ---
 name: railcat-docs
-description: Write and edit documents. Turns a raw product idea into AI-agent-readable documents — idea, PRD, product and security principles, MVP — through a round-based interview and staged approval, and co-authors any other document (README, guide, proposal, spec, ADR, report) with the doc-coauthoring workflow and a fresh-reader test. Use when the user runs /railcat:idea, /railcat:prd, /railcat:mvp, /railcat:init, asks to refine an idea, write a PRD, write product principles or a threat model, or plan an MVP, or asks to write, draft, rewrite, revise or restructure any document ("문서 써줘", "README 고쳐줘", "가이드 정리해줘").
+description: Write and edit documents. Turns a raw product idea into AI-agent-readable documents — idea, PRD, product and security principles, MVP — through a round-based interview and staged approval, and co-authors any other document (README, guide, proposal, spec, report) with the doc-coauthoring workflow and a fresh-reader test. Use when the user runs /railcat:idea, /railcat:prd, /railcat:mvp, /railcat:init, asks to refine an idea, write a PRD, write product principles or a threat model, or plan an MVP, or asks to write, draft, rewrite, revise or restructure any document ("문서 써줘", "README 고쳐줘", "가이드 정리해줘").
 ---
 
 # railcat-docs
@@ -118,7 +118,7 @@ README, guide, proposal, spec, report, or an edit to a document railcat did not 
 1. New document: agree on the reader, the path (recommend `docs.path` when the config has it, else `docs/`) and the section list in the first round. Existing document: keep its format, language, tone and frontmatter; section 2 does not apply to it.
 2. Follow `references/coauthoring.md`.
 3. Check every command, path and symbol you write against the repo. MUST NOT describe behavior you did not confirm.
-4. Finish with the reader test result and the path. No approval gate, and MUST NOT write railcat's `status` values into a document of another schema. A document with the section 2 frontmatter (`type: idea | prd | principles | mvp | adr`) is not Stage D: edit it under its own stage, with the gate.
+4. Finish with the path and, when it ran, the reader test result. No approval gate, and MUST NOT write railcat's `status` values into a document of another schema. A document that has the section 2 frontmatter (its `type`, `version`, and `status` values) is not Stage D: edit it under its own stage, with the gate.
 
 Not covered: issue and PR bodies and commit messages (`railcat-github` templates), code comments, agent files (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`, `docs/conventions/`), and `docs/DESIGN.md` (`railcat-scaffold` section 6).
 
@@ -126,11 +126,14 @@ Not covered: issue and PR bodies and commit messages (`railcat-github` templates
 
 The issue is the settled context: no install question and no interview. Run the reader test when `references/coauthoring.md` section 1 asks for it. Parallel mode (worker) has no user, so there is also no approval gate:
 - A point the issue leaves open goes under 가정 or 남은 작업 in the PR body, not into the document as a fact.
-- An approved document (section 2 frontmatter) may change only as the issue spells out: bump `version`, keep `status: approved`, and say so in the PR body. When it needs any other change in meaning, stop and report `failed`.
+- A new or draft railcat document stays `status: draft`; list it under 남은 작업 for approval.
+- Beyond a small edit, an approved document (section 2 frontmatter) may change only as the issue spells out: bump `version`, keep `status: approved`, and say so in the PR body. When it needs any other change in meaning, stop and report `failed`.
 
 ### ADR (`<docs>/adr/NNNN-<slug>.md`)
 
 When a stage settles an architecture decision with real trade-offs, write an ADR from `references/adr.md`. `NNNN` = next 4-digit number.
+
+An ADR the user asks for directly works the same way, with the approval gate. When the repo already keeps ADRs in another format, that is Stage D: follow their folder, numbering and format. Without `.railcat/config.yaml`, use `docs/adr/` and do not create the config.
 
 ## 4. Approval gate
 

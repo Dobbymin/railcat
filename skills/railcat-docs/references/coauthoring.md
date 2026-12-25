@@ -8,7 +8,7 @@ How every document is written or edited. The method comes from Anthropic's [`doc
 |---|---|---|---|
 | New document | Yes | Yes | Yes |
 | Edit that changes meaning (requirement, decision, procedure, structure) | Only what the edit leaves open | Changed sections only | Yes, on questions about the changed sections |
-| Small: typo, link, formatting, a metadata field, the `이슈: #N` write-back | No | Edit directly | No |
+| Small: typo, link, formatting, a metadata field (not `status` or `version`), the `이슈: #N` write-back | No | Edit directly | No |
 
 A small edit ends here: make it, and skip the rest of this file.
 
@@ -18,7 +18,7 @@ A small edit ends here: make it, and skip the rest of this file.
 2. Not available, not working on an issue, and `.railcat/config.yaml` exists without `docs.coauthoring: false` → ask once: "문서 작성을 돕는 Anthropic의 `doc-coauthoring` 스킬을 설치할까요? 설치하지 않아도 railcat의 기본 절차로 작성합니다."
    - Yes → run `npx -y skills add anthropics/skills --skill doc-coauthoring -g -a <agent> -y` (`<agent>`: `claude-code`, `codex`, `cursor`, `gemini-cli`, `antigravity`, `hermes-agent`), then read the installed `SKILL.md` from the path it prints; a running session may not list it yet.
    - No → add `docs.coauthoring: false` to the config and keep every other key. Do not ask again.
-3. Any other case (no config, declined, install failed, working on an issue) → do not ask; follow sections 3–5 alone. They are enough; never block a document on the skill. Without a config, name the install command in one line of the final report.
+3. Any other case (no config, declined, install failed, working on an issue) → do not ask; follow sections 3–5 alone. They are enough; never block a document on the skill. Without a config, and with a user present, name the install command in one line of the final report.
 
 ## 3. Overrides
 

@@ -73,6 +73,107 @@ describe("guard-bash.mjs", () => {
     }
   });
 
+  it("judges each command of a compound command separately", () => {
+    const repo = makeTempRepo();
+    try {
+      git(["branch", "feat/1-x"], repo);
+      git(["branch", "docs/guide"], repo);
+      const check = (expectedCode, branch, cmd) => {
+        git(["switch", "-q", branch], repo);
+        const res = runGuard({ tool_input: { command: cmd } }, repo);
+        assert.equal(res.status, expectedCode, `[${branch}] ${cmd} -> ${res.status} (stderr: ${res.stderr})`);
+      };
+      const heredocCommit = (body) => `git commit -m "$(cat <<'EOF'\n${body}\nEOF\n)"`;
+
+      // Operators need no surrounding spaces
+      check(2, "feat/1-x", "git push origin main && echo ok");
+      check(2, "feat/1-x", "git push origin main&& echo ok");
+      check(2, "feat/1-x", "git push origin main &&echo ok");
+      check(2, "feat/1-x", "git push origin main&&echo ok");
+      check(2, "feat/1-x", "git push origin main; echo ok");
+      check(2, "feat/1-x", "echo ok\ngit push origin main\necho ok");
+      check(2, "feat/1-x", "git push origin main 2>&1 | tail -1");
+      check(2, "feat/1-x", 'git push origin "main"');
+
+      // Bundled short options
+      check(2, "feat/1-x", "git push -uf");
+      check(2, "feat/1-x", "git push -uf origin feat/1-x");
+      check(2, "feat/1-x", "git push origin +feat/1-x");
+      check(2, "feat/1-x", "git commit -anm x");
+      check(0, "feat/1-x", "git commit -am -n");
+      check(0, "feat/1-x", "git commit -mn");
+      check(0, "feat/1-x", "git push -u origin feat/1-x && git log -n 1");
+
+      // Branch changes inside the command
+      check(2, "feat/1-x", "git switch main && git commit -m x");
+      check(2, "feat/1-x", "git checkout main && git commit -m x");
+      check(2, "feat/1-x", "git checkout -q main && git push");
+      check(2, "feat/1-x", "git switch main; git commit -m x");
+      check(2, "feat/1-x", "(git switch main) && git commit -m x");
+      check(2, "feat/1-x", "git switch main || git switch -c feat/2-y && git commit -m x");
+      check(2, "feat/1-x", "git checkout main -- a.txt; git switch - ; git switch main && git push");
+      check(0, "feat/1-x", "git checkout main -- a.txt && git commit -m x");
+      check(0, "feat/1-x", "git switch main && git pull && git switch -c feat/2-y && git commit -m x");
+      check(0, "main", "git switch -c feat/2-y && git commit -m x");
+      check(0, "main", "git switch feat/1-x || git switch -c feat/1-x && git commit -m x");
+      check(2, "main", "git switch -c feat/2-y; git commit -m x");
+      check(2, "main", "git checkout docs && git commit -m x");
+      check(2, "main", 'git switch "$BRANCH" && git commit -m x');
+
+      // Quoted text and other commands' arguments are not commands
+      check(0, "main", 'grep "git commit" docs');
+      check(0, "main", "echo git push origin main");
+      check(0, "main", "git log --grep='git commit' # git commit");
+      check(0, "main", "git stash push");
+      check(0, "feat/1-x", 'git commit -m "docs: git push --force; git commit -n && git push origin main"');
+      check(0, "feat/1-x", heredocCommit("don't run git push origin main\ngit push -f"));
+      check(2, "main", heredocCommit("fix: x"));
+      check(0, "main", "cat > notes.md <<EOF\ngit commit -m x\ndocker volume prune\nEOF");
+
+      // Commands run through another command
+      check(2, "main", "FOO=1 sudo env A=b git commit -m x");
+      check(2, "main", 'bash -c "git commit -m x"');
+      check(2, "main", "bash <<'EOF'\ngit commit -m x\nEOF");
+      check(2, "main", "if true; then git commit -m x; fi");
+      check(2, "main", 'echo "$(git commit -m x)"');
+      check(2, "main", "echo `git commit -m x`");
+      check(2, "main", "echo $((1 << 2)); git commit -m x");
+      check(2, "feat/1-x", "ssh -p 22 host 'docker compose down -v'");
+      check(2, "feat/1-x", "docker compose down -v&&echo ok");
+      check(0, "feat/1-x", 'echo "docker volume prune"');
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it("follows cd into another worktree", () => {
+    const repo = makeTempRepo();
+    const wtParent = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-wt-"));
+    const wt = path.join(wtParent, "wt");
+    try {
+      git(["worktree", "add", "-q", "-b", "feat/3-z", wt], repo);
+      const status = (command, cwd) => runGuard({ cwd, tool_input: { command } }, cwd).status;
+      assert.equal(status(`cd "${wt}" && git commit -m x`, repo), 0);
+      assert.equal(status(`cd ${repo} && git commit -m x`, wt), 2);
+      assert.equal(status(`(cd ${wt}); git commit -m x`, repo), 2);
+      assert.equal(status(`git -C ${wt} switch -c feat/4-w && git commit -m x`, repo), 2);
+    } finally {
+      fs.rmSync(wtParent, { recursive: true, force: true });
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it("stays strict when the payload or the command cannot be parsed", () => {
+    const repo = makeTempRepo();
+    try {
+      assert.equal(runGuard('{"tool_input":{"command":"git commit -m x"}', repo).status, 2);
+      assert.equal(runGuard("git commit -m x", repo).status, 2);
+      assert.equal(runGuard({ tool_input: { command: "echo 'oops; \ngit commit -m x" } }, repo).status, 2);
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
   it("supports Antigravity CommandLine payload", () => {
     const repo = makeTempRepo();
     try {

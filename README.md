@@ -96,6 +96,8 @@ Node.js 22+ 기반 `PreToolUse` 훅(`hooks/guard-bash.mjs`, Claude Code/Cursor `
 - main에서 commit/push, main 직접 push, force push, `--no-verify`
 - `docker volume prune`, `docker system prune --volumes`, `docker compose down -v`
 
+복합 명령은 하나씩 나눠 판정하고, 같은 명령 안의 `git switch`/`git checkout`/`cd`도 반영합니다. 변수 값, git alias, 스크립트 파일 내용은 확인하지 않습니다.
+
 > Codex, Hermes Agent 등 `PreToolUse` 훅이 없는 런타임에서는 스킬 규칙(`MUST NOT`)과 `lefthook` git hook이 안전 가드를 보완합니다.
 
 ```bash

@@ -83,9 +83,16 @@ open_comments() { # <PR>
 }
 
 pr_head_is_ours() { # <PR>
-  local remote
-  remote=$(gh pr view "$1" --json headRefOid --jq .headRefOid)
-  [ "$remote" = "$head" ] || die "PR head $remote is not the local HEAD $head"
+  local remote pushed i
+  for i in 1 2 3 4 5 6; do
+    remote=$(gh pr view "$1" --json headRefOid --jq .headRefOid)
+    [ "$remote" != "$head" ] || return 0
+    # right after a push the PR still shows the previous commit for some seconds
+    pushed=$(git ls-remote origin "refs/heads/$branch" | cut -f1)
+    [ "$pushed" = "$head" ] || die "PR head $remote is not the local HEAD $head"
+    [ "$i" = 6 ] || sleep "${RAILCAT_STATE_INTERVAL:-3}"
+  done
+  die "GitHub does not show the pushed commit $head on PR $1 yet" 75
 }
 
 wait_for_checks() { # <PR> <check>...

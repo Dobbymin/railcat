@@ -41,7 +41,7 @@ Run from the repo root of the checkout that has the change. Reports are written 
 
 ## 4. Stop
 
-Always, also after a failure: delete the temporary files you made in the repo, then `bash $v end <통과|실패|미실행>`. It stops the recorded processes with their children and the recorded containers, records the result for the commit, and releases the lock. When it says that files or `HEAD` changed during the run, the result is `미실행`: commit and verify again.
+Always, also after a failure: delete the temporary files you made in the repo, then `bash $v end <통과|실패|미실행>`. Run `end` as a command of its own, after you have read the output of every check: joined to the checks, it records a result nobody has seen. It stops the recorded processes with their children and the recorded containers, records the result for the commit, and releases the lock. When it says that files or `HEAD` changed during the run, the result is `미실행`: commit and verify again.
 
 ## 5. Report
 

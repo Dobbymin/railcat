@@ -186,7 +186,7 @@ case "$*" in
   "api repos/{owner}/{repo}/collaborators/"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1;;
   "pr view "*mergeStateStatus*) cat "${root}/state" 2>/dev/null || echo CLEAN;;
   "pr view "*state*) if [ -f "${root}/merged" ]; then echo MERGED; else echo OPEN; fi;;
-  "pr view "*) git rev-parse HEAD;;
+  "pr view "*) if [ -s "${root}/stale" ]; then head -1 "${root}/stale"; sed -i.bak 1d "${root}/stale"; else git rev-parse HEAD; fi;;
   "pr checks "*) n=$(cat "${root}/polls" 2>/dev/null || echo 0); echo $((n + 1)) > "${root}/polls"
     [ ! -f "${root}/on-poll" ] || bash "${root}/on-poll" "$n"
     printf 'check\\ttest\\t%s\\n' "$(cat "${root}/bucket" 2>/dev/null || echo pass)";;
@@ -375,6 +375,26 @@ esac
       fs.rmSync(path.join(ctx.root, "merged"));
       ctx.commit("app.txt", "changed again\n");
       refused(merge(), /별도 리뷰 미실행/);
+    })
+  );
+
+  it("waits while GitHub still shows the commit before the push, but refuses another commit", { skip: !hasJq && "jq not installed" }, () =>
+    withRepo((ctx) => {
+      const { serve, merged } = setup(ctx);
+      const merge = () => ctx.run("pr.sh", ["merge", "7", "--not-runnable", "test", "test"], "", { RAILCAT_STATE_INTERVAL: "0.01" });
+      const old = ctx.git("rev-parse", "HEAD~1");
+      const stale = (times) => fs.writeFileSync(path.join(ctx.root, "stale"), `${old}\n`.repeat(times));
+      serve();
+      stale(20);
+      assert.equal(merge().status, 75);
+      ctx.git("push", "-q", "--force", "origin", `${old}:feat/1-a`); // HEAD is not what was pushed
+      stale(1);
+      refused(merge(), /is not the local HEAD/);
+      assert.equal(merged(), false);
+      ctx.git("push", "-q", "origin", "HEAD");
+      stale(2);
+      ok(merge());
+      assert.equal(merged(), true);
     })
   );
 });

@@ -10,7 +10,7 @@ Use the `railcat-github` skill in **parallel mode**: section 0, every step of se
 
 Get the 별도 리뷰 from a new `railcat:railcat-reviewer` agent and run the 실행 검증 (section 4-1) before the first push. When the review ends as `차단` or `미실행`, or the 실행 검증 as `실패` or `미실행`, create the PR, do not merge, and report `failed` with that reason. MUST NOT report `통과` for a check you did not do.
 
-Merge as section 4-5 says: `scripts/pr.sh merge <M> <every github.requiredChecks entry>`. It waits for the checks and merges itself; on exit code 75 run it again, for at most 30 minutes in total, then report `pending`. Never turn on GitHub's auto-merge. Push only with `scripts/pr.sh push`, and run the merge step again after every push:
+Merge as section 4-5 says: `scripts/pr.sh merge <M> <every github.requiredChecks entry>`. Run it as a command of its own, without a pipe and not joined with other steps. It waits for the checks and merges itself; on exit code 75 run it again, for at most 30 minutes in total, then report `pending`. Never turn on GitHub's auto-merge. Push only with `scripts/pr.sh push`, and run the merge step again after every push:
 - Required checks fail → fix on the same branch, commit, review and verify again, push, merge step again (section 4-6).
 - `merge` lists open comments → `references/review.md` section 3.
 - PR is behind or conflicts with the default branch → `git fetch origin && git merge origin/<default> -m "chore: <default> 병합 (#N)"`, resolve, re-run the project's checks and the 실행 검증 (and the 별도 리뷰 when `scripts/review.sh gate` fails), push, merge step again. MUST NOT rebase or force push.

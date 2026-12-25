@@ -103,6 +103,9 @@ const scriptFiles = [
   "skills/railcat-scaffold/templates/project/.claude/skills/verify/verify.sh",
   "skills/railcat-deploy/scripts/scaffold-deploy.sh",
   "skills/railcat-deploy/scripts/scaffold-desktop-release.sh",
+  "skills/railcat-deploy/scripts/scaffold-logs.sh",
+  "skills/railcat-deploy/templates/deploy/deploy/logs.sh",
+  "skills/railcat-deploy/templates/deploy/deploy/logs-server.sh",
 ];
 
 for (const rel of scriptFiles) {

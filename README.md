@@ -88,7 +88,7 @@ Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 | `/railcat:work #N` | "#N 작업 시작해줘" | `{type}/{N}-{slug}` 브랜치 → 구현 → diff 검토 → 커밋 |
 | `/railcat:work all` | "모든 이슈 병렬로 진행해줘" | 의존 순서대로 이슈마다 worktree 워커가 구현 → PR → 자동 머지 (동시 최대 4). Claude 데스크톱 앱은 이슈마다 세션 생성, 그 외는 서브에이전트 |
 | `/railcat:pr` | "PR 올려줘" | 별도 리뷰 → 실행 검증 → PR → 남은 작업 이슈화 → CI 통과 시 squash merge |
-| `/railcat:deploy [setup\|run\|status]` | "배포 설정해줘", "배포 상태 봐줘" | Docker Compose + Nginx + self-hosted runner 배포(NestJS 모노레포, axum 단독, Vite/Next + axum), 헬스체크 실패 시 이전 이미지로 롤백 · 데스크톱 앱(Tauri, GPUI): `v*` 태그로 서명 없는 설치 파일을 GitHub Release 초안에 업로드 |
+| `/railcat:deploy [setup\|run\|status\|logs]` | "배포 설정해줘", "배포 상태 봐줘", "운영 로그 봐줘" | Docker Compose + Nginx + self-hosted runner 배포(NestJS 모노레포, axum 단독, Vite/Next + axum), 헬스체크 실패 시 이전 이미지로 롤백 · 운영 로그를 읽기 전용으로 확인(선택: Sentry 서버 오류 추적) · 데스크톱 앱(Tauri, GPUI): `v*` 태그로 서명 없는 설치 파일을 GitHub Release 초안에 업로드 |
 
 상위 오케스트레이터: `railcat`. 내부 스킬: `railcat-docs`, `railcat-github`, `railcat-scaffold`, `railcat-migrate`, `railcat-deploy`. 내부 에이전트: `railcat-worker` (병렬 모드), `railcat-reviewer` (머지 전 리뷰).
 
@@ -161,6 +161,8 @@ GitHub의 auto-merge는 쓰지 않습니다. CI가 끝날 때까지 에이전트
 | Docker + 배포 서버의 self-hosted runner | `/railcat:deploy` |
 
 운영 `.env`는 서버에만 둡니다 (경로는 repo variable `APP_ENV_FILE`). 레포에는 `.env.prod.example`만 커밋합니다.
+
+에이전트는 서버에 접속하지 않습니다. 원하면 로그만 읽을 수 있는 전용 SSH 키를 등록해 `deploy/logs.sh`로 운영 로그를 보게 할 수 있습니다. 비밀번호·토큰·이메일은 서버에서 가리지만 완전하지 않으며, 로그 내용은 사용하는 AI 모델로 전달됩니다. 설정 방법: `skills/railcat-deploy/references/observability.md`
 
 ## Customization
 

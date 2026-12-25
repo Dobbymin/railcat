@@ -44,6 +44,7 @@ Rules:
 | Scaffold FE / BE / monorepo (`/railcat:scaffold`) | `railcat-scaffold` | Sections 1–9 |
 | Move an existing server to Rust (`/railcat:migrate`) | `railcat-migrate` | Sections 1–8 |
 | Deploy setup / run / status (`/railcat:deploy`) | `railcat-deploy` | Sections 0–7 |
+| Production logs and errors (`/railcat:deploy logs`) | `railcat-deploy` | `references/observability.md` |
 
 ## Runtime portability & safety
 

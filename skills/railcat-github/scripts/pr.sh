@@ -141,12 +141,16 @@ $left"
     }
     pr_head_is_ours "$pr"
     # an earlier run may have been cut off after the merge
-    if [ "$(gh pr view "$pr" --json state --jq .state)" = MERGED ]; then echo "PR $pr is already merged"; exit 0; fi
-    gates # do not wait for CI when something is missing already
-    wait_for_checks "$pr" "$@"
-    gates # again: comments and commits may have arrived meanwhile
-    # not --delete-branch: in a worktree gh then fails after the merge, because it cannot switch to the default branch
-    gh pr merge "$pr" --squash --match-head-commit "$head"
+    if [ "$(gh pr view "$pr" --json state --jq .state)" = MERGED ]; then
+      echo "PR $pr is already merged"
+    else
+      gates # do not wait for CI when something is missing already
+      wait_for_checks "$pr" "$@"
+      gates # again: comments and commits may have arrived meanwhile
+      # not `gh pr merge`: with a merge queue it only queues the PR and exits with 0, and in a worktree --delete-branch
+      # fails after the merge. The API merges this commit now or fails.
+      gh api -X PUT "repos/{owner}/{repo}/pulls/$pr/merge" -f merge_method=squash -f sha="$head" --jq .message
+    fi
     git push --quiet origin --delete "$branch" 2>/dev/null || echo "merged; remote branch $branch is already gone or could not be deleted" >&2 ;;
   comments)
     [ $# -eq 2 ] || die "usage: comments <PR>"

@@ -190,8 +190,10 @@ case "$*" in
     printf 'check\\ttest\\t%s\\n' "$(cat "${root}/bucket" 2>/dev/null || echo pass)";;
   "api graphql "*) printf '%s\\n' "$*" >> "${root}/mutations";;
   "pr comment "*) cat >> "${root}/posted";;
-  "pr merge "*--delete-branch*) exit 1;; # what gh does in a worktree, after the merge
-  "pr merge "*) echo merged >> "${root}/merged";;
+  "api -X PUT repos/{owner}/{repo}/pulls/7/merge "*)
+    [ ! -f "${root}/no-merge" ] || { echo "HTTP 405" >&2; exit 1; }
+    case "$*" in *"sha=$(git rev-parse HEAD)"*) ;; *) exit 1;; esac
+    echo merged >> "${root}/merged";;
 esac
 `,
       { mode: 0o755 }
@@ -323,11 +325,17 @@ esac
       serve();
       const branch = ctx.git("branch", "--show-current").trim();
       ctx.git("push", "-q", "origin", "HEAD");
+      fs.writeFileSync(file("no-merge"), ""); // e.g. the repository uses a merge queue
+      refused(merge(), /405/);
+      assert.notEqual(ctx.git("ls-remote", "origin", branch).trim(), "", "the branch of an open PR stays");
+      fs.rmSync(file("no-merge"));
       ok(merge());
       assert.equal(merged(), true);
       assert.equal(ctx.git("ls-remote", "origin", branch).trim(), "");
       // a run that was cut off after the merge is repeated
+      ctx.git("push", "-q", "origin", "HEAD");
       ok(merge());
+      assert.equal(ctx.git("ls-remote", "origin", branch).trim(), "");
       assert.equal(fs.readFileSync(file("merged"), "utf8"), "merged\n");
     })
   );

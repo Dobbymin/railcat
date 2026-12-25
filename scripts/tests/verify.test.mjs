@@ -139,7 +139,7 @@ case "$*" in
   "pr view "*) echo "$pushed";;
   *--disable-auto) rm "${armed}";;
   "pr checks "*) printf 'check\\ttest\\tpass\\n';;
-  "pr merge "*) touch "${mergedFile}";;
+  "api -X PUT "*/merge*) touch "${mergedFile}";;
 esac
 `,
         { mode: 0o755 }

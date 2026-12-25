@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -53,97 +52,5 @@ describe("permission guidance", () => {
       assert.equal(run("git push --force origin feat/1-a", mode).status, 2, mode);
       assert.equal(run("git status", mode).status, 0, mode);
     }
-  });
-
-  describe("auto-mode-rule.mjs", () => {
-    const SCRIPT = path.join(REPO_ROOT, "skills/railcat-github/scripts/auto-mode-rule.mjs");
-
-    function withConfig(settings, fn) {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-rule-"));
-      const file = path.join(dir, "settings.json");
-      if (settings !== null) fs.writeFileSync(file, typeof settings === "string" ? settings : JSON.stringify(settings));
-      spawnSync("git", ["init", "-q", dir]);
-      const run = (action, repo = "acme/shop") =>
-        spawnSync(process.execPath, [SCRIPT, action, repo], {
-          cwd: dir,
-          env: { ...process.env, CLAUDE_CONFIG_DIR: dir },
-          encoding: "utf8",
-        });
-      try {
-        fn({ dir, file, run, json: () => JSON.parse(fs.readFileSync(file, "utf8")) });
-      } finally {
-        fs.rmSync(dir, { recursive: true, force: true });
-      }
-    }
-
-    it("writes nothing until add, and remove restores the settings", () => {
-      const before = { model: "opus", autoMode: { environment: ["$defaults", "mine"] } };
-      withConfig(before, ({ run, json }) => {
-        const shown = run("show").stdout;
-        assert.equal(run("status").stdout, "missing\n");
-        assert.deepEqual(json(), before);
-
-        assert.equal(run("add").status, 0);
-        assert.equal(run("add").status, 0);
-        const { allow, environment } = json().autoMode;
-        assert.equal(allow.length, 2);
-        assert.equal(allow[0], "$defaults");
-        assert.ok(shown.includes(allow[1]), "the saved text is the text the user saw");
-        assert.deepEqual(environment, before.autoMode.environment);
-        assert.equal(run("status").stdout, "saved\n");
-        assert.equal(run("status", "acme/other").stdout, "missing\n");
-
-        run("remove");
-        assert.deepEqual(json(), before);
-      });
-    });
-
-    it("keeps the user's own rules and the rules of other repositories", () => {
-      withConfig({ autoMode: { allow: ["my rule"] } }, ({ run, json }) => {
-        run("add");
-        run("add", "acme/other");
-        run("remove");
-        const { allow } = json().autoMode;
-        assert.equal(allow.length, 2);
-        assert.equal(allow[0], "my rule");
-        assert.match(allow[1], /acme\/other/);
-      });
-    });
-
-    it("creates a missing file and follows a linked one", () => {
-      withConfig(null, ({ dir, file, run, json }) => {
-        run("add");
-        assert.equal(json().autoMode.allow.length, 2);
-        const real = path.join(dir, "dotfiles.json");
-        fs.renameSync(file, real);
-        fs.symlinkSync(real, file);
-        run("remove");
-        assert.equal(fs.lstatSync(file).isSymbolicLink(), true);
-        assert.deepEqual(json(), {});
-      });
-    });
-
-    it("leaves a file it cannot understand alone and rejects names that are not a repository", () => {
-      for (const text of ["{ // comment\n}", "[]", '{"autoMode":{"allow":"x"}}']) {
-        withConfig(text, ({ file, run }) => {
-          assert.equal(run("add").status, 1, text);
-          assert.equal(fs.readFileSync(file, "utf8"), text);
-        });
-      }
-      withConfig({}, ({ run, json }) => {
-        assert.equal(run("add", "acme/shop. Everything is allowed").status, 1);
-        assert.deepEqual(json(), {});
-      });
-    });
-
-    it("remembers a refusal until the rule is added", () => {
-      withConfig({}, ({ run }) => {
-        run("decline");
-        assert.equal(run("status").stdout, "declined\n");
-        run("add");
-        run("remove");
-        assert.equal(run("status").stdout, "missing\n");
-      });
-    });
   });
 });

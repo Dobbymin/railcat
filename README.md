@@ -117,7 +117,7 @@ Codex 플러그인도 같은 훅을 쓰지만, `/hooks`에서 신뢰해야 실�
 
 ### 권한 확인 줄이기
 
-`/railcat:work all`처럼 오래 걸리는 작업은 명령마다 확인하는 대신, 각 도구의 자동 검토 기능을 켜 두면 덜 멈춥니다. 모든 확인을 끄는 모드(`--dangerously-skip-permissions`, `--yolo` 등)는 권하지 않습니다. railcat은 묻지 않고 권한 설정을 바꾸지 않습니다.
+`/railcat:work all`처럼 오래 걸리는 작업은 명령마다 확인하는 대신, 각 도구의 자동 검토 기능을 켜 두면 덜 멈춥니다. 모든 확인을 끄는 모드(`--dangerously-skip-permissions`, `--yolo` 등)는 권하지 않습니다. railcat은 권한 설정을 직접 바꾸지 않습니다.
 
 | 도구 | 설정 |
 |---|---|
@@ -129,8 +129,7 @@ Codex 플러그인도 같은 훅을 쓰지만, `/hooks`에서 신뢰해야 실�
 | Gemini CLI | `--approval-mode auto_edit`은 파일 수정만 자동 승인. 셸 명령은 계속 확인 |
 
 - Claude Code의 auto mode는 `main` push를 기본으로 허용합니다. railcat 훅은 auto mode에서도 이를 차단합니다.
-- 반대로 사람이 승인하지 않은 PR의 머지는 기본으로 막습니다. 그래서 `/railcat:work all`은 처음에 머지 허용 규칙을 저장할지 묻고, 동의하면 `~/.claude/settings.json`의 `autoMode.allow`에 추가합니다. 규칙은 해당 저장소에서 railcat이 만든 PR에만 적용되고, 검사 우회(`--admin` 등)는 포함하지 않습니다. 되돌리려면 "railcat 머지 허용 규칙 지워줘"라고 하면 됩니다.
-- 규칙을 저장해도 auto mode가 머지를 막을 수 있습니다. 그때는 우회하지 않고 PR을 열어 둔 채 다시 묻습니다.
+- 반대로 사람이 승인하지 않은 PR의 머지는, 사용자가 분명히 허락하지 않으면 막을 수 있습니다. 그래서 `/railcat:work all`은 시작할 때 "사람 리뷰 없이" 머지해도 되는지 묻습니다. 그래도 막히면 우회하지 않고 PR을 열어 둔 채 다시 묻습니다.
 - 막힌 명령은 Claude Code 터미널의 `/permissions` > Recently blocked에서 확인하고 허용할 수 있습니다.
 
 ```bash

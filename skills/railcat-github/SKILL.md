@@ -168,7 +168,7 @@ Run on the issue branch.
 
 ## 6. `/railcat:work all` — parallel implementation
 
-First read [references/permissions.md](references/permissions.md): section 2 adds a line to the step 3 plan, a wording to its question, and on Claude Code an optional merge rule, and section 3 says what to do when a merge is refused.
+First read [references/permissions.md](references/permissions.md): section 2 adds a line to the step 3 plan and a wording to its question, and section 3 says what to do when a merge is refused.
 
 Run from the main checkout. Choose the execution mode matching the current runtime's capabilities:
 

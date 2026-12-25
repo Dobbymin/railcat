@@ -2,11 +2,9 @@
 
 Runtimes can replace permission prompts with an automatic reviewer (Claude Code auto mode, Codex Auto-review, Cursor Auto-review, Antigravity Auto, Hermes `smart`). It judges each command from what the user said, and can refuse one the user would have allowed. The railcat guard hook is separate and stays on in every mode.
 
-`<dir>` = the `railcat-github` skill folder.
-
 ## 1. Rules
 
-- MUST NOT change the user's permission settings, mode, or allow rules, or write a permission into `CLAUDE.md`, `AGENTS.md`, or memory. Show the setting; the user changes it. The only exception is the one rule in section 2 step 2, after the user's yes.
+- MUST NOT change the user's permission settings, mode, or allow rules, or write a permission into `CLAUDE.md`, `AGENTS.md`, or memory. Show the setting; the user changes it.
 - MUST NOT suggest modes without any check (`bypassPermissions`, `--dangerously-skip-permissions`, `--yolo`, `danger-full-access`, "Run Everything", Turbo).
 - A refused command: MUST NOT run it in another form (another tool, `gh api`, a script, a weaker flag). Either do the task without it or follow section 3.
 
@@ -23,13 +21,7 @@ Runtimes can replace permission prompts with an automatic reviewer (Claude Code 
    | Hermes Agent | 기본값인 `approvals.mode: smart`면 추가 설정이 필요 없습니다. |
    | Gemini CLI | `--approval-mode auto_edit`은 파일 수정만 자동 승인합니다. 셸 명령은 계속 확인하므로 자리를 비우기 어렵습니다. |
 
-2. Claude Code only — offer the merge rule. Auto mode refuses to merge a PR that no person approved, and a worker cannot show it the user's yes. Run `node <dir>/scripts/auto-mode-rule.mjs status <owner/repo>`:
-   - `saved` or `declined` → do not ask.
-   - `missing` → run `show`, give the user the file and the full rule text it prints, and ask: "auto mode가 railcat의 머지를 막지 않도록 이 규칙을 개인 설정에 저장할까요? 이 저장소에서 railcat이 만든 PR에만 적용되고, 지울 때까지 남습니다." This is its own question: a yes to the wave plan is not a yes to this.
-     - Yes → `add`. If that is refused, do not retry: the user can add the shown text on the Auto mode tab of `/permissions` (terminal), or to `autoMode.allow` in that file with `"$defaults"` in the list.
-     - No → `decline`, and continue without it.
-   - The user asks to undo it → `remove`.
-3. Every runtime: these PRs merge without a person reviewing them. The section 6 step 3 question MUST say so: put "사람 리뷰 없이" right before "자동 머지할까요?". A yes covers only the issues in that plan, in this run.
+2. These PRs merge without a person reviewing them, and an automatic reviewer such as auto mode may refuse that unless the user said so. The section 6 step 3 question MUST say so: put "사람 리뷰 없이" right before "자동 머지할까요?". A yes covers only the issues in that plan, in this run.
 
 ## 3. When a command is refused
 

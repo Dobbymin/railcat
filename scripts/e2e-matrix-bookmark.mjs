@@ -9,17 +9,27 @@
  * Usage: node scripts/e2e-matrix-bookmark.mjs [--only vite-fsd|vite-4l|next-fsd|next-4l] [--ssh-host nc]
  */
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const GUARD_PATH = path.join(REPO_ROOT, "hooks", "guard-bash.mjs");
-const SCAFFOLD_MONO = path.join(REPO_ROOT, "skills", "railcat-scaffold", "scripts", "scaffold-monorepo.sh");
-const SCAFFOLD_DEPLOY = path.join(REPO_ROOT, "skills", "railcat-deploy", "scripts", "scaffold-deploy.sh");
-const GITHUB_TPL_DIR = path.join(REPO_ROOT, "skills", "railcat-github", "templates", "github");
+import { SCAFFOLD_MONO, argValue, assertFrontendBoundary, run, runJsChecks } from "./e2e/common.mjs";
+import {
+  GITHUB_TPL_DIR,
+  SCAFFOLD_DEPLOY,
+  commitAndMergePr,
+  createIssue,
+  createLabels,
+  createSsh,
+  deleteRepo,
+  issueState,
+  linkSubIssues,
+  removeDeployment,
+  runGuard,
+  updateMain,
+  uploadProject,
+  writeDocs,
+  writeRailcatConfig,
+} from "./e2e/live.mjs";
 
 const MATRIX = [
   { key: "vite-fsd", fe: "vite", structure: "fsd", port: "18081" },
@@ -28,46 +38,14 @@ const MATRIX = [
   { key: "next-4l", fe: "next", structure: "four-layer", port: "18084" },
 ];
 
-const args = process.argv.slice(2);
-const onlyIdx = args.indexOf("--only");
-const onlyKey = onlyIdx >= 0 ? args[onlyIdx + 1] : null;
-const sshHostIdx = args.indexOf("--ssh-host");
-const sshHost = sshHostIdx >= 0 ? args[sshHostIdx + 1] : "nc";
+const onlyKey = argValue("--only");
+const sshHost = argValue("--ssh-host", "nc");
+const sshRun = createSsh(sshHost, 15);
 
 const targets = onlyKey ? MATRIX.filter((m) => m.key === onlyKey) : MATRIX;
 if (targets.length === 0) {
   console.error(`Unknown --only value "${onlyKey}". Expected one of: ${MATRIX.map((m) => m.key).join(", ")}`);
   process.exit(1);
-}
-
-function run(cmd, cmdArgs, opts = {}) {
-  const out = execFileSync(cmd, cmdArgs, {
-    encoding: "utf8",
-    stdio: opts.stdio ?? ["ignore", "pipe", "pipe"],
-    cwd: opts.cwd,
-    env: opts.env ?? process.env,
-  });
-  return (out ?? "").trim();
-}
-
-function runRaw(cmd, cmdArgs, opts = {}) {
-  return spawnSync(cmd, cmdArgs, {
-    encoding: "utf8",
-    cwd: opts.cwd,
-    input: opts.input,
-    env: opts.env ?? process.env,
-  });
-}
-
-function runGuard(command, cwd) {
-  return runRaw(process.execPath, [GUARD_PATH], {
-    cwd,
-    input: JSON.stringify({ tool_input: { command }, cwd }),
-  });
-}
-
-function sshRun(remoteCmd, opts = {}) {
-  return run("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", sshHost, remoteCmd], opts);
 }
 
 function writeBookmarkFeature(workDir, projectName, fe) {
@@ -439,11 +417,7 @@ async function runMatrixItem(item, owner) {
     run("gh", ["repo", "create", projectName, "--private", "--source=.", "--remote=origin"], { cwd: workDir });
     repoCreated = true;
 
-    fs.mkdirSync(path.join(workDir, ".railcat"), { recursive: true });
-    fs.writeFileSync(
-      path.join(workDir, ".railcat", "config.yaml"),
-      `version: 1\ndocs: { path: docs }\ngithub: { autoMerge: true, requiredChecks: [lint, typecheck, test], parallel: 2 }\n`
-    );
+    writeRailcatConfig(workDir);
     assert.equal(runGuard('git commit -m "chore: railcat 설정 추가"', workDir).status, 0);
     run("git", ["add", ".railcat"], { cwd: workDir });
     run("git", ["commit", "-m", "chore: railcat 설정 추가"], { cwd: workDir });
@@ -454,167 +428,60 @@ async function runMatrixItem(item, owner) {
     log("2. Docs (idea/prd/mvp) + GitHub setup + PR");
     run("git", ["switch", "-c", "chore/init-docs"], { cwd: workDir });
     fs.cpSync(GITHUB_TPL_DIR, path.join(workDir, ".github"), { recursive: true });
-    fs.mkdirSync(path.join(workDir, "docs"), { recursive: true });
-    fs.writeFileSync(
-      path.join(workDir, "docs", "idea.md"),
-      "---\ntype: idea\nstatus: approved\nversion: 1\nrelated: []\nupdated: 2026-12-06\n---\n\n# 미니 북마크 저장소\n"
-    );
-    fs.writeFileSync(
-      path.join(workDir, "docs", "prd.md"),
-      "---\ntype: prd\nstatus: approved\nversion: 1\nrelated: [docs/idea.md]\nupdated: 2026-12-06\n---\n\n# PRD\n- FR-001 MUST 북마크 등록/조회/검색/삭제\n"
-    );
-    fs.writeFileSync(
-      path.join(workDir, "docs", "mvp.md"),
-      "---\ntype: mvp\nstatus: approved\nversion: 1\nrelated: [docs/prd.md]\nupdated: 2026-12-06\n---\n\n# MVP\n- T-001 북마크 CRUD API & UI\n"
-    );
-    for (const [name, color] of [
-      ["feat", "1D76DB"],
-      ["chore", "C5DEF5"],
-      ["HIGH", "B60205"],
-    ]) {
-      run("gh", ["label", "create", name, "--color", color, "--force"], { cwd: workDir });
-    }
+    writeDocs(workDir, {
+      idea: "# 미니 북마크 저장소",
+      prd: "# PRD\n- FR-001 MUST 북마크 등록/조회/검색/삭제",
+      mvp: "# MVP\n- T-001 북마크 CRUD API & UI",
+    });
+    createLabels(workDir);
     run("git", ["add", ".github", "docs"], { cwd: workDir });
-    run("git", ["commit", "-m", "chore: 문서 및 GitHub 템플릿 추가"], { cwd: workDir });
-    run("git", ["push", "-u", "origin", "HEAD"], { cwd: workDir });
-    const docsPr = run(
-      "gh",
-      ["pr", "create", "--title", "chore: 문서 및 GitHub 템플릿 추가", "--body", "초기 문서/템플릿"],
-      { cwd: workDir }
-    );
-    run("gh", ["pr", "merge", docsPr, "--squash", "--delete-branch"], { cwd: workDir });
-    run("git", ["switch", "main"], { cwd: workDir });
-    run("git", ["pull"], { cwd: workDir });
+    commitAndMergePr(workDir, "chore: 문서 및 GitHub 템플릿 추가", "초기 문서/템플릿");
+    updateMain(workDir);
 
     log(`3. Scaffold monorepo (${item.fe} + ${item.structure} + nestjs)`);
-    const scIssueUrl = run(
-      "gh",
-      ["issue", "create", "--title", "[chore] 모노레포 생성", "--label", "chore,HIGH", "--body", "모노레포 스캐폴딩"],
-      { cwd: workDir }
-    );
-    const scIssueNum = scIssueUrl.split("/").pop();
+    const scIssueNum = createIssue(workDir, "[chore] 모노레포 생성", "chore,HIGH", "모노레포 스캐폴딩");
     run("git", ["switch", "-c", `chore/${scIssueNum}-scaffold-monorepo`], { cwd: workDir });
     run("bash", [SCAFFOLD_MONO, item.fe, item.structure, "nestjs", "."], { cwd: workDir, stdio: "inherit" });
 
-    // Boundary violation check
-    const layer2Target = item.fe === "vite" ? "@/pages/home" : "@/views/home";
-    const boundaryFile = path.join(workDir, "apps", "frontend", "src", "shared", "lib", "__boundary-check.ts");
-    fs.writeFileSync(boundaryFile, `export { HomePage } from "${layer2Target}";\n`);
-    const bRes = runRaw("bun", ["run", "lint"], { cwd: path.join(workDir, "apps", "frontend") });
-    fs.rmSync(boundaryFile, { force: true });
-    assert.notEqual(bRes.status, 0, `${item.key}: boundary check must fail`);
-    assert.match(bRes.stdout + bRes.stderr, /no-restricted-imports/);
-
-    run("bun", ["run", "lint"], { cwd: workDir });
-    run("bun", ["run", "typecheck"], { cwd: workDir });
-    run("bun", ["run", "test"], { cwd: workDir });
-    run("bun", ["run", "build"], { cwd: workDir });
+    assertFrontendBoundary(workDir, item.fe);
+    runJsChecks(workDir);
 
     run("git", ["add", "-A"], { cwd: workDir });
-    run("git", ["commit", "-m", `chore: 모노레포 생성 (#${scIssueNum})`], { cwd: workDir });
-    run("git", ["push", "-u", "origin", "HEAD"], { cwd: workDir });
-    const scPr = run(
-      "gh",
-      ["pr", "create", "--title", `chore: 모노레포 생성 (#${scIssueNum})`, "--body", `Closes #${scIssueNum}`],
-      { cwd: workDir }
-    );
-    run("gh", ["pr", "merge", scPr, "--squash", "--delete-branch"], { cwd: workDir });
-    run("git", ["switch", "main"], { cwd: workDir });
-    run("git", ["pull"], { cwd: workDir });
+    commitAndMergePr(workDir, `chore: 모노레포 생성 (#${scIssueNum})`, `Closes #${scIssueNum}`);
+    updateMain(workDir);
 
     log("4. Implement Bookmark CRUD (shared + backend + frontend) & verify");
-    const epicUrl = run(
-      "gh",
-      ["issue", "create", "--title", "[E-01] 미니 북마크 저장소", "--label", "feat,HIGH", "--body", "북마크 에픽"],
-      { cwd: workDir }
+    const epicNum = createIssue(workDir, "[E-01] 미니 북마크 저장소", "feat,HIGH", "북마크 에픽");
+    const featIssueNum = createIssue(
+      workDir,
+      "[T-001] 북마크 CRUD 구현",
+      "feat,HIGH",
+      `## 완료 조건\n- [ ] 북마크 등록/조회/검색/삭제\n\n## 상위 이슈\n#${epicNum}`
     );
-    const epicNum = epicUrl.split("/").pop();
-    const featIssueUrl = run(
-      "gh",
-      [
-        "issue",
-        "create",
-        "--title",
-        "[T-001] 북마크 CRUD 구현",
-        "--label",
-        "feat,HIGH",
-        "--body",
-        `## 완료 조건\n- [ ] 북마크 등록/조회/검색/삭제\n\n## 상위 이슈\n#${epicNum}`,
-      ],
-      { cwd: workDir }
-    );
-    const featIssueNum = featIssueUrl.split("/").pop();
-    const epicId = run("gh", ["issue", "view", epicNum, "--json", "id", "--jq", ".id"], { cwd: workDir });
-    const featId = run("gh", ["issue", "view", featIssueNum, "--json", "id", "--jq", ".id"], { cwd: workDir });
-    run(
-      "gh",
-      [
-        "api",
-        "graphql",
-        "-f",
-        "query=mutation($p:ID!,$c:ID!){addSubIssue(input:{issueId:$p,subIssueId:$c}){issue{number}}}",
-        "-f",
-        `p=${epicId}`,
-        "-f",
-        `c=${featId}`,
-      ],
-      { cwd: workDir }
-    );
+    linkSubIssues(workDir, epicNum, [featIssueNum]);
 
     run("git", ["switch", "-c", `feat/${featIssueNum}-bookmark-crud`], { cwd: workDir });
     writeBookmarkFeature(workDir, projectName, item.fe);
     run("bunx", ["prisma", "generate"], { cwd: path.join(workDir, "apps", "backend") });
     for (const app of ["frontend", "backend"]) run("bunx", ["prettier", "--write", "."], { cwd: path.join(workDir, "apps", app) });
 
-    run("bun", ["run", "lint"], { cwd: workDir });
-    run("bun", ["run", "typecheck"], { cwd: workDir });
-    run("bun", ["run", "test"], { cwd: workDir });
-    run("bun", ["run", "build"], { cwd: workDir });
+    runJsChecks(workDir);
 
     run("git", ["add", "-A"], { cwd: workDir });
-    run("git", ["commit", "-m", `feat: 미니 북마크 CRUD 구현 (#${featIssueNum})`], { cwd: workDir });
-    run("git", ["push", "-u", "origin", "HEAD"], { cwd: workDir });
-    const featPr = run(
-      "gh",
-      [
-        "pr",
-        "create",
-        "--title",
-        `feat: 미니 북마크 CRUD 구현 (#${featIssueNum})`,
-        "--body",
-        `## 요약\n북마크 CRUD 구현\n\n## 관련 이슈\nCloses #${featIssueNum}`,
-      ],
-      { cwd: workDir }
+    commitAndMergePr(
+      workDir,
+      `feat: 미니 북마크 CRUD 구현 (#${featIssueNum})`,
+      `## 요약\n북마크 CRUD 구현\n\n## 관련 이슈\nCloses #${featIssueNum}`
     );
-    run("gh", ["pr", "merge", featPr, "--squash", "--delete-branch"], { cwd: workDir });
-    run("git", ["switch", "main"], { cwd: workDir });
-    run("git", ["pull"], { cwd: workDir });
-    assert.equal(run("gh", ["issue", "view", featIssueNum, "--json", "state", "--jq", ".state"], { cwd: workDir }), "CLOSED");
+    updateMain(workDir);
+    assert.equal(issueState(workDir, featIssueNum), "CLOSED");
 
     log(`5. Deploy to ssh ${sshHost}:${item.port} & verify live CRUD`);
     run("git", ["switch", "-c", "chore/deploy-setup"], { cwd: workDir });
     run("bash", [SCAFFOLD_DEPLOY, "on-merge", "."], { cwd: workDir });
 
     remoteDeployPrepared = true;
-    sshRun(`rm -rf "${remoteDir}" && mkdir -p "${remoteDir}"`);
-    execFileSync(
-      "bash",
-      [
-        "-c",
-        `tar --exclude=node_modules --exclude=.git -cf - -C "${workDir}" . | ssh -o BatchMode=yes "${sshHost}" "tar -xf - -C '${remoteDir}'"`,
-      ],
-      { stdio: "inherit" }
-    );
-
-    const envContent = [
-      "NODE_ENV=production",
-      "PORT=3000",
-      "POSTGRES_USER=app",
-      "POSTGRES_PASSWORD=matrix_pg_pass",
-      "POSTGRES_DB=app",
-      "DATABASE_URL=postgresql://app:matrix_pg_pass@db:5432/app",
-    ].join("\n");
-    sshRun(`install -m 600 /dev/null "${remoteEnv}" && cat <<'EOF' > "${remoteEnv}"\n${envContent}\nEOF`);
+    uploadProject(sshRun, sshHost, { workDir, remoteDir, remoteEnv, dbPassword: "matrix_pg_pass" });
 
     sshRun(
       `APP_ENV_FILE="${remoteEnv}" HTTP_PORT="${item.port}" HEALTH_TRIES=60 bash "${remoteDir}/deploy/deploy.sh"`,
@@ -655,23 +522,14 @@ async function runMatrixItem(item, owner) {
     log("Cleanup: remote server, GitHub repo, and local temp dir");
     if (remoteDeployPrepared) {
       try {
-        sshRun(
-          `if [ -f "${remoteDir}/docker-compose.prod.yml" ]; then ` +
-            `APP_ENV_FILE="${remoteEnv}" HTTP_PORT="${item.port}" BUN_VERSION=1 docker compose -f "${remoteDir}/docker-compose.prod.yml" down --remove-orphans || true; ` +
-            `fi; ` +
-            `docker ps -aq --filter "name=${projectName}-" | xargs -r docker rm -f >/dev/null 2>&1 || true; ` +
-            `docker network rm "${projectName}_default" >/dev/null 2>&1 || true; ` +
-            `docker volume rm "${projectName}_pgdata" >/dev/null 2>&1 || true; ` +
-            `docker rmi "${projectName}-frontend:latest" "${projectName}-frontend:previous" "${projectName}-backend:latest" "${projectName}-backend:previous" >/dev/null 2>&1 || true; ` +
-            `rm -rf "${remoteDir}" "${remoteEnv}"`
-        );
+        removeDeployment(sshRun, { project: projectName, remoteDir, remoteEnv, port: item.port });
       } catch (err) {
         console.error(`[${item.key}] WARN remote cleanup: ${err.message}`);
       }
     }
     if (repoCreated && owner) {
       try {
-        run("gh", ["repo", "delete", `${owner}/${projectName}`, "--yes"]);
+        deleteRepo(`${owner}/${projectName}`);
       } catch (err) {
         console.error(`[${item.key}] WARN GitHub delete: ${err.message}`);
       }

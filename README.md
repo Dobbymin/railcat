@@ -104,6 +104,13 @@ Node.js 22+ 기반 `PreToolUse` 훅(`hooks/guard-bash.mjs`, Claude Code/Cursor `
 npm run check
 ```
 
+스캐폴드를 바꿨다면 프로젝트를 실제로 만들고 빌드해 봅니다. GitHub 저장소와 서버는 쓰지 않으며, 패키지는 내려받습니다.
+
+```bash
+npm run test:local -- --list            # 조합 목록 (NestJS, axum, Tauri, GPUI)
+npm run test:local -- --only axum,gpui  # 생략하면 전체 실행
+```
+
 ## Workflow
 
 <p align="center">

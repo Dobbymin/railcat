@@ -40,11 +40,12 @@ mask() {
   local list='\[[^]]*\]?'
   local bare='[^][:space:],;&}"\x27\\[][^[:space:],;&}"\x27]*'
   # \x01 keeps names like TokenExpiredError: out of the token rule. Bearer/Basic come first:
-  # the token rule would take only the word "Bearer".
+  # the token rule would take only the word "Bearer". \x02 stands for [masked] until the end,
+  # because its "]" would close a list too early.
   sed -E \
     -e 's#(Error):#\1\x01:#g' \
-    -e 's#\bbearer[[:space:]]+[a-z0-9._~+/=-]+#Bearer [masked]#Ig' \
-    -e 's#\bbasic[[:space:]]+[a-z0-9+/=]{8,}#Basic [masked]#Ig' \
+    -e 's#\bbearer[[:space:]]+[a-z0-9._~+/=-]+#Bearer \x02#Ig' \
+    -e 's#\bbasic[[:space:]]+[a-z0-9+/=]{8,}#Basic \x02#Ig' \
     -e "s#((authorization|cookie)$sep)($quoted|$list)#\1[masked]#Ig" \
     -e "s#((authorization|cookie)$sep)[^][:space:]\"\x27\\\\[].*#\1[masked]#I" \
     -e "s#((password|passwd|passphrase|secret|token|(api|access|private)[_-]?key)[a-z0-9_-]*$assign)((Some\()?($quoted)|$list|$bare)#\1[masked]#Ig" \
@@ -53,7 +54,8 @@ mask() {
     -e 's#\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]*)?#[masked]#g' \
     -e 's#\b((AKIA|ASIA)[A-Z0-9]{16}|(gh[pousr]_|github_pat_|[sr]k_(live|test)_|sk-|xox[a-z]-)[A-Za-z0-9_-]{10,})#[masked]#g' \
     -e 's#[a-z0-9._%+-]+@([a-z0-9-]+\.)+[a-z]{2,}#[email]#Ig' \
-    -e 's#\x01##g'
+    -e 's#\x01##g' \
+    -e 's#\x02#[masked]#g'
 }
 
 docker logs "${args[@]}" "$container" 2>&1 | mask | cut -c 1-4000

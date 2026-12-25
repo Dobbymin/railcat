@@ -94,6 +94,8 @@ describe("production log access", () => {
       '"passwords":["hunter2","b"]',
       "Cookie: sid=hunter2; theme=hunter2",
       "['Cookie', 'sid=hunter2']",
+      "'set-cookie': [ 'auth=Bearer abc; Path=/', 'sid=hunter2; Path=/' ]",
+      '"authorization":["Bearer 12|hunter2"]',
       '{"headers":{"cookie":"sid=hunter2"},"status":503,"err":"timeout"}',
       "GET /api/x?access_token=hunter2&page=2 500",
       "DATABASE_PASSWORD=hunter2 DB_PASS=hunter2 pwd=hunter2",

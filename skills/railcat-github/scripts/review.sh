@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Records of the 별도 리뷰, bound to the content of the change (its diff against the default branch).
+# Records of the 별도 리뷰, bound to the reviewed commit.
 #   begin [--more]        reviewer: print what to review; --more: the user allowed rounds beyond the limit
 #   pass  < findings      reviewer: no 차단 finding is left (참고 findings may be on stdin)
 #   block < findings      reviewer: 차단 findings are left
@@ -14,7 +14,7 @@ cd "$(git rev-parse --show-toplevel)"
 branch=$(git symbolic-ref --quiet --short HEAD) || die "detached HEAD"
 state="$(cd "$(git rev-parse --git-common-dir)" && pwd)/railcat-review"
 dir="$state/$(printf '%s' "$branch" | git hash-object --stdin)"
-mkdir -p "$dir" "$state/results"
+mkdir -p "$dir"
 
 base_ref() {
   local ref
@@ -36,10 +36,13 @@ is_document() {
 files=()
 while IFS= read -r -d '' f; do is_document "$f" || files+=("$f"); done \
   < <(git diff --no-ext-diff --no-renames --name-only -z "$base" HEAD)
-# line numbers and blob ids change when the default branch is merged, the content does not
-key() {
-  git --literal-pathspecs diff --no-ext-diff --no-textconv --no-color --no-renames --binary --src-prefix=a/ --dst-prefix=b/ -U3 "$base" HEAD -- "${files[@]}" \
-    | sed -e '/^index [0-9a-f]/d' -e 's/^@@ -.*$/@@/' | git hash-object --stdin
+# HEAD still holds the reviewed change when it equals the reviewed commit merged cleanly with the current base,
+# documents aside. Needs git 2.38 (merge-tree --write-tree); an older git asks for a new review.
+holds() { # <reviewed commit>
+  local tree f
+  tree=$(git merge-tree --write-tree "$1" "$base" 2>/dev/null) || return 1
+  while IFS= read -r -d '' f; do is_document "$f" || return 1; done \
+    < <(git diff --no-ext-diff --no-renames --name-only -z "$tree" "HEAD^{tree}")
 }
 clean() { [ -z "$(git status --porcelain --untracked-files=all)" ]; }
 
@@ -48,14 +51,15 @@ finish() { # <통과|차단>
   local expected findings
   expected=$(cat "$dir/open"); findings=$(cat)
   clean || die "files changed during the review: a reviewer does not edit"
-  [ "$(git rev-parse HEAD) $(key)" = "$expected" ] || die "HEAD moved during the review: run begin again"
+  [ "$(git rev-parse HEAD)" = "$expected" ] || die "HEAD moved during the review: run begin again"
   if [ "$1" = 차단 ]; then
     [ -n "$findings" ] || die "a block needs its findings on stdin"
     echo $(( $(cat "$dir/rounds" 2>/dev/null || echo 0) + 1 )) > "$dir/rounds"
+    rm -f "$dir/passed"
   else
     rm -f "$dir/rounds"
+    echo "$expected" > "$dir/passed"
   fi
-  printf '%s\n' "$1" > "$state/results/${expected#* }"
   printf '%s\n%s\n' "$1" "$findings" > "$dir/findings"
   git rev-parse HEAD > "$dir/reviewed"
   rm "$dir/open"
@@ -69,7 +73,7 @@ case ${1:-} in
     if [ "${2:-}" = --more ]; then rm -f "$dir/rounds"; fi
     rounds=$(cat "$dir/rounds" 2>/dev/null || echo 0)
     [ "$rounds" -lt "$limit" ] || die "$limit rounds ended with 차단: ask the user" 3
-    echo "$(git rev-parse HEAD) $(key)" > "$dir/open"
+    git rev-parse HEAD > "$dir/open"
     echo "round: $((rounds + 1))/$limit"
     echo "diff: git diff $base HEAD"
     if [ -f "$dir/reviewed" ] && git merge-base --is-ancestor "$(cat "$dir/reviewed")" HEAD; then
@@ -81,8 +85,9 @@ case ${1:-} in
   show) cat "$dir/findings" 2>/dev/null || die "no review yet" ;;
   gate)
     [ ${#files[@]} -gt 0 ] || { echo "review: 해당 없음"; exit 0; }
-    result=$(cat "$state/results/$(key)" 2>/dev/null || true)
-    [ "$result" = 통과 ] || die "별도 리뷰 ${result:-미실행}"
-    echo "review: 통과" ;;
+    if [ -f "$dir/passed" ] && holds "$(cat "$dir/passed")"; then echo "review: 통과"; exit 0; fi
+    # the last review was of exactly this commit and blocked it
+    [ "$(cat "$dir/reviewed" 2>/dev/null)" != "$(git rev-parse HEAD)" ] || die "별도 리뷰 $(head -n 1 "$dir/findings")"
+    die "별도 리뷰 미실행" ;;
   *) sed -n '2,9s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

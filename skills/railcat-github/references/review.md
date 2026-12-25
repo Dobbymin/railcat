@@ -1,6 +1,6 @@
 # 별도 리뷰 and PR comments
 
-An agent that did not write the change reviews it before the merge. `<dir>` = the `railcat-github` skill folder. `review.sh` records the result for the content of the change; `pr.sh merge` refuses a change without `통과`.
+An agent that did not write the change reviews it before the merge. `<dir>` = the `railcat-github` skill folder. `review.sh` records the result for the reviewed commit, which survives a clean merge of the default branch and edits of documents; `pr.sh merge` refuses a change without `통과`.
 
 ## 1. Run the review (the implementing agent)
 

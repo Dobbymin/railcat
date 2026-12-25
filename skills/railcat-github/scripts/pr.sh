@@ -21,16 +21,16 @@ seen="$(cd "$(git rev-parse --git-common-dir)" && pwd)/railcat-seen-comments"
 
 # One line per open item: id, author, kind, url. A reply made by `answer` carries a marker with the id it answers.
 open_comments() { # <PR>
-  local items answered id author kind url ids allowed=" " denied=" " permission
+  local printed=" " items answered id author kind url ids allowed=" " denied=" " permission
   items=$(gh api graphql -F owner='{owner}' -F name='{repo}' -F number="$1" -f query='
     query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
-      reviewThreads(first:100){totalCount nodes{id isResolved comments(first:1){nodes{author{login} url}}}}
+      reviewThreads(first:100){totalCount nodes{id isResolved comments(first:100){totalCount nodes{author{login} url}}}}
       latestOpinionatedReviews(first:100){totalCount nodes{id state author{login} url}}
       reviews(first:100){totalCount nodes{id state body author{login} url}}
       comments(first:100){totalCount nodes{id body author{login} url}}}}}' --jq '
     .data.repository.pullRequest
-    | (if ([.reviewThreads,.latestOpinionatedReviews,.reviews,.comments] | any(.totalCount > 100)) then ["many","-","many","-"] else empty end),
-      (.reviewThreads.nodes[] | select(.isResolved | not) | [.id, (.comments.nodes[0].author.login // "ghost"), "thread", .comments.nodes[0].url]),
+    | (if ([.reviewThreads,.latestOpinionatedReviews,.reviews,.comments] | any(.totalCount > 100)) or (.reviewThreads.nodes | any(.comments.totalCount > 100)) then ["many","-","many","-"] else empty end),
+      (.reviewThreads.nodes[] | select(.isResolved | not) | .id as $t | .comments.nodes[] | [$t, (.author.login // "ghost"), "thread", .url]),
       (.latestOpinionatedReviews.nodes[] | select(.state == "CHANGES_REQUESTED") | [.id, (.author.login // "ghost"), "changes-requested", .url]),
       (.reviews.nodes[] | select(.state != "CHANGES_REQUESTED" and .state != "DISMISSED" and .state != "PENDING" and .body != "") | [.id, (.author.login // "ghost"), "review", .url]),
       (.comments.nodes[]
@@ -49,7 +49,7 @@ open_comments() { # <PR>
     case $permission in admin|write|maintain) allowed="$allowed$1 "; return 0;; esac
     denied="$denied$1 "; return 1
   }
-  answered=" $(tr '\n' ' ' < "$seen" 2>/dev/null || true) "
+  answered=" $(cat "$seen" 2>/dev/null | tr '\n' ' ') "
   while IFS=$'\t' read -r id author kind url; do
     if [ "$kind" = many ]; then die "more than 100 comments: check PR $1 by hand"; fi
     if [ "$kind" = answer ] && can_write "$author"; then answered="$answered$id "; fi
@@ -59,6 +59,9 @@ open_comments() { # <PR>
     can_write "$author" || continue
     # an answer closes a comment; a thread has its own state, and requested changes wait for the reviewer
     if [ "$kind" = comment ] || [ "$kind" = review ]; then case $answered in *" $id "*) continue;; esac; fi
+    # a thread has one line per comment, so that a request below somebody else's comment counts
+    case $printed in *" $id "*) continue;; esac
+    printed="$printed$id "
     printf '%s\t%s\t%s\t%s\n' "$id" "$author" "$kind" "$url"
   done <<< "$items"
 }

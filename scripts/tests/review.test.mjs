@@ -89,8 +89,28 @@ describe("separate review", () => {
       };
       mergeMain("0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n"); // moves the changed line
       ok(review(["gate"]));
-      mergeMain("0\n1\n2\n3\n4\n5\n6\nseven\n8\n9\n");
-      refused(review(["gate"]), /미실행/); // next to the changed line
+      // a merge resolved by hand
+      assert.throws(() => mergeMain("0\n1\n2\n3\n4\n5\n6\n7\n8\nNINE\n"));
+      commit("app.txt", "0\n1\n2\n3\n4\n5\n6\n7\n8\nnine\n");
+      refused(review(["gate"]), /미실행/);
+    }));
+
+  it("needs a new review when the same edit moves to another place with the same surroundings", () =>
+    withRepo(({ git, commit, review }) => {
+      const block = "a\nb\nc\ndebug: false\nx\ny\nz\n";
+      git("switch", "-q", "main");
+      commit("config.yml", `staging\n${block}production\n${block}`);
+      git("push", "-q", "origin", "main");
+      git("switch", "-qc", "feat/2-b");
+      const at = (n) => {
+        let i = 0;
+        return `staging\n${block}production\n${block}`.replace(/false/g, (m) => (i++ === n ? "true" : m));
+      };
+      commit("config.yml", at(0));
+      ok(review(["begin"]));
+      ok(review(["pass"]));
+      commit("config.yml", at(1));
+      refused(review(["gate"]), /미실행/);
     }));
 
   it("rejects a result when files or HEAD changed during the review", () =>
@@ -166,16 +186,16 @@ esac
           },
         })
       );
-    return { by, serve, merged: () => fs.existsSync(path.join(root, "merged")) };
+    return { by, list, serve, merged: () => fs.existsSync(path.join(root, "merged")) };
   };
   const ids = (res) => (ok(res), res.stdout.split("\n").filter(Boolean).map((l) => l.split("\t")[0]));
 
   it("lists only what people with write access left open", { skip: !hasJq && "jq not installed" }, () =>
     withRepo((ctx) => {
-      const { by, serve } = setup(ctx);
-      const thread = (id, login, isResolved) => ({ id, isResolved, comments: { nodes: [by(login, { id })] } });
+      const { by, list, serve } = setup(ctx);
+      const thread = (id, login, isResolved) => ({ id, isResolved, comments: list([].concat(login).map((l) => by(l, { id }))) });
       serve({
-        threads: [thread("PRRT_1", "owner", false), thread("PRRT_2", "owner", true), thread("PRRT_3", "reader", false)],
+        threads: [thread("PRRT_1", "owner", false), thread("PRRT_2", "owner", true), thread("PRRT_3", "reader", false), thread("PRRT_4", ["some-bot", "owner", "owner"], false)],
         opinions: [by("owner", { id: "R1", state: "CHANGES_REQUESTED" }), by("owner", { id: "R2", state: "APPROVED" })],
         reviews: [by("owner", { id: "R3", state: "COMMENTED", body: "fix this" }), by("owner", { id: "R4", state: "COMMENTED", body: "" })],
         comments: [
@@ -187,9 +207,9 @@ esac
           by(null, { id: "C6", body: "deleted account" }),
         ],
       });
-      assert.deepEqual(ids(ctx.pr("comments", "7")), ["PRRT_1", "R1", "R3", "C1"]);
+      assert.deepEqual(ids(ctx.pr("comments", "7")), ["PRRT_1", "PRRT_4", "R1", "R3", "C1"]);
       ok(ctx.pr("seen", "7", "C1"));
-      assert.deepEqual(ids(ctx.pr("comments", "7")), ["PRRT_1", "R1", "R3"]);
+      assert.deepEqual(ids(ctx.pr("comments", "7")), ["PRRT_1", "PRRT_4", "R1", "R3"]);
     })
   );
 

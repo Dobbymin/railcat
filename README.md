@@ -134,7 +134,7 @@ apps/backend
 .github/workflows  # CI·배포
 ```
 
-이후 이슈마다 `/railcat:work #N`으로 시작하고 `/railcat:pr`로 마칩니다. `/railcat:work all`은 의존 이슈가 닫힌 이슈부터 worktree에서 병렬로 구현하고, 별도 리뷰, 실행 검증, CI가 통과하면 머지한 뒤 다음 웨이브로 넘어갑니다. 브랜치 보호와 auto-merge가 켜져 있어야 합니다.
+이후 이슈마다 `/railcat:work #N`으로 시작하고 `/railcat:pr`로 마칩니다. `/railcat:work all`은 의존 이슈가 닫힌 이슈부터 worktree에서 병렬로 구현하고, 별도 리뷰, 실행 검증, CI가 통과하면 머지한 뒤 다음 웨이브로 넘어갑니다. 브랜치 보호와 auto-merge가 켜져 있어야 합니다. 자동 머지를 켠 뒤에 달린 코멘트는 에이전트가 PR을 다시 볼 때 처리하므로, 그 전에 CI가 끝나면 머지될 수 있습니다. 확실히 막으려면 브랜치 보호에서 대화 해결 필수(Require conversation resolution)를 켜세요.
 
 ## Requirements
 

@@ -79,31 +79,76 @@ describe("production log access", () => {
     const log = [
       "postgresql://app:hunter2@db:5432/app",
       "Authorization: Bearer hunter2.x",
+      "Authorization: Token hunter2",
+      'Authorization: Digest username="kim", response="hunter2"',
       '{"password":"hunter2 hunter2","id":7}',
+      '{"password": "a\\"hunter2", "id":8}',
       '{\\"token\\":\\"hunter2\\",\\"ok\\":1}',
+      '{\\"password\\":\\"hun\\\\\\"hunter2\\",\\"ok\\":2}',
+      `${"x".repeat(3965)} "password":"${"hunter2 ".repeat(20)}"`,
+      'password: Some("hunter2")',
+      '"passwords":["hunter2","b"]',
       "Cookie: sid=hunter2; theme=hunter2",
+      "['Cookie', 'sid=hunter2']",
+      '{"headers":{"cookie":"sid=hunter2"},"status":503,"err":"timeout"}',
       "GET /api/x?access_token=hunter2&page=2 500",
-      "DATABASE_PASSWORD=hunter2",
+      "DATABASE_PASSWORD=hunter2 DB_PASS=hunter2 pwd=hunter2",
+      "key AKIAHUNTER2HUNTER2AB ghp_hunter2hunter2hunter2",
       "login failed for kim@example.com",
+      '{"url":"http://api:3000/users","status":500,"frame":"node_modules/@nestjs/core@11.0.1/x.js"}',
       "Error: boom at src/a.ts:12:3",
     ];
     fs.writeFileSync(path.join(dir, "log"), `${log.join("\n")}\n`);
     stub("docker", `case $1 in ps) echo abc ;; logs) cat "${path.join(dir, "log")}" >&2 ;; esac`);
     const { status, stdout } = run("logs-server.sh", [], { SSH_ORIGINAL_COMMAND: "backend" });
     assert.equal(status, 0);
-    assert.doesNotMatch(stdout, /hunter2|kim@/);
+    assert.doesNotMatch(stdout, /hunter2|kim@/i);
     assert.match(stdout, /"id":7/);
+    assert.match(stdout, /"id":8/);
+    assert.match(stdout, /"status":503,"err":"timeout"/);
     assert.match(stdout, /page=2 500/);
+    assert.ok(stdout.includes('"http://api:3000/users","status":500,"frame":"node_modules/@nestjs/core@11.0.1/x.js"'));
     assert.match(stdout, /Error: boom at src\/a\.ts:12:3/);
   });
 
-  it("stops when the log host is not configured, and never shares another connection", () => {
-    const { scaffold, stub, run } = repo("client");
+  it("fails when the service has no container", () => {
+    const { scaffold, stub, run } = repo("missing");
     scaffold();
-    stub("ssh", `case "$*" in *-G*) echo "hostname $HOST_NAME" ;; *) echo "$*" ;; esac`);
-    assert.equal(run("logs.sh", ["status"], { HOST_NAME: "my-app-logs" }).status, 78);
-    const { stdout } = run("logs.sh", ["backend", "50", "1h"], { HOST_NAME: "192.0.2.1" });
-    assert.match(stdout, /ControlPath=none/);
-    assert.match(stdout, / my-app-logs backend 50 1h$/m);
+    stub("docker", ":");
+    const result = run("logs-server.sh", [], { SSH_ORIGINAL_COMMAND: "backend" });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /no container for backend/);
+  });
+
+  it("uses only the log key and its own config, and passes no other arguments to ssh", () => {
+    const { scaffold, stub, run, dir } = repo("client");
+    scaffold();
+    stub("ssh", 'printf "%s\\n" "$@"');
+    assert.equal(run("logs.sh", ["status"], { HOME: dir }).status, 78);
+    fs.mkdirSync(path.join(dir, ".ssh"));
+    fs.writeFileSync(path.join(dir, ".ssh/my-app-logs.conf"), "");
+    assert.equal(run("logs.sh", ["status"], { HOME: dir }).status, 78);
+    fs.writeFileSync(path.join(dir, ".ssh/my-app-logs"), "");
+    for (const bad of [[], ["id"], ["-oProxyCommand=touch x"], ["backend", "5", "1h;id"]]) {
+      const result = run("logs.sh", bad, { HOME: dir });
+      assert.equal(result.status, 64, JSON.stringify(bad));
+      assert.equal(result.stdout, "");
+    }
+    const args = run("logs.sh", ["backend", "50", "1h"], { HOME: dir }).stdout.trim().split("\n");
+    assert.deepEqual(args.slice(0, 2), ["-F", path.join(dir, ".ssh/my-app-logs.conf")]);
+    assert.ok(args.includes(`IdentityFile=${path.join(dir, ".ssh/my-app-logs")}`));
+    assert.ok(args.includes("IdentitiesOnly=yes"));
+    assert.ok(args.includes("ControlPath=none"));
+    assert.deepEqual(args.slice(-3), ["--", "my-app-logs", "backend 50 1h"]);
+  });
+
+  it("reads a compose name with a comment, quotes or CRLF", () => {
+    for (const [i, line] of ['name: my-app # prod\n', 'name: "my-app"\r\n', "name: my-app  \n"].entries()) {
+      const { scaffold, dir, read } = repo(`name-${i}`);
+      fs.writeFileSync(path.join(dir, "docker-compose.prod.yml"), `${line}services:\n  backend:\n    image: x\n`);
+      const result = scaffold();
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(read("deploy/logs.sh"), /-- my-app-logs "/);
+    }
   });
 });

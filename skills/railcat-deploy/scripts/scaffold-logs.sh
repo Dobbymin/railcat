@@ -6,7 +6,7 @@ T="$(cd "$(dirname "$0")/../templates/deploy" && pwd)"
 cd "${1:-.}"
 compose=docker-compose.prod.yml
 [ -f "$compose" ] || { echo "$compose not found: set up the deploy first (railcat-deploy SKILL.md section 2)" >&2; exit 1; }
-project=$(sed -n 's/^name: *//p' "$compose" | tr -d "\"'" | head -n 1)
+project=$(sed -n 's/^name: *//p' "$compose" | sed -e 's/ #.*//' | tr -d "\"'[:space:]")
 [[ $project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || { echo "$compose has no valid top-level name" >&2; exit 1; }
 services='backend|nginx'
 if grep -q '^  frontend:' "$compose"; then services='backend|frontend|nginx'; fi

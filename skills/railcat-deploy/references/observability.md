@@ -31,15 +31,15 @@ The key can only run `deploy/logs-server.sh`: no shell, file copy or port forwar
    ```
 2. Install the script on the server, owned by root so that the key cannot replace it:
    ```bash
-   scp deploy/logs-server.sh <user>@<서버 주소>:/tmp/<app>-logs
-   ssh -t <user>@<서버 주소> 'sudo install -o root -g root -m 755 /tmp/<app>-logs /usr/local/bin/<app>-logs'
+   scp deploy/logs-server.sh <user>@<서버 주소>:<app>-logs.new
+   ssh -t <user>@<서버 주소> 'sudo install -o root -g root -m 755 <app>-logs.new /usr/local/bin/<app>-logs && rm <app>-logs.new'
    ```
    Repeat this step whenever `deploy/logs-server.sh` changes. Deploys do not update it.
 3. Register the key for that script only. The `restrict,command=` part is what makes it log-only; a line without it gives full access:
    ```bash
-   ssh <user>@<서버 주소> 'umask 077; mkdir -p ~/.ssh; printf "restrict,command=\"/usr/local/bin/<app>-logs\" %s\n" "$(cat)" >> ~/.ssh/authorized_keys' < ~/.ssh/<app>-logs.pub
+   ssh <user>@<서버 주소> 'umask 077; mkdir -p ~/.ssh; printf "\nrestrict,command=\"/usr/local/bin/<app>-logs\" %s\n" "$(cat)" >> ~/.ssh/authorized_keys' < ~/.ssh/<app>-logs.pub
    ```
-4. Add to `~/.ssh/config` on the same computer (the address stays out of the repo):
+4. Create `~/.ssh/<app>-logs.conf` on the same computer. A separate file, not `~/.ssh/config`: a key set there for every host would be tried too and give full access.
    ```
    Host <app>-logs
      HostName <서버 주소>
@@ -47,7 +47,13 @@ The key can only run `deploy/logs-server.sh`: no shell, file copy or port forwar
      IdentityFile ~/.ssh/<app>-logs
      IdentitiesOnly yes
    ```
-5. Connect once and accept the host key: `ssh <app>-logs status`. It MUST list the services. Then `ssh <app>-logs id` MUST print the `usage:` line. If it prints a user id, the key is not restricted: remove its line from `~/.ssh/authorized_keys` on the server and repeat step 3.
+   Add `Port` when the server does not use 22.
+5. Check both:
+   ```bash
+   bash deploy/logs.sh status                    # MUST list the services
+   ssh -F ~/.ssh/<app>-logs.conf <app>-logs id   # MUST print the "usage:" line
+   ```
+   If the second command prints a user id, the key is not restricted: remove its line from `~/.ssh/authorized_keys` on the server and repeat step 3.
 
 To take the access away, delete that line on the server.
 
@@ -61,8 +67,8 @@ bash deploy/logs.sh backend 1000 2h   # up to 1000 lines (max 2000) of the last 
 
 | Result | Meaning |
 |---|---|
-| Exit 78 | `~/.ssh/config` has no `<app>-logs` host here. Cloud and CI agents never have it. |
-| Exit 255 | SSH failed: address, key, or host key not accepted yet (section 2 step 5) |
+| Exit 78 | `~/.ssh/<app>-logs.conf` or the key is missing here. Cloud and CI agents never have it. |
+| Exit 255 | SSH failed: address, key, or host key not accepted yet (the user runs the second command of section 2 step 5 and accepts it) |
 | Exit 64 | Wrong arguments |
 
 - Passwords, tokens, cookies and email addresses are masked on the server, best effort. A value that still gets through MUST NOT be repeated. Tell the user which code logs it and offer to fix that.
@@ -132,8 +138,11 @@ Only when the user chose it. This covers server errors; browser errors are not s
                        .maybe_release(sentry::release_name!())
                        .send_default_pii(false)
                        .before_send(|mut event| {
-                           // the query string may hold tokens or personal data
+                           // these may hold tokens or personal data
                            if let Some(request) = event.request.as_mut() {
+                               request.headers.clear();
+                               request.cookies = None;
+                               request.data = None;
                                request.query_string = None;
                                if let Some(url) = request.url.as_mut() {
                                    url.set_query(None);

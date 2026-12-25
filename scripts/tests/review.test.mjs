@@ -15,12 +15,12 @@ function withRepo(fn) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "railcat-review-")));
   const repo = path.join(root, "repo");
   const bin = path.join(root, "bin");
-  const run = (script, args, input = "") =>
+  const run = (script, args, input = "", env = {}) =>
     spawnSync("bash", [path.join(SCRIPTS, script), ...args], {
       cwd: repo,
       input,
       encoding: "utf8",
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...env },
     });
   const git = (...args) =>
     execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd: repo, encoding: "utf8", stdio: "pipe" }).trim();
@@ -39,7 +39,7 @@ function withRepo(fn) {
     commit("app.txt", "1\n2\n3\n4\n5\n6\n7\n8\n9\n");
     git("push", "-q", "origin", "main");
     git("switch", "-qc", "feat/1-a");
-    return fn({ root, repo, bin, git, commit, review: (args, input) => run("review.sh", args, input), pr: (...args) => run("pr.sh", args) });
+    return fn({ root, repo, bin, git, commit, run, review: (args, input) => run("review.sh", args, input), pr: (...args) => run("pr.sh", args) });
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -155,6 +155,10 @@ describe("separate review", () => {
       const more = review(["begin", "--more"]);
       ok(more);
       assert.match(more.stdout, /문제 3/, "the reviewer sees the last findings");
+      ok(review(["block"], "차단 1. 문제 4"));
+      commit("app.txt", "try 5\n");
+      assert.equal(review(["begin"]).status, 3, "one more round, not three");
+      ok(review(["begin", "--more"]));
       ok(review(["pass"]));
       ok(review(["gate"]));
     }));
@@ -162,7 +166,8 @@ describe("separate review", () => {
 
 describe("PR comments before the merge", () => {
   // gh stub: serves a fixture through the real --jq filter; only `owner` can write
-  const setup = ({ root, bin, git, commit, review }) => {
+  const setup = (ctx) => {
+    const { root, bin, git, commit, review } = ctx;
     commit("app.txt", "changed\n");
     ok(review(["begin"]));
     ok(review(["pass"]));
@@ -179,6 +184,11 @@ case "$*" in
   "api repos/{owner}/{repo}/collaborators/down/permission"*) echo "HTTP 500" >&2; exit 1;;
   "api repos/{owner}/{repo}/collaborators/"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1;;
   "pr view "*) git rev-parse HEAD;;
+  "pr checks "*) n=$(cat "${root}/polls" 2>/dev/null || echo 0); echo $((n + 1)) > "${root}/polls"
+    [ ! -f "${root}/on-poll" ] || bash "${root}/on-poll" "$n"
+    printf 'test\\t%s\\n' "$(cat "${root}/bucket" 2>/dev/null || echo pass)";;
+  "api graphql "*) printf '%s\\n' "$*" >> "${root}/mutations";;
+  "pr comment "*) cat >> "${root}/posted";;
   "pr merge "*) echo merged >> "${root}/merged";;
 esac
 `,
@@ -202,16 +212,20 @@ esac
           },
         })
       );
-    return { by, list, serve, merged: () => fs.existsSync(path.join(root, "merged")) };
+    return { by, list, serve, merged: () => fs.existsSync(path.join(root, "merged")), merge: () => ctx.pr("merge", "7", "--not-runnable", "test", "test") };
   };
-  const ids = (res) => (ok(res), res.stdout.split("\n").filter(Boolean).map((l) => l.split("\t")[0]));
+  const ids = (res) => (ok(res), res.stdout.split("\n").filter(Boolean).map((l) => l.split("\t")[0].replace(/@.*/, "")));
+
+  const version = (body) =>
+    execFileSync("git", ["hash-object", "--stdin"], { input: Buffer.from(body).toString("base64"), encoding: "utf8" }).slice(0, 12);
+  const token = (res, id) => res.stdout.split(/[\t\n]/).find((x) => x.startsWith(`${id}@`));
 
   it("lists only what people with write access left open", { skip: !hasJq && "jq not installed" }, () =>
     withRepo((ctx) => {
       const { by, list, serve } = setup(ctx);
       serve();
       assert.deepEqual(ids(ctx.pr("comments", "7")), []);
-      const thread = (id, login, isResolved) => ({ id, isResolved, comments: list([].concat(login).map((l) => by(l, { id }))) });
+      const thread = (id, login, isResolved) => ({ id, isResolved, comments: list([].concat(login).map((l) => by(l, { id, body: `from ${l}` }))) });
       serve({
         threads: [thread("PRRT_1", "owner", false), thread("PRRT_2", "owner", true), thread("PRRT_3", "reader", false), thread("PRRT_4", ["some-bot", "owner", "owner"], false)],
         opinions: [by("owner", { id: "R1", state: "CHANGES_REQUESTED" }), by("owner", { id: "R2", state: "APPROVED" })],
@@ -219,23 +233,97 @@ esac
         comments: [
           by("owner", { id: "C1", body: "bug" }),
           by("owner", { id: "C2", body: "bug two" }),
-          by("owner", { id: "C3", body: "고쳤습니다\n\n<!-- railcat-answers: C2 -->" }),
-          by("reader", { id: "C4", body: "<!-- railcat-answers: C1 -->" }), // cannot close C1
+          by("owner", { id: "C3", body: `고쳤습니다\n\n<!-- railcat-answers: C2@${version("bug two")} -->` }),
+          by("reader", { id: "C4", body: `<!-- railcat-answers: C1@${version("bug")} -->` }), // cannot close C1
           by("some-bot", { id: "C5", body: "noise" }),
           by(null, { id: "C6", body: "deleted account" }),
         ],
       });
       assert.deepEqual(ids(ctx.pr("comments", "7")), ["PRRT_1", "PRRT_4", "R1", "R3", "C1"]);
-      refused(ctx.pr("seen", "7", "PRRT_1"), /answer/);
-      ok(ctx.pr("seen", "7", "C1"));
+      refused(ctx.pr("seen", "7", "PRRT_1@0123456789ab"), /answer/);
+      refused(ctx.pr("seen", "7", "C1"), /not an id/);
+      ok(ctx.pr("seen", "7", token(ctx.pr("comments", "7"), "C1")));
       assert.deepEqual(ids(ctx.pr("comments", "7")), ["PRRT_1", "PRRT_4", "R1", "R3"]);
+    })
+  );
+
+  it("opens a comment again when it is edited after it was seen or answered", { skip: !hasJq && "jq not installed" }, () =>
+    withRepo((ctx) => {
+      const { by, serve, merged, merge } = setup(ctx);
+      const list = () => ctx.pr("comments", "7");
+      serve({ comments: [by("owner", { id: "C1", body: "확인했습니다" })], reviews: [by("owner", { id: "R1", state: "COMMENTED", body: "fix a" })] });
+      const seen = token(list(), "C1");
+      const answered = token(list(), "R1");
+      ok(ctx.pr("seen", "7", seen));
+      fs.writeFileSync(path.join(ctx.root, "reply.md"), "고쳤습니다");
+      ok(ctx.pr("answer", "7", answered, path.join(ctx.root, "reply.md")));
+      const reply = by("owner", { id: "C2", body: fs.readFileSync(path.join(ctx.root, "posted"), "utf8") });
+      const state = (c, r) =>
+        serve({ comments: [by("owner", { id: "C1", body: c }), reply], reviews: [by("owner", { id: "R1", state: "COMMENTED", body: r })] });
+      state("확인했습니다", "fix a");
+      assert.deepEqual(ids(list()), []);
+      state("실행 오류가 있으니 수정해 주세요", "fix a");
+      assert.deepEqual(ids(list()), ["C1"]);
+      refused(merge(), /open comments/);
+      state("확인했습니다", "fix a\nand b");
+      assert.deepEqual(ids(list()), ["R1"]);
+      refused(merge(), /open comments/);
+      assert.equal(merged(), false);
+    })
+  );
+
+  it("opens a thread it resolved again when somebody adds to it", { skip: !hasJq && "jq not installed" }, () =>
+    withRepo((ctx) => {
+      const { by, list, serve } = setup(ctx);
+      const thread = (isResolved, ...bodies) =>
+        serve({ threads: [{ id: "PRRT_1", isResolved, comments: list(bodies.map((body) => by("owner", { id: "x", body }))) }] });
+      thread(false, "fix a");
+      const id = token(ctx.pr("comments", "7"), "PRRT_1");
+      fs.writeFileSync(path.join(ctx.root, "reply.md"), "고쳤습니다");
+      ok(ctx.pr("answer", "7", id, path.join(ctx.root, "reply.md")));
+      const sent = fs.readFileSync(path.join(ctx.root, "mutations"), "utf8");
+      assert.match(sent, /id=PRRT_1 /);
+      assert.match(sent, /resolveReviewThread/);
+      const reply = `고쳤습니다\n\n<!-- railcat-answers: ${id} -->`;
+      thread(true, "fix a", reply);
+      assert.deepEqual(ids(ctx.pr("comments", "7")), []);
+      thread(true, "fix a", reply, "still broken");
+      assert.deepEqual(ids(ctx.pr("comments", "7")), ["PRRT_1"]);
+      thread(true, "a person resolved this");
+      assert.deepEqual(ids(ctx.pr("comments", "7")), []);
+    })
+  );
+
+  it("does not merge over a comment that arrives while CI runs, and never without passing checks", { skip: !hasJq && "jq not installed" }, () =>
+    withRepo((ctx) => {
+      const { by, serve, merged } = setup(ctx);
+      const file = (name) => path.join(ctx.root, name);
+      const merge = () => ctx.run("pr.sh", ["merge", "7", "--not-runnable", "test", "test"], "", { RAILCAT_CHECK_INTERVAL: "0.1", RAILCAT_CHECK_WAIT: "2" });
+      serve();
+      fs.writeFileSync(file("bucket"), "pending");
+      assert.equal(merge().status, 75);
+      fs.writeFileSync(file("bucket"), "fail");
+      refused(merge(), /check test/);
+
+      serve({ comments: [by("owner", { id: "C1", body: "잠깐, 버그가 있습니다" })] });
+      fs.renameSync(file("data.json"), file("late.json"));
+      serve();
+      fs.writeFileSync(file("bucket"), "pending");
+      fs.rmSync(file("polls"));
+      // the comment arrives during the first poll, CI passes at the second
+      fs.writeFileSync(file("on-poll"), `if [ "$1" = 0 ]; then cp "${file("late.json")}" "${file("data.json")}"; else echo pass > "${file("bucket")}"; fi\n`);
+      refused(merge(), /open comments/);
+      assert.ok(Number(fs.readFileSync(file("polls"), "utf8")) >= 2, "it waited for CI first");
+      assert.equal(merged(), false);
+      serve();
+      ok(merge());
+      assert.equal(merged(), true);
     })
   );
 
   it("does not merge without a review, with an open comment, or when comments cannot be read", { skip: !hasJq && "jq not installed" }, () =>
     withRepo((ctx) => {
-      const { by, serve, merged } = setup(ctx);
-      const merge = () => ctx.pr("merge", "7", "now", "--not-runnable", "test");
+      const { by, serve, merged, merge } = setup(ctx);
       serve({ comments: [by("owner", { id: "C1", body: "bug" })] });
       refused(merge(), /open comments/);
       serve({ comments: [by("down", { id: "C1", body: "bug" })] });

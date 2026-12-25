@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Records of the 별도 리뷰, bound to the reviewed commit.
-#   begin [--more]        reviewer: print what to review; --more: the user allowed rounds beyond the limit
+#   begin [--more]        reviewer: print what to review; --more: the user allowed one round beyond the limit
 #   pass  < findings      reviewer: no 차단 finding is left (참고 findings may be on stdin)
 #   block < findings      reviewer: 차단 findings are left
 #   show                  print the newest findings of this branch
@@ -75,8 +75,8 @@ case ${1:-} in
   begin)
     clean || die "uncommitted or untracked files: commit, ignore or remove them first"
     [ ${#files[@]} -gt 0 ] || { echo "review: 해당 없음 (documents only)"; exit 0; }
-    if [ "${2:-}" = --more ]; then rm -f "$dir/rounds"; fi
     rounds=$(cat "$dir/rounds" 2>/dev/null || echo 0)
+    if [ "${2:-}" = --more ] && [ "$rounds" -ge "$limit" ]; then rounds=$((limit - 1)); echo "$rounds" > "$dir/rounds"; fi
     [ "$rounds" -lt "$limit" ] || die "$limit rounds ended with 차단: ask the user" 3
     git rev-parse HEAD > "$dir/open"
     echo "round: $((rounds + 1))/$limit"

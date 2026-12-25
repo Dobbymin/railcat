@@ -1,11 +1,13 @@
 ---
 name: railcat-scaffold
-description: Scaffold a new railcat project — frontend (React + Vite or Next.js App Router, Tailwind v4 + shadcn/ui, 4-layer or FSD) or backend (NestJS + Prisma, or Rust axum + sqlx; feature modules, PostgreSQL), with oxlint (type-aware + layer boundaries), prettier, lefthook, tests, agent rules, and DESIGN.md; or a desktop app (Tauri v2 or Rust GPUI). Use when the user runs /railcat:scaffold or asks to create or set up the frontend or backend of a new project.
+description: Scaffold a new railcat project — frontend (React + Vite or Next.js App Router, Tailwind v4 + shadcn/ui, 4-layer or FSD) or backend (NestJS + Prisma, or Rust axum + sqlx; feature modules, PostgreSQL), with oxlint (type-aware + layer boundaries), prettier, lefthook, tests, agent rules, a verify skill, and docs/DESIGN.md; or a desktop app (Tauri v2 or Rust GPUI). Use when the user runs /railcat:scaffold or asks to create or set up the frontend or backend of a new project.
 ---
 
 # railcat-scaffold
 
 Frontend (sections 2–7), backend (section 8), Turborepo monorepo with both (section 9), axum backend ([references/axum.md](references/axum.md); read it only when `backend.stack` is `axum`), Tauri desktop app ([references/tauri.md](references/tauri.md)), Rust desktop app with GPUI ([references/gpui.md](references/gpui.md)), Rust workspace base ([references/rust.md](references/rust.md); read it only when the user asks for Rust without an app). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
+
+Every scaffold, Tier 2 included, runs section 10 before its commit.
 
 ## Output language
 
@@ -27,7 +29,7 @@ Read `.railcat/config.yaml` → `repo.*`, `frontend.*`, `backend.*`, and `deskto
 | Package manager | `bun`, pnpm, npm, yarn, yarn berry | `bun` |
 | Stack | `vite-react` (CSR), `next` (App Router, SSR), other | `vite-react`, `next` |
 | CSS | `tailwind-shadcn`, css, scss, emotion, emotion-chakra, other | `tailwind-shadcn` |
-| Design source | `doc` (DESIGN.md), figma, stitch | `doc` |
+| Design source | `doc` (docs/DESIGN.md), figma, stitch | `doc` |
 | Structure | `four-layer`, `fsd`, `conventional` | `four-layer`, `fsd` |
 | Backend | none, `nestjs`, `axum`, nestjs-fastify, fastapi, django, spring | `nestjs`, `axum` |
 | Database (backend only) | `postgres-prisma` (axum: `postgres-sqlx`), mysql, drizzle, typeorm | `postgres-prisma`, `postgres-sqlx` (axum) |
@@ -91,7 +93,7 @@ MUST NOT change global git config.
 1. In `.github/workflows/ci.yml`, add `e2e` to the matrix `task` list (template already installs Chromium when `task == 'e2e'`).
 2. Add `e2e` to `github.requiredChecks` in `.railcat/config.yaml`.
 3. If branch protection exists, offer to add `e2e` as a required check (same `gh api` command as `railcat-github` section 1, with every required check listed). Run only on yes.
-4. Commit with `chore: FE 프로젝트 생성 (#N)` and continue with `/railcat:pr`.
+4. Section 10, then commit with `chore: FE 프로젝트 생성 (#N)` and continue with `/railcat:pr`.
 
 ## 6. Design
 
@@ -99,11 +101,13 @@ MUST NOT change global git config.
 
 | Value | Action |
 |---|---|
-| `doc` | Run a short interview (one round): 톤, 색상, 타이포, 밀도, 레퍼런스 URL. Offer presets from `templates/design/` (`editorial`, `minimal`, `playful`, `dense-dashboard`) as starting points. Write `DESIGN.md` at the repo root with a token table (OKLCH colors, fonts, radius, spacing, motion) and MUST / MUST NOT rules. Map colors into `src/index.css` (Vite) or `app/globals.css` (Next) CSS variables. |
+| `doc` | Run a short interview (one round): 톤, 색상, 타이포, 밀도, 레퍼런스 URL. Offer presets from `templates/design/` (`editorial`, `minimal`, `playful`, `dense-dashboard`) as starting points. Write `docs/DESIGN.md` (repo root `docs/`, also in a monorepo) with a token table (OKLCH colors, fonts, radius, spacing, motion) and MUST / MUST NOT rules. Map colors into `src/index.css` (Vite) or `app/globals.css` (Next) CSS variables. |
 | `figma` | Tell the user how to connect the Figma MCP server; do not add it to config files. |
 | `stitch` | Tell the user how to connect the Stitch MCP server; do not add it to config files. |
 
 UI quality filter (all values): recommend antislop in During mode — `npx antislop-ai --mode during` (https://github.com/miqdadbadjuber/anti-slop). Run only if the user agrees.
+
+A `DESIGN.md` already at the repo root: see "Design file location" in [references/verify.md](references/verify.md).
 
 ## 7. Tier 2 (best-effort)
 
@@ -133,7 +137,7 @@ Then:
 3. Boundary check: create `src/common/__boundary-check.ts` importing `../modules/health/health.service.js`, run `bun run lint`, confirm `no-restricted-imports` fails, delete it.
 4. Optional live check (ask first; needs Docker): `docker run -d --name app-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17`, copy `.env.example` to `.env.local`, `bun run build && bun run start:prod`, `curl localhost:3000/api/health` → `{"status":"UP"}`.
 5. CI: add `e2e` to the matrix and `github.requiredChecks` (section 5). The template skips Playwright install when `playwright.config.ts` is absent.
-6. Commit `chore: BE 프로젝트 생성 (#N)` and continue with `/railcat:pr`.
+6. Section 10, then commit `chore: BE 프로젝트 생성 (#N)` and continue with `/railcat:pr`.
 
 Tier 2 backends (best-effort): run the official generator (`nest new` + `@nestjs/platform-fastify`, `uv init` for FastAPI, `django-admin startproject`, Spring Initializr), add `lefthook.yml`, `.env.example`, `AGENTS.md` rules adapted to the stack, and tell the user which railcat checks are missing.
 
@@ -154,6 +158,10 @@ Then:
 1. Handle the git hook warning as in section 3.
 2. Verify at the root: `bun run lint && bun run typecheck && bun run test && bun run build && bun run e2e`.
 3. CI as in section 5 (`e2e` in matrix and `requiredChecks`). The template runs `bun run --if-present e2e:install`, which the root forwards to the frontend.
-4. Commit `chore: 모노레포 생성 (#N)` and continue with `/railcat:pr`.
+4. Section 10, then commit `chore: 모노레포 생성 (#N)` and continue with `/railcat:pr`.
 
 Tier 2 layouts: `bun-workspace` = the same without turbo (root scripts become `bun run --filter '*' <task>`); `nx` and separate repos: tell the user they are best-effort and run the single-app scripts per app.
+
+## 10. Verify skill and guide files
+
+After the checks pass and before the commit, follow [references/verify.md](references/verify.md): create `.claude/skills/verify/SKILL.md`, add the guide table to the root `AGENTS.md`, and run the new skill once. The same file covers existing repos.

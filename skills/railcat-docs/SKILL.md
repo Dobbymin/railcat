@@ -1,11 +1,11 @@
 ---
 name: railcat-docs
-description: Turn a raw product idea into three AI-agent-readable documents — idea, PRD, MVP — through a round-based interview and staged approval. Use when the user runs /railcat:idea, /railcat:prd, /railcat:mvp, /railcat:init, or asks to refine an idea, write a PRD, or plan an MVP for a new project.
+description: Turn a raw product idea into AI-agent-readable documents — idea, PRD, product and security principles, MVP — through a round-based interview and staged approval. Use when the user runs /railcat:idea, /railcat:prd, /railcat:mvp, /railcat:init, or asks to refine an idea, write a PRD, write product principles or a threat model, or plan an MVP for a new project.
 ---
 
 # railcat-docs
 
-Produce `idea.md` → `prd.md` → `mvp.md`. Each stage reads the previous stage's approved document.
+Produce `idea.md` → `prd.md` → `PRODUCT.md` + `SECURITY.md` → `mvp.md`. Each stage reads the previous stage's approved document.
 
 ## Output language
 
@@ -37,7 +37,7 @@ Paths below are relative to the resolved docs path (`<docs>`).
 Frontmatter schema:
 
 ```yaml
-type: idea | prd | mvp | adr
+type: idea | prd | principles | mvp | adr
 status: draft | approved | superseded
 version: 1
 related: []        # paths of related docs or code
@@ -82,15 +82,29 @@ Write from `references/prd.md`. Sections in this order:
 
 If a requirement cannot be derived from `idea.md`, ask the user (same round format). MUST NOT invent requirements.
 
+### Stage B-2 — principles (`docs/PRODUCT.md`, `docs/SECURITY.md`)
+
+Runs right after the PRD is approved, as part of the same command. Also run it when an approved PRD exists but either file is missing.
+
+1. These two files MUST be in the repo's own `docs/`, even when `docs.path` points elsewhere (e.g. an Obsidian vault): agents working on an issue read them from the checkout.
+2. Draft both from `prd.md`, using `references/product.md` and `references/security.md`. In a repo that already has code, also read how it handles auth, input, and secrets now.
+3. Ask in one round (Stage A format, with recommended answers) only what the PRD does not answer: which value wins when two conflict, what must be protected, which attackers matter, which risks are accepted. MUST NOT record a risk as accepted without the user's answer.
+4. `PRODUCT.md` holds principles for choosing, not features. A new requirement goes to `prd.md`. When they conflict, `prd.md` wins; tell the user.
+5. `SECURITY.md` MUST NOT describe an unfixed vulnerability or contain a secret. GitHub shows `docs/SECURITY.md` of a public repo as its security policy: in a public repo, tell the user this before the approval gate.
+6. One approval gate (section 4) covers both files. A file the user already wrote is kept: propose additions instead of replacing it.
+
+`docs/DESIGN.md` is written later, by `railcat-scaffold` section 6.
+
 ### Stage C — MVP (`<docs>/mvp.md`)
 
-Precondition: `prd.md` has `status: approved`.
+Precondition: `prd.md` has `status: approved`, and `docs/PRODUCT.md` and `docs/SECURITY.md` exist and are approved. Missing or draft → run Stage B-2 first.
 
 Write from `references/mvp.md`:
 - Epic = one user-facing feature = a future parent GitHub issue. Every Epic MUST have a `priority` (`HIGH` / `MEDIUM` / `LOW`).
 - Task = one PR-sized unit = a future child issue. One task maps to exactly one issue.
 - Every task MUST have: ID (`T-001`), depends-on task IDs, PRD requirement IDs, related paths, acceptance criteria.
 - Dependencies MUST form a DAG. Include a Mermaid graph of task dependencies.
+- Every threat in `docs/SECURITY.md` 막을 위협 MUST be handled in the acceptance criteria of the task it concerns.
 - Every `MUST` FR in the PRD MUST be covered by at least one task, or listed under 범위 밖 with a reason.
 
 ### ADR (`<docs>/adr/NNNN-<slug>.md`)
@@ -99,7 +113,7 @@ When a stage settles an architecture decision with real trade-offs, write an ADR
 
 ## 4. Approval gate
 
-After writing each document:
+After writing each document (Stage B-2: both files together):
 1. Show the user a short summary: path, section list, open items.
 2. Ask: "이 문서를 승인할까요?" and end your turn to wait for explicit user approval.
 3. On approval set `status: approved`. On change requests edit, bump nothing, ask again.

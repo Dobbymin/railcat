@@ -41,7 +41,7 @@ No database is needed for checks or builds: queries compile against `.sqlx/` (`.
 
 ## CI and checks
 
-`ci.yml` needs no change: it runs `scripts/rust.sh <task>` and, when `package.json` exists, `bun run <task>`. With a frontend, add `e2e` as in SKILL.md section 5; a standalone server MUST NOT add it. Commit `chore: BE 프로젝트 생성 (#N)` (or `chore: 모노레포 생성 (#N)`) and continue with `/railcat:pr`.
+`ci.yml` needs no change: it runs `scripts/rust.sh <task>` and, when `package.json` exists, `bun run <task>`. With a frontend, add `e2e` as in SKILL.md section 5; a standalone server MUST NOT add it. Run SKILL.md section 10, then commit `chore: BE 프로젝트 생성 (#N)` (or `chore: 모노레포 생성 (#N)`) and continue with `/railcat:pr`.
 
 ## Not included
 

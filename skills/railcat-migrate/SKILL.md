@@ -150,6 +150,7 @@ Requires: every unit passes `gate`, replay 100%, fallback 0.
 5. Delete `<app>/rust/app` and the unit crates; keep `<app>/rust/{app-cases,db}` and the decision files. Point the CI check to the new binary ([references/ci.md](references/ci.md)).
 6. Verify: `bash scripts/rust.sh lint`, `typecheck`, `test`, `build`, and `rust-anything app replay <app> --build "$PWD/target/release/backend"` at 100%.
 7. Set `backend: { stack: axum, structure: feature-module, db: postgres-sqlx }` in `.railcat/config.yaml`.
+8. `.claude/skills/verify/SKILL.md` still starts the original: replace its server rows with the axum rows of `railcat-scaffold` `references/verify.md` and run it once.
 
 ## 8. Cutover
 

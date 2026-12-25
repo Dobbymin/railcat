@@ -18,14 +18,15 @@ Run these stages in order when starting from scratch or running `/railcat:init`:
 1. **Git/GitHub bootstrap** — `railcat-github` skill section 0.5 (`gh` install, remote setup, first commit). MUST run before any stage.
 2. **Docs path** — `railcat-docs` skill section 1.
 3. **Idea** — `railcat-docs` Stage A (`docs/idea.md`).
-4. **PRD** — `railcat-docs` Stage B (`docs/prd.md`).
+4. **PRD** — `railcat-docs` Stage B (`docs/prd.md`), then Stage B-2 (`docs/PRODUCT.md`, `docs/SECURITY.md`).
 5. **MVP** — `railcat-docs` Stage C (`docs/mvp.md`).
 6. **GitHub issues** — `railcat-github` skill sections 0, 1, 2.
-7. **Scaffold** — `railcat-scaffold` skill, only on an empty repo. When the repo already has code, skip scaffolding with a note and ask: `"기존 레포에 railcat 에이전트 규칙(\`AGENTS.md\`, \`docs/conventions/\`)을 추가할까요? (프론트엔드 / 백엔드 / 둘 다 / 안 함)"`. On yes, create a setup issue (e.g. `[chore] railcat 에이전트 규칙 추가`, label `chore`, ask first) and branch via `railcat-github`: append `<railcat-scaffold skill dir>/templates/{frontend,backend/nest}/agents/AGENTS.railcat.md` to the matching `AGENTS.md` (for monorepos with both, put `templates/monorepo/AGENTS.md` at root and each app's `AGENTS.railcat.md` in its app dir), copy `<railcat-scaffold skill dir>/templates/{frontend,backend/nest}/agents/docs/conventions/` into `docs/conventions/`, and ensure `CLAUDE.md` contains `@AGENTS.md`, then merge via PR. When the repo has a backend server that is not Rust, also tell the user that `railcat-migrate` (`/railcat:migrate`) moves it to axum; do not start it from this flow.
+7. **Scaffold** — `railcat-scaffold` skill, only on an empty repo. When the repo already has code, skip scaffolding with a note and ask: `"기존 레포에 railcat 에이전트 규칙(\`AGENTS.md\`, \`docs/conventions/\`, 실행 검증 스킬)을 추가할까요? (프론트엔드 / 백엔드 / 둘 다 / 안 함)"`. On yes, create a setup issue (e.g. `[chore] railcat 에이전트 규칙 추가`, label `chore`, ask first) and branch via `railcat-github`: append `<railcat-scaffold skill dir>/templates/{frontend,backend/nest}/agents/AGENTS.railcat.md` to the matching `AGENTS.md` (for monorepos with both, put `templates/monorepo/AGENTS.md` at root and each app's `AGENTS.railcat.md` in its app dir), copy `<railcat-scaffold skill dir>/templates/{frontend,backend/nest}/agents/docs/conventions/` into `docs/conventions/`, and ensure `CLAUDE.md` contains `@AGENTS.md`, and follow `railcat-scaffold` `references/verify.md` (verify skill, guide table, `DESIGN.md` location). Rules that are already there are not added twice: when `AGENTS.md` has `BEGIN:railcat`, add only what is missing. Then merge via PR. When the repo has a backend server that is not Rust, also tell the user that `railcat-migrate` (`/railcat:migrate`) moves it to axum; do not start it from this flow.
 8. **Deploy setup** — `railcat-deploy` skill sections 2–3. Ask first; skip when the user wants to deploy later.
 9. **Implementation** — ask: `"모든 이슈를 병렬로 구현을 시작할까요?"`. On yes, run `railcat-github` section 6 (uses native worktree subagents, manual worktrees, or sequential DAG execution depending on runtime). On no, skip.
 
 Rules:
+- An approved PRD without approved `docs/PRODUCT.md` and `docs/SECURITY.md`: skip Stage B, run Stage B-2.
 - Skip any stage whose document already exists with `status: approved`, and tell the user it was skipped.
 - Each stage MUST pass its approval gate before the next starts.
 - After step 9 (if skipped), tell the user in Korean to work issue-by-issue (`railcat-github` sections 3–4, or `/railcat:work #N` → `/railcat:pr`), run all issues (`railcat-github` section 6, or `/railcat:work all`), or deploy (`railcat-deploy`, or `/railcat:deploy`).
@@ -34,7 +35,7 @@ Rules:
 
 | User intent / command | Sub-skill | Target section |
 |---|---|---|
-| Idea, PRD, MVP (`/railcat:idea`, `/railcat:prd`, `/railcat:mvp`) | `railcat-docs` | Stage A / B / C |
+| Idea, PRD, MVP (`/railcat:idea`, `/railcat:prd`, `/railcat:mvp`) | `railcat-docs` | Stage A / B, B-2 / C |
 | Create issues (`/railcat:issues`) | `railcat-github` | Sections 0, 1, 2 |
 | Work on issue `#N` (`/railcat:work #N`) | `railcat-github` | Sections 0, 3 |
 | Work all open issues (`/railcat:work all`) | `railcat-github` | Sections 0, 6 |

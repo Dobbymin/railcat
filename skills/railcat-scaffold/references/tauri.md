@@ -47,4 +47,4 @@ For the git hook warning, follow SKILL.md section 3.
 
 `ci.yml` installs the Linux system libraries when `apps/desktop/tauri.conf.json` exists. PR checks run on Ubuntu only. macOS and Windows run `test` and `build` on push to `main` and on manual runs (`workflow_dispatch`); do not add them to `github.requiredChecks`. Add `e2e` as in SKILL.md section 5.
 
-Commit `chore: 데스크톱 앱 생성 (#N)` and continue with `/railcat:pr`.
+Run SKILL.md section 10, then commit `chore: 데스크톱 앱 생성 (#N)` and continue with `/railcat:pr`.

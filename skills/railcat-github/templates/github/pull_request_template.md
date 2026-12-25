@@ -13,6 +13,9 @@ Closes #
 - [ ] `bun run typecheck`
 - [ ] `bun run test`
 
+## 실행 검증
+<!-- 앱을 켜서 바뀐 기능을 써 본 결과: .claude/skills/verify/SKILL.md 의 보고 형식. 통과 / 실패 / 미실행 / 해당 없음 -->
+
 ## 가정
 <!-- 이슈 해석이 갈린 곳에서 고른 해석. 없으면 "없음" -->
 

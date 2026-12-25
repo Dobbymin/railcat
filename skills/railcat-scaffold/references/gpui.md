@@ -41,7 +41,7 @@ It runs `scaffold-rust.sh`, then adds:
 
 The app takes the server URL from `API_BASE_URL` at run time, else the value it had at build time, else `http://localhost:3000`; it does not load `.env.local`. An app opened from Finder or the Start menu has no shell environment, so set it before a release build: `API_BASE_URL=https://api.example.com bash scripts/rust.sh build`. `gpui-kit` ships only GPUI's `HttpClient` trait without an implementation, hence `ureq`.
 
-Then write `DESIGN.md` (SKILL.md section 6) and map it to the theme.
+Then write `docs/DESIGN.md` (SKILL.md section 6) and map it to the theme.
 
 ## Verify
 
@@ -50,13 +50,13 @@ Then write `DESIGN.md` (SKILL.md section 6) and map it to the theme.
 3. `cargo run -p desktop`: a window shows `Health` and an `UP` tag. With `axum` it shows `Server health` and `DOWN` until the server runs: follow the live check in [axum.md](axum.md), and the tag turns `UP`.
 4. MUST NOT weaken lints to pass.
 
-Then commit `chore: 데스크톱 앱 생성 (#N)`, including `Cargo.lock`, and continue with `/railcat:pr`.
+Then run SKILL.md section 10 and commit `chore: 데스크톱 앱 생성 (#N)`, including `Cargo.lock`, and continue with `/railcat:pr`.
 
 ## Theme
 
-Colors come only from `apps/desktop/src/theme.rs`. Map the `DESIGN.md` token table there:
+Colors come only from `apps/desktop/src/theme.rs`. Map the `docs/DESIGN.md` token table there:
 
-| `DESIGN.md` token | `theme.rs` |
+| `docs/DESIGN.md` token | `theme.rs` |
 |---|---|
 | Background `oklch(l c h)` | `colors.background = token(l, c, h)` |
 | Foreground | `colors.foreground` |

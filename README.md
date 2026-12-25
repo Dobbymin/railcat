@@ -17,7 +17,8 @@
 | railcat 없이 | railcat과 함께 |
 |---|---|
 | 아이디어가 채팅에 흩어지고 에이전트가 매번 맥락을 다시 묻는다 | `idea.md` → `prd.md` → `mvp.md`가 승인 단계를 거쳐 레포에 남는다 |
-| 이슈·브랜치·커밋 규칙이 세션마다 달라진다 | MVP 기준 부모-자식 이슈, `{type}/{N}-{slug}` 브랜치, CI 통과 시 squash merge |
+| 이슈·브랜치·커밋 규칙이 세션마다 달라진다 | MVP 기준 부모-자식 이슈, `{type}/{N}-{slug}` 브랜치, 실행 검증과 CI 통과 시 squash merge |
+| 테스트만 통과하면 앱을 켜 보지 않고 머지된다 | `verify` 스킬이 앱을 켜서 바뀐 기능을 써 보고, 실패하거나 실행하지 못하면 자동 머지를 막는다 |
 | 스캐폴딩·lint·테스트·배포 설정을 매번 손으로 맞춘다 | 검증된 템플릿(Vite/Next, NestJS, axum, Turborepo, Tauri, GPUI, Docker Compose)을 한 번에 생성 |
 | 에이전트가 main에 push하거나 DB 볼륨을 지울 수 있다 | `PreToolUse` hook이 위험한 명령을 실행 전에 차단 |
 
@@ -77,14 +78,14 @@ Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 |---|---|---|
 | `/railcat:init [아이디어]` | — | idea → PRD → MVP → 이슈 → 스캐폴딩 → 배포 설정 → 병렬 구현을 순서대로, 단계마다 승인 |
 | `/railcat:idea [아이디어]` | "아이디어 정리해줘" | `docs/idea.md` |
-| `/railcat:prd` | "PRD 써줘" | `docs/prd.md` |
+| `/railcat:prd` | "PRD 써줘" | `docs/prd.md`, `docs/PRODUCT.md`(제품 원칙), `docs/SECURITY.md`(지킬 것과 감수할 위험) |
 | `/railcat:mvp` | "MVP 범위 잡아줘" | `docs/mvp.md` |
 | `/railcat:issues` | "MVP로 이슈 만들어줘" | MVP 기준 부모-자식 GitHub 이슈 |
-| `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | FE: Vite/Next + Tailwind v4 + shadcn/ui, 4계층/FSD · BE: NestJS + PostgreSQL + Prisma 또는 Rust axum + PostgreSQL + sqlx · 둘 다: Turborepo(`apps/frontend`, `apps/backend`, NestJS는 `packages/shared`, axum은 OpenAPI 생성 타입) · lint·test·e2e 설정 · 데스크톱 앱: Tauri v2(`apps/frontend`, `apps/desktop`, `crates/core`, 선택 시 axum `apps/backend`) 또는 GPUI(`gpui-kit`, Rust, 선택 시 axum 서버 포함) |
+| `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | FE: Vite/Next + Tailwind v4 + shadcn/ui, 4계층/FSD · BE: NestJS + PostgreSQL + Prisma 또는 Rust axum + PostgreSQL + sqlx · 둘 다: Turborepo(`apps/frontend`, `apps/backend`, NestJS는 `packages/shared`, axum은 OpenAPI 생성 타입) · lint·test·e2e 설정, `verify` 스킬, `docs/DESIGN.md` · 데스크톱 앱: Tauri v2(`apps/frontend`, `apps/desktop`, `crates/core`, 선택 시 axum `apps/backend`) 또는 GPUI(`gpui-kit`, Rust, 선택 시 axum 서버 포함) |
 | `/railcat:migrate [서버 경로]` | "이 서버 Rust로 전환해줘" | 기존 백엔드(NestJS 등 Node/TS + PostgreSQL)를 axum + sqlx로 전환. [rust-anything](https://github.com/erkamyaman/rust-anything)으로 원본 응답·DB 상태를 기록하고, 포팅할 때마다 비교 |
 | `/railcat:work #N` | "#N 작업 시작해줘" | `{type}/{N}-{slug}` 브랜치 → 구현 → diff 검토 → 커밋 |
 | `/railcat:work all` | "모든 이슈 병렬로 진행해줘" | 의존 순서대로 이슈마다 worktree 워커가 구현 → PR → 자동 머지 (동시 최대 4). Claude 데스크톱 앱은 이슈마다 세션 생성, 그 외는 서브에이전트 |
-| `/railcat:pr` | "PR 올려줘" | PR → 남은 작업 이슈화 → CI 통과 시 squash merge |
+| `/railcat:pr` | "PR 올려줘" | 실행 검증 → PR → 남은 작업 이슈화 → CI 통과 시 squash merge |
 | `/railcat:deploy [setup\|run\|status]` | "배포 설정해줘", "배포 상태 봐줘" | Docker Compose + Nginx + self-hosted runner 배포(NestJS 모노레포, axum 단독, Vite/Next + axum), 헬스체크 실패 시 이전 이미지로 롤백 · 데스크톱 앱(Tauri, GPUI): `v*` 태그로 서명 없는 설치 파일을 GitHub Release 초안에 업로드 |
 
 상위 오케스트레이터: `railcat`. 내부 스킬: `railcat-docs`, `railcat-github`, `railcat-scaffold`, `railcat-migrate`, `railcat-deploy`. 내부 에이전트: `railcat-worker` (병렬 모드).
@@ -121,14 +122,18 @@ npm run test:local -- --only axum,gpui  # 생략하면 전체 실행
 docs/
 ├── idea.md        # 문제·타깃·핵심 가설 (status: approved)
 ├── prd.md         # 요구사항 + 수용 기준
+├── PRODUCT.md     # 제품 판단 원칙
+├── SECURITY.md    # 지킬 것, 막을 위협, 감수할 위험
+├── DESIGN.md      # 디자인 토큰과 규칙 (스캐폴딩 때 작성)
 └── mvp.md         # 범위·태스크
+.claude/skills/verify  # 앱을 켜서 확인하는 절차
 GitHub             # [E-01] 에픽 이슈 + [T-001] 태스크 이슈
 apps/frontend      # 스캐폴딩 (선택)
 apps/backend
 .github/workflows  # CI·배포
 ```
 
-이후 이슈마다 `/railcat:work #N`으로 시작하고 `/railcat:pr`로 마칩니다. `/railcat:work all`은 의존 이슈가 닫힌 이슈부터 worktree에서 병렬로 구현하고, CI가 통과하면 머지한 뒤 다음 웨이브로 넘어갑니다. 브랜치 보호와 auto-merge가 켜져 있어야 합니다.
+이후 이슈마다 `/railcat:work #N`으로 시작하고 `/railcat:pr`로 마칩니다. `/railcat:work all`은 의존 이슈가 닫힌 이슈부터 worktree에서 병렬로 구현하고, 실행 검증과 CI가 통과하면 머지한 뒤 다음 웨이브로 넘어갑니다. 브랜치 보호와 auto-merge가 켜져 있어야 합니다.
 
 ## Requirements
 

@@ -1,4 +1,4 @@
-//! The only place colors are defined. Values mirror the `DESIGN.md` token table.
+//! The only place colors are defined. Values mirror the `docs/DESIGN.md` token table.
 
 use std::rc::Rc;
 

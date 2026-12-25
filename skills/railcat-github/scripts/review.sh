@@ -37,10 +37,15 @@ files=()
 while IFS= read -r -d '' f; do is_document "$f" || files+=("$f"); done \
   < <(git diff --no-ext-diff --no-renames --name-only -z "$base" HEAD)
 # HEAD still holds the reviewed change when it equals the reviewed commit merged cleanly with the current base,
-# documents aside. Needs git 2.38 (merge-tree --write-tree); an older git asks for a new review.
+# documents aside. After a merge of the default branch this needs git 2.38 (merge-tree --write-tree); an older git
+# asks for a new review then.
 holds() { # <reviewed commit>
   local tree f
-  tree=$(git merge-tree --write-tree "$1" "$base" 2>/dev/null) || return 1
+  if git merge-base --is-ancestor "$base" "$1" 2>/dev/null; then
+    tree="$1^{tree}" # the default branch was not merged since the review
+  else
+    tree=$(git merge-tree --write-tree "$1" "$base" 2>/dev/null) || return 1
+  fi
   while IFS= read -r -d '' f; do is_document "$f" || return 1; done \
     < <(git diff --no-ext-diff --no-renames --name-only -z "$tree" "HEAD^{tree}")
 }

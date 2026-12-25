@@ -113,6 +113,22 @@ describe("separate review", () => {
       refused(review(["gate"]), /미실행/);
     }));
 
+  it("works with a git that has no merge-tree --write-tree (before 2.38)", () =>
+    withRepo(({ bin, git, commit, review }) => {
+      const real = execFileSync("bash", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+      fs.writeFileSync(path.join(bin, "git"), `#!/usr/bin/env bash\n[ "$1" != merge-tree ] || exit 129\nexec "${real}" "$@"\n`, { mode: 0o755 });
+      commit("app.txt", "changed\n");
+      const pass = () => (ok(review(["begin"])), ok(review(["pass"])), ok(review(["gate"])));
+      pass();
+      git("switch", "-q", "main");
+      commit("other.txt", "x\n");
+      git("push", "-q", "origin", "main");
+      git("switch", "-q", "feat/1-a");
+      git("merge", "-q", "--no-edit", "origin/main");
+      refused(review(["gate"]), /미실행/);
+      pass();
+    }));
+
   it("rejects a result when files or HEAD changed during the review", () =>
     withRepo(({ repo, commit, review }) => {
       commit("app.txt", "bad\n");

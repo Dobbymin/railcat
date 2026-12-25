@@ -143,7 +143,7 @@ if (agyHooks) {
   }
 }
 
-for (const hookFile of ["hooks/guard-bash.mjs", "hooks/session-start.mjs"]) {
+for (const hookFile of ["hooks/guard-bash.mjs", "hooks/shell-parse.mjs", "hooks/session-start.mjs"]) {
   if (!fs.existsSync(path.join(REPO_ROOT, hookFile))) {
     fail(`Missing hook script: ${hookFile}`);
   }

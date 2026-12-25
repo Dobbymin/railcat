@@ -49,7 +49,8 @@ open_comments() { # <PR>
     case $permission in admin|write|maintain) allowed="$allowed$1 "; return 0;; esac
     denied="$denied$1 "; return 1
   }
-  answered=" $(cat "$seen" 2>/dev/null | tr '\n' ' ') "
+  answered=" "
+  if [ -f "$seen" ]; then answered=" $(tr '\n' ' ' < "$seen") "; fi
   while IFS=$'\t' read -r id author kind url; do
     if [ "$kind" = many ]; then die "more than 100 comments: check PR $1 by hand"; fi
     if [ "$kind" = answer ] && can_write "$author"; then answered="$answered$id "; fi
@@ -102,6 +103,7 @@ $left"
     esac ;;
   seen)
     [ $# -eq 3 ] || die "usage: seen <PR> <id>"
+    case $3 in PRRT_*) die "a review thread is closed with answer, not seen";; esac
     echo "$3" >> "$seen" ;;
   *) die "usage: push | merge <PR> auto|now | comments <PR> | answer <PR> <id> <file> | seen <PR> <id>" ;;
 esac

@@ -193,6 +193,8 @@ esac
   it("lists only what people with write access left open", { skip: !hasJq && "jq not installed" }, () =>
     withRepo((ctx) => {
       const { by, list, serve } = setup(ctx);
+      serve();
+      assert.deepEqual(ids(ctx.pr("comments", "7")), []);
       const thread = (id, login, isResolved) => ({ id, isResolved, comments: list([].concat(login).map((l) => by(l, { id }))) });
       serve({
         threads: [thread("PRRT_1", "owner", false), thread("PRRT_2", "owner", true), thread("PRRT_3", "reader", false), thread("PRRT_4", ["some-bot", "owner", "owner"], false)],
@@ -208,6 +210,7 @@ esac
         ],
       });
       assert.deepEqual(ids(ctx.pr("comments", "7")), ["PRRT_1", "PRRT_4", "R1", "R3", "C1"]);
+      refused(ctx.pr("seen", "7", "PRRT_1"), /answer/);
       ok(ctx.pr("seen", "7", "C1"));
       assert.deepEqual(ids(ctx.pr("comments", "7")), ["PRRT_1", "PRRT_4", "R1", "R3"]);
     })

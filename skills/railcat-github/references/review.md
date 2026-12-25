@@ -60,7 +60,7 @@ For each line, read the whole comment (`url`) and check the claim in the code fi
 | Larger than the issue, or changes the design, API or schema | Ask the user before changing anything. Parallel mode (worker): leave it open, report `failed` |
 | Wrong | Answer with the evidence. Security: leave it open for the user |
 | Question | Answer it |
-| Asks for nothing (e.g. "확인했습니다") | `bash <dir>/scripts/pr.sh seen <M> <id>` |
+| Asks for nothing (e.g. "확인했습니다") | `bash <dir>/scripts/pr.sh seen <M> <id>`; a review thread (`PRRT_…`) gets a short answer instead |
 
 Answer with `bash <dir>/scripts/pr.sh answer <M> <id> <file with the Korean answer>`, after the push, naming the commit. It replies and, for a review thread, resolves it. Use it for every reply, otherwise your own comment is listed as open. Requested changes stay on the list until that reviewer reviews again or dismisses them: tell the user who is awaited.
 

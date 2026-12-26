@@ -17,11 +17,11 @@
 | railcat 없이 | railcat과 함께 |
 |---|---|
 | 아이디어가 채팅에 흩어지고 에이전트가 매번 맥락을 다시 묻는다 | `idea.md` → `prd.md` → `mvp.md`가 승인 단계를 거쳐 레포에 남는다 |
-| 이슈·브랜치·커밋 규칙이 세션마다 달라진다 | MVP 기준 부모-자식 이슈, `{type}/{N}-{slug}` 브랜치, 실행 검증과 CI 통과 시 squash merge |
-| 테스트만 통과하면 앱을 켜 보지 않고 머지된다 | `verify` 스킬이 앱을 켜서 바뀐 기능을 써 보고, 실패하거나 실행하지 못하면 자동 머지를 막는다 |
-| 코드를 쓴 에이전트가 자기 코드를 검토한다 | 구현 과정을 모르는 `railcat-reviewer`가 머지 전에 리뷰하고, 차단 지적이나 PR 코멘트가 남으면 자동 머지를 막는다 |
-| 스캐폴딩·lint·테스트·배포 설정을 매번 손으로 맞춘다 | 검증된 템플릿(Vite/Next, NestJS, axum, Turborepo, Tauri, GPUI, Docker Compose)을 한 번에 생성 |
-| 에이전트가 main에 push하거나 DB 볼륨을 지울 수 있다 | `PreToolUse` hook이 위험한 명령을 실행 전에 차단 |
+| 이슈, 브랜치, 커밋 규칙이 세션마다 달라진다 | MVP 기준 부모-자식 이슈와 `{type}/{N}-{slug}` 브랜치로 통일한다 |
+| 코드를 쓴 에이전트가 자기 코드를 검토한다 | 구현 과정을 모르는 `railcat-reviewer`가 머지 전에 리뷰한다 |
+| 테스트만 통과하면 앱을 켜 보지 않고 머지된다 | `verify` 스킬이 앱을 켜서 바뀐 기능을 써 본 뒤 머지한다 |
+| 스캐폴딩, lint, 테스트, 배포 설정을 매번 손으로 맞춘다 | 웹, 서버, 데스크톱 앱 템플릿으로 한 번에 생성한다 |
+| 에이전트가 main에 push하거나 DB 볼륨을 지울 수 있다 | `PreToolUse` 훅이 위험한 명령을 실행 전에 차단한다 |
 
 ## Quick Start
 
@@ -45,9 +45,15 @@ Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 저장소 루트에 플랫폼별 매니페스트와 훅 진입점이 포함되어 있습니다.
 
 - **Antigravity**: `.antigravity-plugin/plugin.json`, `hooks.json`
-- **Codex**: `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json`
+- **Codex**: `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json` (설치 명령은 아래)
 - **Cursor**: `.cursor-plugin/plugin.json`, `hooks/hooks.json`
 - **Gemini CLI**: `gemini-extension.json` (`skills/railcat/SKILL.md`)
+
+```bash
+# Codex
+codex plugin marketplace add https://github.com/Dobbymin/railcat.git
+codex plugin add railcat@railcat
+```
 
 ### 3. Hermes Agent 및 범용 스킬 설치 (`install.sh` / `scripts/install.mjs`)
 
@@ -67,102 +73,121 @@ Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 
 > `context7` MCP는 `.mcp.json`을 읽는 런타임(Claude Code, Cursor 등)에서 자동 로드됩니다. Codex/Hermes 등 별도 MCP 설정을 쓰는 런타임은 `https://mcp.context7.com/mcp`를 에이전트 설정에 직접 추가하세요.
 
-설치 후 바로 시작합니다 (`commands/` 미지원 런타임에서는 `railcat` 스킬로 자연어 호출).
+이슈와 PR 단계에는 `gh auth login`이 필요합니다. 나머지 준비물은 [Requirements](#requirements)에 있습니다. 설치 후 바로 시작합니다. 슬래시 커맨드가 없는 환경에서는 "railcat 시작해줘"라고 말하면 됩니다.
 
 ```text
 /railcat:init 동네 중고 책 교환 앱
 ```
 
-## Skills & Commands
+## Workflow
 
-| 커맨드 | 이렇게 말해도 발동 | 산출물 |
-|---|---|---|
-| `/railcat:init [아이디어]` | — | idea → PRD → MVP → 이슈 → 스캐폴딩 → 배포 설정 → 병렬 구현을 순서대로, 단계마다 승인 |
-| `/railcat:idea [아이디어]` | "아이디어 정리해줘" | `docs/idea.md` |
-| `/railcat:prd` | "PRD 써줘" | `docs/prd.md`, `docs/PRODUCT.md`(제품 원칙), `docs/SECURITY.md`(지킬 것과 감수할 위험) |
-| `/railcat:mvp` | "MVP 범위 잡아줘" | `docs/mvp.md` |
-| — | "README 고쳐줘", "가이드 문서 써줘" | 그 밖의 문서 작성·수정. 맥락 질문 → 섹션별 작성 → 독자 테스트 |
-| `/railcat:issues` | "MVP로 이슈 만들어줘" | MVP 기준 부모-자식 GitHub 이슈 |
-| `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | FE: Vite/Next + Tailwind v4 + shadcn/ui, 4계층/FSD · BE: NestJS + PostgreSQL + Prisma 또는 Rust axum + PostgreSQL + sqlx · 둘 다: Turborepo(`apps/frontend`, `apps/backend`, NestJS는 `packages/shared`, axum은 OpenAPI 생성 타입) · lint·test·e2e 설정, `verify` 스킬, `docs/DESIGN.md` · 데스크톱 앱: Tauri v2(`apps/frontend`, `apps/desktop`, `crates/core`, 선택 시 axum `apps/backend`) 또는 GPUI(`gpui-kit`, Rust, 선택 시 axum 서버 포함) |
-| `/railcat:migrate [서버 경로]` | "이 서버 Rust로 전환해줘" | 기존 백엔드(NestJS 등 Node/TS + PostgreSQL)를 axum + sqlx로 전환. [rust-anything](https://github.com/erkamyaman/rust-anything)으로 원본 응답·DB 상태를 기록하고, 포팅할 때마다 비교 |
-| `/railcat:work #N` | "#N 작업 시작해줘" | `{type}/{N}-{slug}` 브랜치 → 구현 → diff 검토 → 커밋 |
-| `/railcat:work all` | "모든 이슈 병렬로 진행해줘" | 의존 순서대로 이슈마다 worktree 워커가 구현 → PR → 자동 머지 (동시 최대 4). Claude 데스크톱 앱은 이슈마다 세션 생성, 그 외는 서브에이전트 |
-| `/railcat:pr` | "PR 올려줘" | 별도 리뷰 → 실행 검증 → PR → 남은 작업 이슈화 → CI 통과 시 squash merge |
-| `/railcat:deploy [setup\|run\|status\|logs]` | "배포 설정해줘", "배포 상태 봐줘", "운영 로그 봐줘" | Docker Compose + Nginx + self-hosted runner 배포(NestJS 모노레포, axum 단독, Vite/Next + axum), 헬스체크 실패 시 이전 이미지로 롤백 · 운영 로그를 읽기 전용으로 확인(선택: Sentry 서버 오류 추적) · 데스크톱 앱(Tauri, GPUI): `v*` 태그로 서명 없는 설치 파일을 GitHub Release 초안에 업로드 |
+<p align="center">
+  <img src="assets/demo.gif" alt="/railcat:init 실행 데모: idea.md → prd.md → mvp.md 승인 흐름" width="720">
+</p>
 
-상위 오케스트레이터: `railcat`. 내부 스킬: `railcat-docs`, `railcat-github`, `railcat-scaffold`, `railcat-migrate`, `railcat-deploy`. 내부 에이전트: `railcat-worker` (병렬 모드), `railcat-reviewer` (머지 전 리뷰).
+`/railcat:init`은 아래 단계를 순서대로 진행하고, 단계마다 승인을 받습니다. 필요한 단계만 따로 실행해도 됩니다.
 
-### 문서 작성 방식
-
-기획 문서와 README, 가이드 같은 일반 문서는 Anthropic의 [`doc-coauthoring`](https://github.com/anthropics/skills/blob/main/skills/doc-coauthoring/SKILL.md) 스킬 절차로 쓰고 고칩니다. 마지막에는 대화 내용을 모르는 서브에이전트가 문서만 읽고 질문에 답하는 독자 테스트를 하고, 답하지 못한 부분을 보완합니다. 서브에이전트가 없는 런타임에서는 직접 점검으로 대신합니다. 오탈자 같은 작은 수정은 바로 고칩니다.
-
-스킬이 없으면 railcat 프로젝트(`.railcat/config.yaml`이 있는 저장소)에서 설치할지 한 번 물어봅니다. 설치하지 않아도 railcat에 포함된 같은 단계의 기본 절차로 진행합니다. 직접 설치하려면 다음 명령을 실행합니다.
-
-```bash
-npx skills add anthropics/skills --skill doc-coauthoring -g
+```text
+idea → PRD → MVP → GitHub 이슈 → 스캐폴딩 → 배포 설정 → 이슈별 구현
 ```
 
-## Safety Hooks
+### 이슈 하나를 머지하기까지
 
-Node.js 22+ 기반 `PreToolUse` 훅(`hooks/guard-bash.mjs`, Claude Code/Cursor `hooks/hooks.json` 및 Antigravity 루트 `hooks.json`)이 다음 명령을 차단합니다.
+`/railcat:work #N`이 브랜치를 만들어 구현하고 커밋합니다. 이어서 `/railcat:pr`을 실행하면 나머지를 진행합니다. `/railcat:init`과 `/railcat:work all`에서는 따로 실행하지 않아도 됩니다.
+
+1. **별도 리뷰**: 코드를 쓰지 않은 `railcat-reviewer`가 변경을 검토합니다.
+2. **실행 검증**: `verify` 스킬이 앱을 켜서 바뀐 기능을 확인합니다.
+3. **PR**: PR을 만들고, 끝내지 못한 완료 조건은 확인을 받아 후속 이슈로 옮깁니다.
+4. **머지**: CI를 기다린 뒤 리뷰, 실행 검증, PR 코멘트를 다시 확인하고 squash merge합니다.
+
+차단 지적이나 처리하지 않은 PR 코멘트가 남아 있거나 실행 검증을 통과하지 못하면 자동으로 머지하지 않고 PR을 열어 둡니다. 문서만 바꾼 PR처럼 해당 없는 단계는 건너뜁니다.
+
+- 자동 머지하려면 브랜치 보호에 필수 검사를 등록해야 합니다. 검사 이름은 `.railcat/config.yaml`의 `requiredChecks`와 같아야 합니다. 브랜치 보호를 쓸 수 없는 요금제에서는 등록 없이도 에이전트가 이 검사의 통과를 확인한 뒤 머지합니다.
+- GitHub의 auto-merge는 쓰지 않고 에이전트가 직접 머지합니다. 세션이 먼저 끝나면 PR이 열린 채로 남으며, `/railcat:pr`을 다시 실행하면 이어집니다.
+- 마지막 확인과 머지 사이의 몇 초 안에 달린 코멘트는 놓칠 수 있습니다.
+
+자세한 규칙: [머지 조건](skills/railcat-github/SKILL.md), [별도 리뷰와 PR 코멘트](skills/railcat-github/references/review.md), [실행 검증](skills/railcat-scaffold/references/verify.md)
+
+### 여러 이슈를 병렬로
+
+`/railcat:work all`은 의존 이슈가 모두 닫힌 이슈부터 worktree에서 동시에 구현합니다(기본 최대 4개, 설정의 `parallel`로 변경). 이슈마다 위 과정을 거쳐 머지하고, 그 이슈를 기다리던 다음 이슈를 시작합니다. Claude 데스크톱 앱에서는 이슈마다 세션을 만들고, 다른 환경에서는 서브에이전트를 씁니다. 서브에이전트도 없으면 하나씩 진행합니다.
+
+### 레포에 남는 것
+
+```text
+docs/
+├── idea.md            # 문제, 타깃, 핵심 가설
+├── prd.md             # 요구사항과 수용 기준
+├── mvp.md             # 범위와 태스크
+├── PRODUCT.md         # 제품 판단 원칙
+├── SECURITY.md        # 지킬 것, 막을 위협, 감수할 위험
+└── DESIGN.md          # 디자인 토큰과 규칙 (스캐폴딩 때 작성)
+apps/                  # 스캐폴딩한 앱 (모노레포 기준)
+.claude/skills/verify  # 앱을 켜서 확인하는 절차
+.github/workflows      # CI와 배포
+```
+
+GitHub에는 에픽(`[E-01]`)과 태스크(`[T-001]`) 이슈가 생깁니다.
+
+## Commands
+
+| 커맨드 | 이렇게 말해도 발동 | 하는 일 |
+|---|---|---|
+| `/railcat:init [아이디어]` | "railcat 시작해줘" | 아이디어부터 구현까지 전체 단계 진행 |
+| `/railcat:idea [아이디어]` | "아이디어 정리해줘" | 인터뷰로 `docs/idea.md` 작성 |
+| `/railcat:prd` | "PRD 써줘" | `docs/prd.md`, `docs/PRODUCT.md`, `docs/SECURITY.md` 작성 |
+| `/railcat:mvp` | "MVP 범위 잡아줘" | `docs/mvp.md` 작성 |
+| `/railcat:issues` | "MVP로 이슈 만들어줘" | MVP 기준 부모-자식 GitHub 이슈 생성 |
+| `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | 앱 뼈대, lint, 테스트, `verify` 스킬 생성 |
+| `/railcat:migrate [서버 경로]` | "이 서버 Rust로 전환해줘" | 기존 Node/TS 서버를 axum으로 전환 |
+| `/railcat:work #N` | "#N 작업 시작해줘" | 브랜치 생성, 구현, diff 검토, 커밋 |
+| `/railcat:work all` | "모든 이슈 병렬로 진행해줘" | 열린 이슈를 병렬로 구현하고 머지 |
+| `/railcat:pr` | "PR 올려줘" | 리뷰와 실행 검증을 거쳐 PR 생성, 머지 |
+| `/railcat:deploy [setup\|run\|status\|logs]` | "배포 설정해줘", "운영 로그 봐줘" | 배포 설정과 실행, 상태와 로그 확인 |
+| 없음 | "README 고쳐줘", "가이드 문서 써줘" | 그 밖의 문서 작성과 수정 |
+
+문서는 맥락 질문, 섹션별 작성, 독자 테스트 순서로 씁니다. 독자 테스트에서는 대화 내용을 모르는 서브에이전트가 문서만 읽고 질문에 답합니다. Anthropic의 [`doc-coauthoring`](https://github.com/anthropics/skills/blob/main/skills/doc-coauthoring/SKILL.md) 스킬이 있으면 함께 쓰고, 없어도 같은 순서로 진행합니다. 자세한 절차: [문서 작성 방식](skills/railcat-docs/references/coauthoring.md)
+
+## Supported Stacks
+
+| 영역 | 선택지 |
+|---|---|
+| 프론트엔드 | React + Vite 또는 Next.js, Tailwind v4 + shadcn/ui, 4계층 또는 FSD 구조 |
+| 백엔드 | NestJS + Prisma 또는 Rust axum + sqlx, DB는 PostgreSQL |
+| 프론트엔드 + 백엔드 | Turborepo 모노레포. 타입은 NestJS면 `packages/shared`로 공유하고, axum이면 OpenAPI에서 생성 |
+| 데스크톱 앱 | Tauri v2 또는 GPUI(Rust). 둘 다 axum 서버를 함께 만들 수 있음 |
+| 서버 전환 | NestJS 등 Node/TS + PostgreSQL 서버를 axum + sqlx로 전환. [rust-anything](https://github.com/erkamyaman/rust-anything)으로 기록한 원본의 응답, DB 상태와 비교 |
+
+배포 방식은 두 가지입니다.
+
+- **서버 배포**: Linux 서버 한 대에 Docker Compose + Nginx + self-hosted runner를 씁니다. NestJS 모노레포, axum 단독, Vite/Next + axum을 지원하며 헬스체크에 실패하면 이전 이미지로 되돌립니다. 프론트엔드나 NestJS만 있는 레포는 템플릿을 직접 고쳐야 합니다.
+- **데스크톱 앱**: `v*` 태그를 올리면 서명 없는 설치 파일을 GitHub Release 초안에 업로드합니다. 자세한 내용: [데스크톱 릴리스](skills/railcat-deploy/references/desktop-release.md)
+
+## Safety
+
+`PreToolUse` 훅(`hooks/guard-bash.mjs`)이 다음 명령을 실행 전에 차단합니다.
 
 - main에서 commit/push, main 직접 push, force push, `--no-verify`
 - `docker volume prune`, `docker system prune --volumes`, `docker compose down -v`
 
-복합 명령은 하나씩 나눠 판정하고, 같은 명령 안의 `git switch`/`git checkout`/`cd`도 반영합니다. 변수 값, git alias, 스크립트 파일 내용은 확인하지 않습니다.
+`&&` 등으로 이은 명령도 하나씩 나눠 판정합니다. 변수 값, git alias, 스크립트 파일 내용은 확인하지 않습니다.
 
-> Codex, Hermes Agent 등 `PreToolUse` 훅이 없는 런타임에서는 스킬 규칙(`MUST NOT`)과 `lefthook` git hook이 안전 가드를 보완합니다.
+Codex에서는 `/hooks`에서 railcat 훅을 신뢰해야 실행됩니다. Hermes Agent처럼 이 훅을 쓰지 않는 환경에서는 스킬의 금지 규칙과 `lefthook` git hook이 대신합니다.
 
-```bash
-npm run check
-```
+**운영 서버**: 에이전트는 서버 셸에 접속하지 않으며 운영 `.env`는 서버에만 둡니다. 레포에는 `.env.prod.example`만 커밋합니다.
 
-스캐폴드를 바꿨다면 프로젝트를 실제로 만들고 빌드해 봅니다. GitHub 저장소와 서버는 쓰지 않으며, 패키지는 내려받습니다.
-
-```bash
-npm run test:local -- --list            # 조합 목록 (NestJS, axum, Tauri, GPUI)
-npm run test:local -- --only axum,gpui  # 생략하면 전체 실행
-```
-
-## Workflow
-
-<p align="center">
-  <img src="assets/demo.gif" alt="/railcat:init 실행 데모 — idea.md → prd.md → mvp.md 승인 흐름" width="720">
-</p>
-
-```text
-docs/
-├── idea.md        # 문제·타깃·핵심 가설 (status: approved)
-├── prd.md         # 요구사항 + 수용 기준
-├── PRODUCT.md     # 제품 판단 원칙
-├── SECURITY.md    # 지킬 것, 막을 위협, 감수할 위험
-├── DESIGN.md      # 디자인 토큰과 규칙 (스캐폴딩 때 작성)
-└── mvp.md         # 범위·태스크
-.claude/skills/verify  # 앱을 켜서 확인하는 절차
-GitHub             # [E-01] 에픽 이슈 + [T-001] 태스크 이슈
-apps/frontend      # 스캐폴딩 (선택)
-apps/backend
-.github/workflows  # CI·배포
-```
-
-이후 이슈마다 `/railcat:work #N`으로 시작하고 `/railcat:pr`로 마칩니다. `/railcat:work all`은 의존 이슈가 닫힌 이슈부터 worktree에서 병렬로 구현하고, 별도 리뷰, 실행 검증, CI가 통과하면 머지한 뒤 다음 웨이브로 넘어갑니다. 브랜치 보호에 필수 검사가 등록되어 있어야 합니다(쓸 수 없는 요금제는 예외).
-
-GitHub의 auto-merge는 쓰지 않습니다. CI가 끝날 때까지 에이전트가 기다렸다가 리뷰, 실행 검증, PR 코멘트를 다시 확인하고 직접 머지합니다. 그래서 세션이 먼저 끝나면 PR은 열린 채로 남고, `/railcat:pr`을 다시 실행하면 이어집니다. 마지막 확인과 머지 사이의 몇 초 안에 달린 코멘트는 놓칠 수 있습니다.
+**운영 로그(선택)**: 로그만 읽을 수 있는 전용 SSH 키를 등록하면 에이전트가 운영 로그를 확인할 수 있습니다. **로그 내용은 사용하는 AI 모델로 전달됩니다.** 비밀번호, 토큰, 이메일은 서버에서 가리지만 완전하지 않습니다. 설정 방법과 Sentry 연결: [운영 로그](skills/railcat-deploy/references/observability.md)
 
 ## Requirements
 
-| 항목 | 용도 |
+| 항목 | 필요한 곳 |
 |---|---|
-| Node.js 22+ | 훅(`guard-bash.mjs`, `session-start.mjs`) 및 `install.mjs` 실행 |
-| `gh` CLI + `gh auth login` | 이슈·PR. railcat은 토큰을 받지 않습니다. |
-| `bun` ([설치](https://bun.sh/docs/installation)) | `/railcat:scaffold` |
-| `cargo`·`rustup` ([설치](https://rustup.rs)) | `/railcat:scaffold`의 axum 백엔드 및 데스크톱 앱(Tauri, GPUI) |
-| `cargo`·`rustup`, Docker, `rust-anything` 6.3.0 (설치 전에 물어봅니다) | `/railcat:migrate` |
-| Docker + 배포 서버의 self-hosted runner | `/railcat:deploy` |
-
-운영 `.env`는 서버에만 둡니다 (경로는 repo variable `APP_ENV_FILE`). 레포에는 `.env.prod.example`만 커밋합니다.
-
-에이전트는 서버에 접속하지 않습니다. 원하면 로그만 읽을 수 있는 전용 SSH 키를 등록해 `deploy/logs.sh`로 운영 로그를 보게 할 수 있습니다. 비밀번호·토큰·이메일은 서버에서 가리지만 완전하지 않으며, 로그 내용은 사용하는 AI 모델로 전달됩니다. 설정 방법: `skills/railcat-deploy/references/observability.md`
+| Node.js 22+ | 훅과 설치 스크립트 |
+| `gh` CLI + `gh auth login` | 이슈와 PR. railcat은 토큰을 받지 않습니다. |
+| [`bun`](https://bun.sh/docs/installation) | `/railcat:scaffold` |
+| [`cargo`, `rustup`](https://rustup.rs) | axum 백엔드, 데스크톱 앱, `/railcat:migrate` |
+| Docker, `rust-anything` 6.3.0 (설치 전에 물어봅니다) | `/railcat:migrate` |
+| Docker + 배포 서버의 self-hosted runner | `/railcat:deploy`의 서버 배포 |
 
 ## Customization
 
@@ -178,9 +203,19 @@ desktop: null                                           # 데스크톱 앱이면
 github: { autoMerge: true, requiredChecks: [lint, typecheck, test], parallel: 4 }
 ```
 
-- 문서 작성 규칙(`MUST`/`MUST NOT`): `skills/railcat-docs/SKILL.md`, 작성 절차와 독자 테스트: `skills/railcat-docs/references/coauthoring.md`
+- 문서 작성 규칙: [railcat-docs](skills/railcat-docs/SKILL.md)
 - `doc-coauthoring` 설치 질문 끄기: `docs: { path: docs, coauthoring: false }`
-- 끄기: `/plugin disable railcat` (hook 포함 전체 비활성화)
+- 플러그인 끄기: `/plugin disable railcat` (훅 포함 전체 비활성화)
+
+## Development
+
+```bash
+npm run check                           # 매니페스트 검사와 테스트
+npm run test:local -- --list            # 스캐폴드 조합 목록 (NestJS, axum, Tauri, GPUI)
+npm run test:local -- --only axum,gpui  # 생략하면 전체 실행
+```
+
+스캐폴드를 바꿨다면 `test:local`로 프로젝트를 실제로 만들고 빌드해 봅니다. GitHub 저장소와 서버는 쓰지 않지만 패키지는 내려받습니다.
 
 ## License
 

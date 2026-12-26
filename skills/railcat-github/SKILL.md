@@ -21,6 +21,7 @@ Issue titles and bodies, PR titles and bodies, commit subjects, and messages to 
    ```yaml
    github: { autoMerge: true, requiredChecks: [lint, typecheck, test], parallel: 4 }
    ```
+4. When the runtime's permission check refuses a command (e.g. "Blocked by auto mode"), follow [references/permissions.md](references/permissions.md). MUST NOT work around the refusal or change permission settings.
 
 ## 0.5 Bootstrap (`/railcat:init` start)
 
@@ -147,7 +148,7 @@ Run on the issue branch.
    If the 별도 리뷰, comments, or 실행 검증 condition fails: leave the PR open, report the reason and the steps to check by hand, and stop. Merge only when a new run passes, or when the user, knowing the result, tells you to merge this PR. Parallel mode (worker): report `failed`.
    If another condition fails, do not auto-merge: tell the user which condition failed and ask "PR #M을 squash merge할까요?".
    Exception — protection unavailable: if the protection API returns the plan-limit 403 (or `github.branchProtection: unavailable` is set), the branch protection condition is waived: `pr.sh merge` itself requires every check it is given to pass. Any other 403/401/404 or network error is not this exception: stop and ask.
-5. Merge: `bash <this skill dir>/scripts/pr.sh merge <M> <every github.requiredChecks entry>`, e.g. `merge 12 lint typecheck test`. It waits for these checks, then looks at the review, the 실행 검증 and the comments again, and merges the exact commit they belong to. Exit code 75 → the checks are still running, or GitHub is still computing the state of the PR: run it again, for at most 30 minutes in total; a check that never appears or was skipped → ask the user (parallel mode: report `failed`). It refuses when the default branch uses a merge queue: leave the PR open and tell the user. "not mergeable": `BEHIND` or `DIRTY` → merge the default branch into it (step 6); `BLOCKED` or another state → tell the user what is missing. It stays with you until the merge: MUST NOT turn on GitHub's auto-merge, which would merge over a comment left while CI runs. MUST NOT work around a refusal with `gh pr merge`, except when the user tells you to merge after seeing the result. In a repo without the verify skill, a diff that cannot change a running app adds `--not-runnable "<reason>"` after the PR number.
+5. Merge: `bash <this skill dir>/scripts/pr.sh merge <M> <every github.requiredChecks entry>`, e.g. `merge 12 lint typecheck test`. It waits for these checks, then looks at the review, the 실행 검증 and the comments again, and merges the exact commit they belong to. Run it as a command of its own: no pipe such as `| tail`, which hides the exit code, and not joined with the 실행 검증 or the push. Exit code 75 → the checks are still running, or GitHub is still computing the state of the PR or does not show the last push yet: run it again, for at most 30 minutes in total; a check that never appears or was skipped → ask the user (parallel mode: report `failed`). It refuses when the default branch uses a merge queue: leave the PR open and tell the user. "not mergeable": `BEHIND` or `DIRTY` → merge the default branch into it (step 6); `BLOCKED` or another state → tell the user what is missing. It stays with you until the merge: MUST NOT turn on GitHub's auto-merge, which would merge over a comment left while CI runs. MUST NOT work around a refusal with `gh pr merge`, except when the user tells you to merge after seeing the result. In a repo without the verify skill, a diff that cannot change a running app adds `--not-runnable "<reason>"` after the PR number.
 6. CI fails → read `gh run view <id> --log-failed`, fix on the same branch, commit, run the 별도 리뷰 and the 실행 검증 again on the new commit, push with `pr.sh push`, update the report in the PR body, and repeat steps 4–5. The same applies after merging the default branch into the PR; when that merge does not touch the change itself, `review.sh gate` still passes and only the 실행 검증 is repeated. MUST NOT bypass checks or merge with failing checks.
 7. After merge: `git switch <default> && git pull`, delete the local branch, confirm issue `N` is closed.
    - Parallel mode (worker): skip this step; the orchestrator cleans up (section 6).
@@ -166,6 +167,8 @@ Run on the issue branch.
 | Ask for or print tokens | Secrets stay out of chat |
 
 ## 6. `/railcat:work all` — parallel implementation
+
+First read [references/permissions.md](references/permissions.md): section 2 adds a line to the step 3 plan and a wording to its question, and section 3 says what to do when a merge is refused.
 
 Run from the main checkout. Choose the execution mode matching the current runtime's capabilities:
 

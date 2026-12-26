@@ -25,8 +25,8 @@ Runtimes can replace permission prompts with an automatic reviewer (Claude Code 
 
 ## 3. When a command is refused
 
-- Merge refused in a worker: leave the PR open and report `pending` with `사유: 권한 차단 — 머지`. The worker does not try again.
-- The orchestrator, which has the user's yes, then runs the same section 4-5 merge step (`pr.sh merge`) inside that worktree. Exit code 75 only means that CI is still running: run it again as section 4-5 says. Do this only when the refused command was the merge alone, or when the worker had already recorded the 실행 검증 and pushed. If the refused command also held the 실행 검증 or the push, do not split it up and finish those steps yourself: leave the PR as it is and ask the user. Every merge gate still applies. MUST NOT do this when the user's yes did not include merging without human review.
+- Merge refused in a worker: leave the PR open and report `pending` with `사유: 권한 차단 — 머지 (<the whole refused command>)`. The worker does not try again.
+- The orchestrator, which has the user's yes, then runs the same section 4-5 merge step (`pr.sh merge`) inside that worktree. Exit code 75 means that CI or GitHub is not ready yet: run it again as section 4-5 says. Do this only when the refused command was the merge alone, or when the worker had already recorded the 실행 검증 and pushed. If the refused command also held the 실행 검증 or the push, do not split it up and finish those steps yourself: leave the PR as it is and ask the user. Every merge gate still applies. MUST NOT do this when the user's yes did not include merging without human review.
 - Refused there too, or in `/railcat:pr`: leave the PR open and ask "PR #M을 사람 리뷰 없이 squash merge할까요?". On yes, run the merge step once more. Still refused → give the user the PR link to merge it themselves. In a parallel run, continue with independent issues while waiting.
 - Any other refused command that the issue needs: a worker reports `failed` with `사유: 권한 차단 — <command>`; otherwise ask the user, naming the command and its target.
 - In the final report, list what was refused. On Claude Code, add that `/permissions` > Recently blocked shows it (terminal only).

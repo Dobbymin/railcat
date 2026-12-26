@@ -185,6 +185,7 @@ case "$*" in
   "api repos/{owner}/{repo}/collaborators/down/permission"*) echo "HTTP 500" >&2; exit 1;;
   "api repos/{owner}/{repo}/collaborators/"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1;;
   "pr view "*mergeStateStatus*) cat "${root}/state" 2>/dev/null || echo CLEAN;;
+  "pr view "*headRefName*) cat "${root}/pr" 2>/dev/null || echo "OPEN $(git branch --show-current)";;
   "pr view "*state*) if [ -f "${root}/merged" ]; then echo MERGED; else echo OPEN; fi;;
   "pr view "*) if [ -s "${root}/stale" ]; then head -1 "${root}/stale"; sed -i.bak 1d "${root}/stale"; else git rev-parse HEAD; fi;;
   "pr checks "*) n=$(cat "${root}/polls" 2>/dev/null || echo 0); echo $((n + 1)) > "${root}/polls"
@@ -387,6 +388,14 @@ esac
       serve();
       stale(20);
       assert.equal(merge().status, 75);
+      for (const pr of ["MERGED feat/1-a", "OPEN feat/2-b"]) {
+        fs.writeFileSync(path.join(ctx.root, "pr"), pr);
+        stale(1);
+        const res = merge();
+        assert.equal(res.status, 1);
+        assert.match(res.stderr, /does not have the local HEAD/);
+      }
+      fs.rmSync(path.join(ctx.root, "pr"));
       ctx.git("push", "-q", "--force", "origin", `${old}:feat/1-a`); // HEAD is not what was pushed
       stale(1);
       refused(merge(), /is not the local HEAD/);

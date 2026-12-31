@@ -101,6 +101,143 @@
       ]
     }
   ],
-  "principles": [],
+  "principles": [
+    {
+      "id": "boundary-discipline",
+      "description": "외부 입력은 경계에서 검증한다",
+      "tier": "conditional",
+      "when": "경계, 상태, 외부 입력"
+    },
+    {
+      "id": "encode-lessons",
+      "description": "반복 결함은 테스트나 검사로 고정한다",
+      "tier": "conditional",
+      "when": "장기 실행과 회고"
+    },
+    {
+      "id": "experience-first",
+      "description": "사용자 흐름부터 정의한다",
+      "tier": "conditional",
+      "when": "제품 설계, 대안 비교"
+    },
+    {
+      "id": "explain-the-number",
+      "description": "수치는 원인과 재현 조건과 함께 말한다",
+      "tier": "conditional",
+      "when": "검증과 성능"
+    },
+    {
+      "id": "explore-alternatives",
+      "description": "값비싼 결정은 대안을 비교한다",
+      "tier": "conditional",
+      "when": "제품 설계, 대안 비교"
+    },
+    {
+      "id": "first-principles",
+      "description": "관례보다 실제 제약에서 출발한다",
+      "tier": "conditional",
+      "when": "제품 설계, 대안 비교"
+    },
+    {
+      "id": "fix-root-causes",
+      "description": "처음 잘못된 지점을 찾아 고친다",
+      "tier": "core"
+    },
+    {
+      "id": "goal-first",
+      "description": "목표와 확인 가능한 완료 조건을 먼저 정한다",
+      "tier": "core"
+    },
+    {
+      "id": "idempotency",
+      "description": "재시도해도 중복 효과가 없게 한다",
+      "tier": "conditional",
+      "when": "경계, 상태, 외부 입력"
+    },
+    {
+      "id": "independent-verification",
+      "description": "만든 사람과 다른 눈으로 검증한다",
+      "tier": "conditional",
+      "when": "검증과 성능"
+    },
+    {
+      "id": "isolate-shared-state",
+      "description": "병렬 작업의 쓰기 공간을 분리한다",
+      "tier": "conditional",
+      "when": "병렬 실행"
+    },
+    {
+      "id": "learn-from-failure",
+      "description": "반복 실패 시 전제를 재검토한다",
+      "tier": "core"
+    },
+    {
+      "id": "migrate-then-delete",
+      "description": "사용처 이전과 검증 뒤에 기존 구현을 지운다",
+      "tier": "conditional",
+      "when": "리팩토링"
+    },
+    {
+      "id": "model-the-domain",
+      "description": "상태와 전이를 도메인 모델로 드러낸다",
+      "tier": "conditional",
+      "when": "경계, 상태, 외부 입력"
+    },
+    {
+      "id": "protect-context",
+      "description": "조사 결과는 요약해서 넘긴다",
+      "tier": "conditional",
+      "when": "병렬 실행"
+    },
+    {
+      "id": "prove-it-works",
+      "description": "실행한 증거와 확인하지 못한 부분을 구분한다",
+      "tier": "core"
+    },
+    {
+      "id": "respect-budgets",
+      "description": "시간, 비용, 컨텍스트 상한을 지킨다",
+      "tier": "core"
+    },
+    {
+      "id": "reversible-first",
+      "description": "되돌릴 수 있는 변경을 우선한다",
+      "tier": "conditional",
+      "when": "장기 실행과 회고"
+    },
+    {
+      "id": "risk-aware-execution",
+      "description": "위험도와 승인 범위를 지킨다",
+      "tier": "core"
+    },
+    {
+      "id": "simplicity-first",
+      "description": "기존 기능을 활용해 요구를 충족하는 가장 작은 변경을 고른다",
+      "tier": "core"
+    },
+    {
+      "id": "subtract-before-adding",
+      "description": "더하기 전에 덜어낼 것을 찾는다",
+      "tier": "conditional",
+      "when": "리팩토링"
+    },
+    {
+      "id": "test-behavior",
+      "description": "구현이 아니라 관측 가능한 동작을 검사한다",
+      "tier": "conditional",
+      "when": "검증과 성능"
+    },
+    {
+      "id": "think-before-coding",
+      "description": "가정, 제약, 호출부를 확인한다",
+      "tier": "core"
+    },
+    {
+      "id": "type-safety",
+      "description": "타입으로 잘못된 값을 막는다",
+      "tier": "conditional",
+      "when": "경계, 상태, 외부 입력"
+    }
+  ],
   "roles": []
 }

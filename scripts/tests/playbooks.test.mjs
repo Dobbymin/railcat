@@ -70,6 +70,12 @@ describe("playbook routing", () => {
     assert.match(text, /Must not:\n- Create, edit or delete any file\.\n- Create or change an issue, PR or comment, commit, push/);
   });
 
+  it("keeps change playbooks from committing or publishing unasked", () => {
+    for (const id of DEVELOPMENT.filter((d) => d !== "investigate")) {
+      assert.match(read(ROOT, "commands", `${id}.md`), /^- Commit, push, open an issue or a PR unless the request asks for it\.$/m, id);
+    }
+  });
+
   it("keeps the router description loadable", () => {
     const description = skill.match(/^description: (.*)$/m)[1];
     assert.ok(description.length <= 1024, `${description.length} characters`);

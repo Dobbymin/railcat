@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -60,6 +61,17 @@ func run(args []string, in io.Reader, out io.Writer) int {
 	}
 	result := policy.Result{Status: "BLOCKED", Code: "INVALID_COMMAND"}
 	switch {
+	case slices.Equal(args, []string{"doctor"}):
+		var available []string
+		for _, name := range []string{"claude", "codex", "agy"} {
+			if _, err := exec.LookPath(name); err == nil {
+				available = append(available, name)
+			}
+		}
+		result = policy.Result{Status: "OK", Code: "ENGINE_ONLY"}
+		if len(available) > 0 {
+			result.Code = "FOUND:" + strings.Join(available, ",")
+		}
 	case slices.Equal(args, []string{"version"}):
 		result = policy.Result{Status: "OK", Code: version}
 	case slices.Equal(args, []string{"policy", "check"}):

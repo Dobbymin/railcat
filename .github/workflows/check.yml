@@ -29,3 +29,4 @@ jobs:
           go vet ./...
           go build -o "$RUNNER_TEMP/railcat" ./cmd/railcat
           node scripts/shadow-policy.mjs "$RUNNER_TEMP/railcat"
+          bash scripts/test-engine.sh "$RUNNER_TEMP/railcat"

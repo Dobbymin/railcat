@@ -350,13 +350,18 @@ describe("S4: Multi-runtime installer & command/template consistency", () => {
     const cmdFiles = fs.readdirSync(commandsDir).filter((f) => f.endsWith(".md"));
     assert.deepEqual(cmdFiles.sort(), [
       "deploy.md",
+      "feature.md",
+      "fix.md",
       "idea.md",
       "init.md",
+      "investigate.md",
       "issues.md",
       "migrate.md",
       "mvp.md",
+      "optimize.md",
       "pr.md",
       "prd.md",
+      "refactor.md",
       "scaffold.md",
       "work.md",
     ]);

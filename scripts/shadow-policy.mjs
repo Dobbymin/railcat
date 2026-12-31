@@ -24,7 +24,7 @@ try {
       input: JSON.stringify({ cwd, tool_input: { command } }),
     });
     const dev = spawnSync(process.argv[2], ["policy", "check", "--json"], {
-      cwd, input: JSON.stringify({ action, target }), encoding: "utf8",
+      cwd, env: { ...process.env, HOME: cwd }, input: JSON.stringify({ action, target }), encoding: "utf8",
     });
     const { status } = JSON.parse(dev.stdout);
     console.log(action, stable.status, dev.status, status);

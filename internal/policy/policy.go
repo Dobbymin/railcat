@@ -2,6 +2,7 @@
 package policy
 
 import (
+	"github.com/Dobbymin/railcat/internal/config"
 	"path"
 	"strings"
 )
@@ -27,7 +28,7 @@ func Level(s string) int {
 	return -1
 }
 
-func Check(r Request) Result {
+func Check(r Request, s config.Settings) Result {
 	invalid := Result{Status: "BLOCKED", Code: "INVALID_REQUEST"}
 	if r.Target == "" || strings.ContainsAny(r.Target, "\x00\r\n") || strings.TrimSpace(r.Target) != r.Target {
 		return invalid
@@ -37,6 +38,16 @@ func Check(r Request) Result {
 		risk = Level(r.Risk)
 		if risk < 0 {
 			return invalid
+		}
+	}
+	for _, rule := range []struct {
+		paths []string
+		level int
+	}{{s.High, 2}, {s.Critical, 3}} {
+		for _, p := range rule.paths {
+			if p == "." || r.Target == p || strings.HasPrefix(r.Target, p+"/") {
+				risk = max(risk, rule.level)
+			}
 		}
 	}
 	switch r.Action {
@@ -74,10 +85,13 @@ func Check(r Request) Result {
 	if risk == 3 {
 		return Result{"BLOCKED", "DIRECT_APPROVAL_REQUIRED", levels[risk]}
 	}
+	if (r.Action == "commit" && s.Workflow == "none") || ((r.Action == "push" || r.Action == "merge") && (s.Workflow == "none" || s.Workflow == "local")) {
+		return Result{"DENY", "GIT_DISABLED", levels[risk]}
+	}
 	if r.Action == "merge" || r.Action == "deploy" {
 		return Result{"BLOCKED", "EVIDENCE_REQUIRED", levels[risk]}
 	}
-	if risk == 2 {
+	if risk == 2 || (risk > 0 && s.Mode == "guided") || r.Action == "push" {
 		return Result{"ASK", "REVIEW_REQUIRED", levels[risk]}
 	}
 	return Result{"ALLOW", "OK", levels[risk]}

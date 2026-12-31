@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Dobbymin/railcat/internal/config"
 	"github.com/Dobbymin/railcat/internal/policy"
 )
 
@@ -60,7 +61,22 @@ func run(args []string, in io.Reader, out io.Writer) int {
 		args = slices.DeleteFunc(args, func(a string) bool { return a == "--json" })
 	}
 	result := policy.Result{Status: "BLOCKED", Code: "INVALID_COMMAND"}
+	settings, configErr := config.Load()
 	switch {
+	case slices.Equal(args, []string{"version"}):
+		result = policy.Result{Status: "OK", Code: version}
+	case configErr != nil:
+		result.Code = "INVALID_CONFIG"
+	case slices.Equal(args, []string{"config"}):
+		if json.NewEncoder(out).Encode(settings) != nil {
+			return 1
+		}
+		return 0
+	case slices.Equal(args, []string{"setup"}) || slices.Equal(args, []string{"setup", "--dry-run"}):
+		result.Code = "SETUP_FAILED"
+		if action, e := config.Setup(len(args) == 2); e == nil {
+			result = policy.Result{Status: "OK", Code: action}
+		}
 	case slices.Equal(args, []string{"doctor"}):
 		var available []string
 		for _, name := range []string{"claude", "codex", "agy"} {
@@ -72,12 +88,10 @@ func run(args []string, in io.Reader, out io.Writer) int {
 		if len(available) > 0 {
 			result.Code = "FOUND:" + strings.Join(available, ",")
 		}
-	case slices.Equal(args, []string{"version"}):
-		result = policy.Result{Status: "OK", Code: version}
 	case slices.Equal(args, []string{"policy", "check"}):
 		result.Code = "INVALID_REQUEST"
 		if r, err := request(in); err == nil {
-			result = policy.Check(r)
+			result = policy.Check(r, settings)
 		}
 	}
 	var err error

@@ -3,7 +3,9 @@ package policy
 
 import (
 	"github.com/Dobbymin/railcat/internal/config"
+	"os"
 	"path"
+	"path/filepath"
 	"strings"
 )
 
@@ -28,6 +30,24 @@ func Level(s string) int {
 	return -1
 }
 
+// Reject aliases rather than evaluating a link's spelling as a separate policy target.
+func validPath(root, target string) bool {
+	if path.IsAbs(target) || path.Clean(target) != target || target == "." || target == ".." || strings.HasPrefix(target, "../") || strings.ContainsAny(target, "\\:") {
+		return false
+	}
+	for _, part := range strings.Split(target, "/") {
+		root = filepath.Join(root, part)
+		info, e := os.Lstat(root)
+		if os.IsNotExist(e) {
+			return true
+		}
+		if e != nil || info.Mode()&os.ModeSymlink != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 func Check(r Request, s config.Settings) Result {
 	invalid := Result{Status: "BLOCKED", Code: "INVALID_REQUEST"}
 	if r.Target == "" || strings.ContainsAny(r.Target, "\x00\r\n") || strings.TrimSpace(r.Target) != r.Target {
@@ -40,12 +60,17 @@ func Check(r Request, s config.Settings) Result {
 			return invalid
 		}
 	}
+	if (r.Action == "read" || r.Action == "edit" || r.Action == "test") && !validPath(s.Root, r.Target) {
+		return invalid
+	}
+	target := strings.ToLower(r.Target)
 	for _, rule := range []struct {
 		paths []string
 		level int
 	}{{s.High, 2}, {s.Critical, 3}} {
 		for _, p := range rule.paths {
-			if p == "." || r.Target == p || strings.HasPrefix(r.Target, p+"/") {
+			p = strings.ToLower(p)
+			if p == "." || target == p || strings.HasPrefix(target, p+"/") {
 				risk = max(risk, rule.level)
 			}
 		}
@@ -62,9 +87,6 @@ func Check(r Request, s config.Settings) Result {
 		}
 		risk = max(risk, 1)
 	case "edit":
-		if path.IsAbs(r.Target) || path.Clean(r.Target) != r.Target || r.Target == "." || r.Target == ".." || strings.HasPrefix(r.Target, "../") || strings.ContainsAny(r.Target, "\\:") {
-			return invalid
-		}
 		risk = max(risk, 1)
 		for _, part := range strings.Split(strings.ToLower(r.Target), "/") {
 			switch part {

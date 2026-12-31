@@ -50,7 +50,16 @@ func Setup(preview bool) (string, error) {
 		if l.Version == 1 {
 			next = regexp.MustCompile(`(?m)^(schema_version:[ \t]*)1([ \t]*(?:#.*)?\r?)$`).ReplaceAll(old, []byte("${1}2${2}"))
 		} else {
-			next = append(next, old...)
+			// Insert after a document marker, before the first mapping entry.
+			pos := 0
+			if marker := regexp.MustCompile(`(?m)^---[ \t]*(?:#.*)?\r?\n`).FindIndex(old); marker != nil {
+				pos = marker[1]
+			}
+			if flow := regexp.MustCompile(`(?m)^[ \t]*\{`).FindIndex(old[pos:]); flow != nil && len(bytes.TrimSpace(old[pos:pos+flow[0]])) == 0 {
+				pos += flow[1]
+				next = []byte("schema_version: 2, ")
+			}
+			next = append(append(bytes.Clone(old[:pos]), next...), old[pos:]...)
 		}
 	}
 	if l, e := parse(next); e != nil || l.Version != 2 || len(next) > 1<<20 {

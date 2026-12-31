@@ -108,3 +108,38 @@ func TestPolicy(t *testing.T) {
 	write(t, team, "[")
 	check(t, "policy check", `{"action":"delete-data","target":"prod"}`, 2, "INVALID_CONFIG")
 }
+
+func TestPathAliases(t *testing.T) {
+	project(t)
+	write(t, team, "risk: {critical: [data]}")
+	if e := os.Mkdir("data", 0700); e != nil {
+		t.Fatal(e)
+	}
+	write(t, "data/key", "")
+	if e := os.Symlink("data", "alias"); e != nil {
+		t.Fatal(e)
+	}
+	for _, action := range []string{"read", "edit", "test"} {
+		for _, p := range []string{"data/key", "Data/key", "./data/key", "alias/key"} {
+			check(t, "policy check", `{"action":"`+action+`","target":"`+p+`"}`, 2, "BLOCKED")
+		}
+	}
+}
+
+func TestGlobalLimits(t *testing.T) {
+	home := project(t)
+	write(t, filepath.Join(home, ".railcat/config.yaml"), "execution: {mode: guided}\nautomation: {enabled: false}")
+	write(t, team, "execution: {mode: autopilot}\nautomation: {enabled: true}")
+	check(t, "config", "", 0, `"automation":false`)
+	check(t, "policy check", `{"action":"edit","target":"src/x"}`, 2, "ASK")
+}
+
+func TestDocumentMarker(t *testing.T) {
+	project(t)
+	for _, input := range []string{"---\ndocs: wiki\n", "# header\n--- # comment\ndocs: wiki\n", "{docs: wiki}", "{}"} {
+		write(t, team, input)
+		check(t, "setup --dry-run", "", 0, "MIGRATE")
+		check(t, "setup", "", 0, "MIGRATE")
+		check(t, "setup", "", 0, "UNCHANGED")
+	}
+}

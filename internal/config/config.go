@@ -19,6 +19,7 @@ var modes = []string{"guided", "auto", "autopilot"}
 var workflows = []string{"none", "local", "pr", "github"}
 
 type Settings struct {
+	Root           string          `json:"-"`
 	Mode           string          `json:"mode"`
 	Workflow       string          `json:"workflow"`
 	MaxRounds      int             `json:"max_rounds"`
@@ -159,6 +160,8 @@ func Load() (Settings, error) {
 	if e != nil {
 		return s, e
 	}
+	s.Root = project
+	modeSet, autoSet := false, false
 	for i, file := range []string{filepath.Join(home, ".railcat/config.yaml"), filepath.Join(project, ".railcat/config.yaml"), filepath.Join(project, ".railcat/local.yaml")} {
 		b, e := read(file)
 		if e != nil {
@@ -175,7 +178,10 @@ func Load() (Settings, error) {
 			if i == 2 && slices.Index(modes, m) > slices.Index(modes, s.Mode) {
 				return s, invalid
 			}
-			s.Mode = m
+			if !modeSet || slices.Index(modes, m) < slices.Index(modes, s.Mode) {
+				s.Mode = m
+			}
+			modeSet = true
 		}
 		if w := l.Git.Workflow; w != "" {
 			if slices.Index(workflows, w) < slices.Index(workflows, s.Workflow) {
@@ -192,7 +198,8 @@ func Load() (Settings, error) {
 			if i == 2 && *l.Automation.Enabled && !s.Automation {
 				return s, invalid
 			}
-			s.Automation = *l.Automation.Enabled
+			s.Automation = (!autoSet || s.Automation) && *l.Automation.Enabled
+			autoSet = true
 		}
 		s.High = append(s.High, l.Risk.High...)
 		s.Critical = append(s.Critical, l.Risk.Critical...)

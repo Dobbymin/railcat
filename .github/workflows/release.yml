@@ -8,9 +8,12 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -18,7 +21,12 @@ jobs:
         with:
           node-version: 22
       - run: npm run check
-      - name: Create release for new version
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test ./...
+      - id: build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -27,8 +35,27 @@ jobs:
             echo "$tag already released"
             exit 0
           fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          mkdir dist
+          for os in darwin linux; do
+            for arch in arm64 amd64; do
+              CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-X main.version=$tag" -o "dist/railcat-$tag-$os-$arch" ./cmd/railcat
+            done
+          done
+          (cd dist && sha256sum railcat-* > SHA256SUMS)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        if: steps.build.outputs.tag
+        with:
+          subject-path: 'dist/*'
+      - name: Create release for new version
+        if: steps.build.outputs.tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          tag: ${{ steps.build.outputs.tag }}
+        run: |
           # .github/release-notes/<tag>.md, when present, goes above the generated PR list.
           notes=".github/release-notes/$tag.md"
           args=(--generate-notes)
           if [ -f "$notes" ]; then args+=(--notes-file "$notes"); fi
-          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" "${args[@]}"
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "$tag" "${args[@]}"

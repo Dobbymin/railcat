@@ -1,0 +1,182 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func project(t *testing.T) string {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Chdir(t.TempDir())
+	for _, p := range []string{".git", ".railcat", filepath.Join(home, ".railcat")} {
+		if err := os.Mkdir(p, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return home
+}
+
+func write(t *testing.T, p, b string) {
+	t.Helper()
+	if err := os.WriteFile(p, []byte(b), 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func check(t *testing.T, args, body string, exit int, want string) {
+	t.Helper()
+	var out bytes.Buffer
+	if got := run(strings.Fields(args+" --json"), strings.NewReader(body), &out); got != exit || !strings.Contains(out.String(), want) {
+		t.Fatalf("%s %s: exit %d %s", args, body, got, out.String())
+	}
+}
+
+const team = ".railcat/config.yaml"
+const local = ".railcat/local.yaml"
+
+func TestSetup(t *testing.T) {
+	home := project(t)
+	orig := "# keep\ndocs: wiki\ngithub: {requiredChecks: [ci]}\nrepo: x\nfrontend: web\nbackend: api\ndesktop: app\ndeploy: {}\nextra: opaque\n"
+	write(t, team, orig)
+	check(t, "setup --dry-run", "", 0, "MIGRATE")
+	check(t, "doctor", "", 0, "OK")
+	if _, err := os.Stat(filepath.Join(home, ".railcat/backups")); !os.IsNotExist(err) {
+		t.Fatal("unexpected write")
+	}
+	check(t, "setup", "", 0, "MIGRATE")
+	check(t, "setup", "", 0, "UNCHANGED")
+	if b, e := os.ReadFile(team); e != nil || string(b) != strings.Replace(orig, "docs: wiki", "schema_version: 2\ndocs: wiki", 1) {
+		t.Fatal("legacy data changed")
+	}
+	for _, bad := range []string{"", "broken: [", "review: {max_rounds: -1}", "schema_version: 3", "execution: {mode: wrong}", "git: {workflow: none}\ngit: {}", "risk: {critcal: [data]}", "git: {workflow: none}\n---\n{}"} {
+		write(t, team, bad)
+		check(t, "setup", "", 2, "INVALID_CONFIG")
+		if b, e := os.ReadFile(team); e != nil || string(b) != bad {
+			t.Fatal("source changed")
+		}
+	}
+	files, _ := filepath.Glob(filepath.Join(home, ".railcat/backups/*.yaml"))
+	if len(files) != 1 {
+		t.Fatal(files)
+	}
+	if b, e := os.ReadFile(files[0]); e != nil || string(b) != orig {
+		t.Fatal("backup changed")
+	}
+	write(t, files[0], "corrupted")
+	write(t, team, orig)
+	check(t, "setup", "", 2, "SETUP_FAILED")
+	if b, _ := os.ReadFile(team); string(b) != orig {
+		t.Fatal("invalid backup accepted")
+	}
+}
+
+func TestNewAndLinked(t *testing.T) {
+	project(t)
+	check(t, "setup", "", 0, "CREATE")
+	if err := os.Symlink("config.yaml", local); err != nil {
+		t.Fatal(err)
+	}
+	check(t, "doctor", "", 2, "INVALID_CONFIG")
+}
+
+func TestPolicy(t *testing.T) {
+	home := project(t)
+	check(t, "config", "", 0, `"mode":"auto","workflow":"github","max_rounds":3`)
+	write(t, filepath.Join(home, ".railcat/config.yaml"), "risk: {critical: [data]}\nreview: {max_rounds: 5}")
+	write(t, team, "execution: {mode: autopilot}\ngit: {workflow: none}\nrisk: {high: [data, api]}")
+	write(t, local, "git: {workflow: github}\nreview: {max_rounds: 2}")
+	check(t, "config", "", 0, `"mode":"autopilot","workflow":"none","max_rounds":2`)
+	for body, code := range map[string]string{
+		`{"action":"edit","target":"data/db","risk":"low"}`:                "DIRECT_APPROVAL_REQUIRED",
+		`{"action":"edit","target":"api/x"}`:                               "REVIEW_REQUIRED",
+		`{"action":"edit","target":"auth/x"}`:                              "REVIEW_REQUIRED",
+		`{"action":"edit","target":"doc","risk":"critical"}`:               "DIRECT_APPROVAL_REQUIRED",
+		`{"action":"delete-data","target":"prod","risk":"low"}`:            "DIRECT_APPROVAL_REQUIRED",
+		`{"action":"delete-data","target":"prod","approval":"other-task"}`: "INVALID_REQUEST",
+		`{"action":"push","target":"feature"}`:                             "GIT_DISABLED",
+		`{"action":"deploy","target":"prod"}`:                              "EVIDENCE_REQUIRED",
+	} {
+		check(t, "policy check", body, 2, code)
+	}
+	write(t, team, "execution: {mode: guided}")
+	write(t, local, "execution: {mode: autopilot}")
+	check(t, "policy check", `{"action":"edit","target":"x"}`, 2, "INVALID_CONFIG")
+	write(t, team, "[")
+	check(t, "policy check", `{"action":"delete-data","target":"prod"}`, 2, "INVALID_CONFIG")
+}
+
+func TestPathAliases(t *testing.T) {
+	project(t)
+	write(t, team, "risk: {critical: [data]}")
+	if e := os.Mkdir("data", 0700); e != nil {
+		t.Fatal(e)
+	}
+	write(t, "data/key", "")
+	if e := os.Symlink("data", "alias"); e != nil {
+		t.Fatal(e)
+	}
+	for _, action := range []string{"read", "edit", "test"} {
+		for _, p := range []string{"data/key", "Data/key", "./data/key", "alias/key"} {
+			check(t, "policy check", `{"action":"`+action+`","target":"`+p+`"}`, 2, "BLOCKED")
+		}
+	}
+}
+
+func TestGlobalLimits(t *testing.T) {
+	home := project(t)
+	write(t, filepath.Join(home, ".railcat/config.yaml"), "execution: {mode: guided}\nautomation: {enabled: false}")
+	write(t, team, "execution: {mode: autopilot}\nautomation: {enabled: true}")
+	check(t, "config", "", 0, `"automation":false`)
+	check(t, "policy check", `{"action":"edit","target":"src/x"}`, 2, "ASK")
+}
+
+func TestDocumentMarker(t *testing.T) {
+	project(t)
+	for _, input := range []string{"---\ndocs: wiki\n", "# header\n--- # comment\ndocs: wiki\n", "{docs: wiki}", "{}", "{schema_version: 1, docs: wiki}", "# comment\n{docs: wiki}", "{docs: 위키, schema_version: 1}"} {
+		write(t, team, input)
+		check(t, "setup --dry-run", "", 0, "MIGRATE")
+		check(t, "setup", "", 0, "MIGRATE")
+		check(t, "setup", "", 0, "UNCHANGED")
+	}
+}
+
+func TestCanonicalNames(t *testing.T) {
+	project(t)
+	write(t, team, "risk: {critical: [자료]}")
+	check(t, "policy check", `{"action":"read","target":"자료"}`, 2, "DIRECT_APPROVAL_REQUIRED")
+}
+
+func TestBranches(t *testing.T) {
+	project(t)
+	for _, name := range []string{"bad..branch", "feature//bad", "main/", "a/.b", "a.lock/b", "a@{b", "refs/heads/", "end.", "a b", "-option"} {
+		check(t, "policy check", `{"action":"commit","target":"`+name+`"}`, 2, "INVALID_REQUEST")
+	}
+	check(t, "policy check", `{"action":"commit","target":"feat/108-m1-engine"}`, 0, "ALLOW")
+}
+
+func TestSetupKeepsLimitsAfterBOM(t *testing.T) {
+	for _, input := range []string{"git: {workflow: none}\n", "schema_version: 1\ngit: {workflow: none}\n", "{git: {workflow: none}}"} {
+		project(t)
+		write(t, team, "\ufeff"+input)
+		check(t, "policy check", `{"action":"commit","target":"x"}`, 2, "GIT_DISABLED")
+		check(t, "setup", "", 0, "MIGRATE")
+		check(t, "policy check", `{"action":"commit","target":"x"}`, 2, "GIT_DISABLED")
+		check(t, "setup", "", 0, "UNCHANGED")
+	}
+}
+
+// macOS file systems treat each pair as one file.
+func TestCaseFolding(t *testing.T) {
+	project(t)
+	write(t, team, "risk: {critical: [secret, straße]}")
+	for _, name := range []string{"SECRET", "ſecret", "STRASSE"} {
+		check(t, "policy check", `{"action":"read","target":"`+name+`"}`, 2, "DIRECT_APPROVAL_REQUIRED")
+	}
+	for _, name := range []string{"MAIN", "refs/heads/Main", "maſter"} {
+		check(t, "policy check", `{"action":"commit","target":"`+name+`"}`, 2, "PROTECTED_BRANCH")
+	}
+}

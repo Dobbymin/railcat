@@ -79,6 +79,25 @@ codex plugin add railcat@railcat
 /railcat:init 동네 중고 책 교환 앱
 ```
 
+### v2 실행 엔진 (M1 개발판)
+
+Claude Code, Codex, Antigravity에서 같은 CLI를 사용합니다. 기존 플러그인과 훅은 그대로 유지합니다. Go 1.26 이상으로 저장소 루트에서 개발판을 빌드할 수 있습니다.
+
+```bash
+go build -o /tmp/railcat-dev ./cmd/railcat
+/tmp/railcat-dev doctor --json
+/tmp/railcat-dev config --json
+/tmp/railcat-dev setup --dry-run
+printf '%s\n' '{"action":"edit","target":"auth/session.go","risk":"medium"}' | /tmp/railcat-dev policy check --json
+```
+
+- `doctor`는 설정을 읽고 PATH에서 찾은 실행 파일만 표시합니다. 로그인, 훅 작동, 모델 지원은 확인하지 않습니다.
+- 프로젝트 루트에서 `setup`을 실행하면 `.railcat/config.yaml`을 만들거나 기존 설정에 `schema_version: 2`를 적용합니다. 변경 전 원본은 `~/.railcat/backups/`에 보존합니다. 개인 설정 `.railcat/local.yaml`은 Git 추적에서 제외하세요.
+- 기본값은 `execution.mode: auto`, `git.workflow: github`, `review.max_rounds: 3`입니다. 전역 `~/.railcat/config.yaml`, 프로젝트, 개인 순으로 읽습니다. Git 권한은 가장 좁은 범위로 제한하고 `risk.high`, `risk.critical` 경로 목록은 합칩니다. 경로는 저장소 기준으로 입력합니다.
+- `policy check`는 요청만 판정합니다. 예시 결과는 `ASK`이며 종료 코드는 2입니다. `ALLOW`만 0입니다. 현재 직접 승인 수단이 없어 `critical`은 항상 차단합니다. 실제 명령 실행, diff 검증, Stable 전환은 하지 않습니다.
+
+서명 자산이 포함된 첫 릴리스부터 신뢰하는 배포본의 `./install.sh --engine`으로 설치합니다. 기존 v0.14.0에는 해당 자산이 없습니다. macOS/Linux의 arm64, amd64에서 GitHub CLI의 `gh attestation verify`가 필요합니다. 기본 버전은 package.json을 따릅니다. `./install.sh --engine vX.Y.Z`로 이전 버전도 같은 검증을 거쳐 설치할 수 있습니다. 설치 경로는 `~/.railcat/engine/railcat`입니다. 활성화 진단에 실패하면 기존 바이너리를 복원합니다.
+
 ## Workflow
 
 <p align="center">

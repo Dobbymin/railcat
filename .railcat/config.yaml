@@ -1,0 +1,1 @@
+github: { autoMerge: true, requiredChecks: [check], parallel: 4 }

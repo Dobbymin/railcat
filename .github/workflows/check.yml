@@ -20,3 +20,12 @@ jobs:
         with:
           node-version: 22
       - run: npm run check
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          go test ./...
+          go vet ./...
+          go build -o "$RUNNER_TEMP/railcat" ./cmd/railcat
+          node scripts/shadow-policy.mjs "$RUNNER_TEMP/railcat"

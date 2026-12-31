@@ -76,6 +76,10 @@ describe("playbook routing", () => {
     }
   });
 
+  it("opens a PR without merging it, unless the user asked to merge", () => {
+    assert.match(skill, /request for a PR ends with the PR open/);
+  });
+
   it("keeps the router description loadable", () => {
     const description = skill.match(/^description: (.*)$/m)[1];
     assert.ok(description.length <= 1024, `${description.length} characters`);

@@ -2,11 +2,15 @@
 package policy
 
 import (
-	"github.com/Dobbymin/railcat/internal/config"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"unicode"
+
+	"github.com/Dobbymin/railcat/internal/config"
+	"golang.org/x/text/unicode/norm"
 )
 
 type Request struct {
@@ -44,13 +48,30 @@ func validPath(root, target string) bool {
 		if e != nil || info.Mode()&os.ModeSymlink != 0 {
 			return false
 		}
+		if st, ok := info.Sys().(*syscall.Stat_t); ok && info.Mode().IsRegular() && st.Nlink > 1 {
+			return false
+		}
+	}
+	return true
+}
+
+func canonical(name string) string { return norm.NFC.String(strings.ToLower(name)) }
+
+func validBranch(b string) bool {
+	if b == "" || b == "HEAD" || b == "@" || strings.HasPrefix(b, "-") || strings.HasPrefix(b, "refs/") || strings.HasSuffix(b, ".") || strings.Contains(b, "..") || strings.Contains(b, "@{") || strings.ContainsAny(b, " :+*?[]~^\\") {
+		return false
+	}
+	for _, part := range strings.Split(b, "/") {
+		if part == "" || strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".lock") {
+			return false
+		}
 	}
 	return true
 }
 
 func Check(r Request, s config.Settings) Result {
 	invalid := Result{Status: "BLOCKED", Code: "INVALID_REQUEST"}
-	if r.Target == "" || strings.ContainsAny(r.Target, "\x00\r\n") || strings.TrimSpace(r.Target) != r.Target {
+	if r.Target == "" || strings.IndexFunc(r.Target, unicode.IsControl) >= 0 || strings.TrimSpace(r.Target) != r.Target {
 		return invalid
 	}
 	risk := 0
@@ -63,13 +84,13 @@ func Check(r Request, s config.Settings) Result {
 	if (r.Action == "read" || r.Action == "edit" || r.Action == "test") && !validPath(s.Root, r.Target) {
 		return invalid
 	}
-	target := strings.ToLower(r.Target)
+	target := canonical(r.Target)
 	for _, rule := range []struct {
 		paths []string
 		level int
 	}{{s.High, 2}, {s.Critical, 3}} {
 		for _, p := range rule.paths {
-			p = strings.ToLower(p)
+			p = canonical(p)
 			if p == "." || target == p || strings.HasPrefix(target, p+"/") {
 				risk = max(risk, rule.level)
 			}
@@ -82,13 +103,13 @@ func Check(r Request, s config.Settings) Result {
 		if branch == "main" || branch == "master" {
 			return Result{"DENY", "PROTECTED_BRANCH", levels[max(2, risk)]}
 		}
-		if branch == "" || branch == "HEAD" || strings.HasPrefix(branch, "-") || strings.ContainsAny(branch, " :+*?[]~^\\") || strings.HasPrefix(branch, "refs/") {
+		if !validBranch(branch) {
 			return invalid
 		}
 		risk = max(risk, 1)
 	case "edit":
 		risk = max(risk, 1)
-		for _, part := range strings.Split(strings.ToLower(r.Target), "/") {
+		for _, part := range strings.Split(target, "/") {
 			switch part {
 			case "auth", "payment", "payments", "migrations", ".github", ".railcat", "hooks":
 				risk = max(risk, 2)

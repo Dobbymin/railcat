@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
 )
 
 func save(f *os.File, data []byte) error {
@@ -47,20 +49,41 @@ func Setup(preview bool) (string, error) {
 			return "UNCHANGED", nil
 		}
 		action = "MIGRATE"
-		if l.Version == 1 {
-			next = regexp.MustCompile(`(?m)^(schema_version:[ \t]*)1([ \t]*(?:#.*)?\r?)$`).ReplaceAll(old, []byte("${1}2${2}"))
-		} else {
-			// Insert after a document marker, before the first mapping entry.
-			pos := 0
-			if marker := regexp.MustCompile(`(?m)^---[ \t]*(?:#.*)?\r?\n`).FindIndex(old); marker != nil {
-				pos = marker[1]
-			}
-			if flow := regexp.MustCompile(`(?m)^[ \t]*\{`).FindIndex(old[pos:]); flow != nil && len(bytes.TrimSpace(old[pos:pos+flow[0]])) == 0 {
-				pos += flow[1]
-				next = []byte("schema_version: 2, ")
-			}
-			next = append(append(bytes.Clone(old[:pos]), next...), old[pos:]...)
+		var doc yaml.Node
+		if e = yaml.Unmarshal(old, &doc); e != nil {
+			return "", e
 		}
+		node := doc.Content[0]
+		if l.Version == 1 {
+			for i := 0; i < len(node.Content); i += 2 {
+				if node.Content[i].Value == "schema_version" {
+					node = node.Content[i+1]
+					break
+				}
+			}
+		}
+		lines := strings.SplitAfter(string(old), "\n")
+		if node.Line < 1 || node.Line > len(lines) {
+			return "", invalid
+		}
+		line := []rune(lines[node.Line-1])
+		pos := node.Column - 1
+		if pos < 0 || pos >= len(line) {
+			return "", invalid
+		}
+		switch {
+		case l.Version == 1:
+			if line[pos] != '1' {
+				return "", invalid
+			}
+			line[pos] = '2'
+		case line[pos] == '{':
+			line = []rune(string(line[:pos+1]) + "schema_version: 2, " + string(line[pos+1:]))
+		default:
+			line = []rune(string(line[:pos]) + string(next) + string(line))
+		}
+		lines[node.Line-1] = string(line)
+		next = []byte(strings.Join(lines, ""))
 	}
 	if l, e := parse(next); e != nil || l.Version != 2 || len(next) > 1<<20 {
 		return "", invalid

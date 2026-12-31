@@ -49,7 +49,7 @@ func TestSetup(t *testing.T) {
 	}
 	check(t, "setup", "", 0, "MIGRATE")
 	check(t, "setup", "", 0, "UNCHANGED")
-	if b, e := os.ReadFile(team); e != nil || string(b) != "schema_version: 2\n"+orig {
+	if b, e := os.ReadFile(team); e != nil || string(b) != strings.Replace(orig, "docs: wiki", "schema_version: 2\ndocs: wiki", 1) {
 		t.Fatal("legacy data changed")
 	}
 	for _, bad := range []string{"", "broken: [", "review: {max_rounds: -1}", "schema_version: 3", "execution: {mode: wrong}", "git: {workflow: none}\ngit: {}", "risk: {critcal: [data]}", "git: {workflow: none}\n---\n{}"} {
@@ -136,10 +136,24 @@ func TestGlobalLimits(t *testing.T) {
 
 func TestDocumentMarker(t *testing.T) {
 	project(t)
-	for _, input := range []string{"---\ndocs: wiki\n", "# header\n--- # comment\ndocs: wiki\n", "{docs: wiki}", "{}"} {
+	for _, input := range []string{"---\ndocs: wiki\n", "# header\n--- # comment\ndocs: wiki\n", "{docs: wiki}", "{}", "{schema_version: 1, docs: wiki}", "# comment\n{docs: wiki}", "{docs: 위키, schema_version: 1}"} {
 		write(t, team, input)
 		check(t, "setup --dry-run", "", 0, "MIGRATE")
 		check(t, "setup", "", 0, "MIGRATE")
 		check(t, "setup", "", 0, "UNCHANGED")
 	}
+}
+
+func TestCanonicalNames(t *testing.T) {
+	project(t)
+	write(t, team, "risk: {critical: [자료]}")
+	check(t, "policy check", `{"action":"read","target":"자료"}`, 2, "DIRECT_APPROVAL_REQUIRED")
+}
+
+func TestBranches(t *testing.T) {
+	project(t)
+	for _, name := range []string{"bad..branch", "feature//bad", "main/", "a/.b", "a.lock/b", "a@{b", "refs/heads/", "end.", "a b", "-option"} {
+		check(t, "policy check", `{"action":"commit","target":"`+name+`"}`, 2, "INVALID_REQUEST")
+	}
+	check(t, "policy check", `{"action":"commit","target":"feat/108-m1-engine"}`, 0, "ALLOW")
 }

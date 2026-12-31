@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { check as checkGenerated } from "./generate.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const errors = [];
@@ -151,6 +152,13 @@ for (const hookFile of ["hooks/guard-bash.mjs", "hooks/shell-parse.mjs", "hooks/
   if (!fs.existsSync(path.join(REPO_ROOT, hookFile))) {
     fail(`Missing hook script: ${hookFile}`);
   }
+}
+
+// 6. Generated entry points and index match their Markdown originals
+try {
+  for (const line of checkGenerated(REPO_ROOT)) fail(`Generated file drift (run node scripts/generate.mjs): ${line}`);
+} catch (err) {
+  fail(`Generation failed:\n${err.message}`);
 }
 
 if (errors.length > 0) {

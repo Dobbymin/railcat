@@ -157,3 +157,26 @@ func TestBranches(t *testing.T) {
 	}
 	check(t, "policy check", `{"action":"commit","target":"feat/108-m1-engine"}`, 0, "ALLOW")
 }
+
+func TestSetupKeepsLimitsAfterBOM(t *testing.T) {
+	for _, input := range []string{"git: {workflow: none}\n", "schema_version: 1\ngit: {workflow: none}\n", "{git: {workflow: none}}"} {
+		project(t)
+		write(t, team, "\ufeff"+input)
+		check(t, "policy check", `{"action":"commit","target":"x"}`, 2, "GIT_DISABLED")
+		check(t, "setup", "", 0, "MIGRATE")
+		check(t, "policy check", `{"action":"commit","target":"x"}`, 2, "GIT_DISABLED")
+		check(t, "setup", "", 0, "UNCHANGED")
+	}
+}
+
+// macOS file systems treat each pair as one file.
+func TestCaseFolding(t *testing.T) {
+	project(t)
+	write(t, team, "risk: {critical: [secret, straße]}")
+	for _, name := range []string{"SECRET", "ſecret", "STRASSE"} {
+		check(t, "policy check", `{"action":"read","target":"`+name+`"}`, 2, "DIRECT_APPROVAL_REQUIRED")
+	}
+	for _, name := range []string{"MAIN", "refs/heads/Main", "maſter"} {
+		check(t, "policy check", `{"action":"commit","target":"`+name+`"}`, 2, "PROTECTED_BRANCH")
+	}
+}

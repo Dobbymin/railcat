@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/Dobbymin/railcat/internal/config"
+	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -55,7 +56,10 @@ func validPath(root, target string) bool {
 	return true
 }
 
-func canonical(name string) string { return norm.NFC.String(strings.ToLower(name)) }
+// Case-insensitive file systems compare full case folds, so ToLower is not enough.
+func canonical(name string) string {
+	return norm.NFC.String(cases.Fold().String(norm.NFD.String(name)))
+}
 
 func validBranch(b string) bool {
 	if b == "" || b == "HEAD" || b == "@" || strings.HasPrefix(b, "-") || strings.HasPrefix(b, "refs/") || strings.HasSuffix(b, ".") || strings.Contains(b, "..") || strings.Contains(b, "@{") || strings.ContainsAny(b, " :+*?[]~^\\") {
@@ -100,7 +104,7 @@ func Check(r Request, s config.Settings) Result {
 	case "read", "test":
 	case "commit", "push":
 		branch := strings.TrimPrefix(r.Target, "refs/heads/")
-		if branch == "main" || branch == "master" {
+		if name := canonical(branch); name == "main" || name == "master" {
 			return Result{"DENY", "PROTECTED_BRANCH", levels[max(2, risk)]}
 		}
 		if !validBranch(branch) {

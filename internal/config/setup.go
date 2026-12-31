@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -49,8 +50,11 @@ func Setup(preview bool) (string, error) {
 			return "UNCHANGED", nil
 		}
 		action = "MIGRATE"
+		// The parser does not count a byte order mark in its columns.
+		text := strings.TrimPrefix(string(old), "\ufeff")
+		bom := string(old[:len(old)-len(text)])
 		var doc yaml.Node
-		if e = yaml.Unmarshal(old, &doc); e != nil {
+		if e = yaml.Unmarshal([]byte(text), &doc); e != nil {
 			return "", e
 		}
 		node := doc.Content[0]
@@ -62,7 +66,7 @@ func Setup(preview bool) (string, error) {
 				}
 			}
 		}
-		lines := strings.SplitAfter(string(old), "\n")
+		lines := strings.SplitAfter(text, "\n")
 		if node.Line < 1 || node.Line > len(lines) {
 			return "", invalid
 		}
@@ -83,7 +87,12 @@ func Setup(preview bool) (string, error) {
 			line = []rune(string(line[:pos]) + string(next) + string(line))
 		}
 		lines[node.Line-1] = string(line)
-		next = []byte(strings.Join(lines, ""))
+		next = []byte(bom + strings.Join(lines, ""))
+		// Never write a file whose settings read differently from the original.
+		l.Version = 2
+		if after, e := parse(next); e != nil || !reflect.DeepEqual(after, l) {
+			return "", invalid
+		}
 	}
 	if l, e := parse(next); e != nil || l.Version != 2 || len(next) > 1<<20 {
 		return "", invalid

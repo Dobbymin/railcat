@@ -10,7 +10,7 @@ Run from the repo root of the checkout that has the change. Reports are written 
 ## 1. Decide what to check
 
 1. Read `git diff origin/<default branch>...HEAD` and the issue's 완료 조건.
-2. Nothing in the diff can change the running app (docs, comments, tests, CI, lint or editor config only) → run `bash .claude/skills/verify/verify.sh skip "<reason>"`, report `해당 없음` and stop. After a commit that already passed, look only at what changed since then; after `실패` or `미실행`, a new commit of docs does not turn the result into `해당 없음`. Dependency, build, migration and environment changes are NOT in this group: at least start the app.
+2. Nothing in the diff can change the running app (docs, comments, tests, CI, lint or editor config only) → run `bash .claude/skills/verify/verify.sh skip "<reason>"`, report `해당 없음` and stop. After a commit that already passed, look only at what changed since then; after `실패` or `미실행`, a new commit of docs does not turn the result into `해당 없음`. Dependency, build, migration and environment changes are NOT in this group: at least start the app. Markdown that agents follow (`skills/`, `commands/`, `agents/`, `playbooks/`, `principles/`, `roles/`, `adapters/`) is this product, not docs.
 3. Otherwise list the checks: each changed behavior as its user meets it, one failure or edge case per behavior, and one existing feature next to it.
 
 ## 2. Start

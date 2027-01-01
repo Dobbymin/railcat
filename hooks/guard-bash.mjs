@@ -208,10 +208,13 @@ class Guard {
     const args = words.slice(1);
     if (WRAPPERS.has(name)) {
       const verified = verifiedCommand(words);
-      const viaEngine = verified ? this.runWords(verified, stdin, world) : unchanged(world);
+      const viaEngine = verified ? this.runWords(verified, stdin, world) : null;
       // the wrapped command is still checked: "verify run --" may just be its arguments
       const target = args.findIndex(({ text }) => isInspected(commandName(text)));
-      return target === -1 ? viaEngine : this.runWords(args.slice(target), stdin, world);
+      if (target === -1) return viaEngine ?? unchanged(world);
+      const direct = this.runWords(args.slice(target), stdin, world);
+      // either reading may be what runs, so a branch switch by either one counts
+      return viaEngine ? merge([viaEngine, direct]) : direct;
     }
     if (SHELLS.has(name)) return this.runShell(args, stdin, world);
     if (name === "eval") return this.runScript(args.map(({ text }) => text).join(" "), [world]);

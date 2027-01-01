@@ -17,7 +17,7 @@ Preconditions: the user asked for it, or said yes when you offered it. It ends i
 4. Choose the first remedy that would have stopped it: structure or type, a check or test, a project rule or document, and only then a global rule or a railcat skill. Deleting or sharpening an existing rule comes before adding one.
 5. Report in Korean, then stop and ask which numbers to apply. For each proposal give:
    - the cause and each occurrence with its source
-   - the exact file, and the exact text before and after
+   - the exact file, and the exact text before and after (for code and tests, the behavior and the files are enough)
    - who it affects: this project, or every project of the user
    - how to undo it, and how to tell later that it worked
 6. Apply only the numbers the user approved after seeing that text:

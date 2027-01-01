@@ -71,7 +71,7 @@ Skip this section only when the move is `code` alone.
    ```
 
    - `kind` is `data` or `infra`. The `rehearsal` values are shell commands, run from the current folder.
-   - `state` covers everything the move can damage: rows, schema, sequences, constraints and indexes, grants; for infrastructure the resources, settings and the address the application uses. No timestamps or random values.
+   - `state` covers everything the move can damage: rows, schema, sequences, constraints and indexes, grants; for infrastructure the resources, settings and the address the application uses. No timestamps or random values (new `pg_dump` versions print random `\restrict` lines: filter them out).
    - `verify` compares source and target, not only row counts: counts and a checksum per table, null and default values, encodings, time zones, number precision, sequences, foreign keys.
    - Scripts read addresses from variables, so that the same script runs in the rehearsal and in production. No secret in the folder.
 2. Point every variable at a disposable copy, show the user the variable names (never the values) and what each points to, and rehearse on yes:

@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// playbooks/, principles/, roles/ 원본에서 명령 진입점과 색인을 만든다. 생성 결과는 입력으로 읽지 않는다.
+// playbooks/, principles/, roles/ 원본에서 명령 진입점, 색인, 스킬이 읽는 본문 사본을 만든다. 생성 결과는 입력으로 읽지 않는다.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const INDEX_FILE = "skills/railcat/references/index.json";
+const REFS = "skills/railcat/references";
+const INDEX_FILE = `${REFS}/index.json`;
+// 설치하면 skills/만 남으므로 본문 사본을 둔다. steps는 여러 플레이북이 함께 읽는 절차다
+const REF_DIRS = ["playbooks", "steps", "principles"];
 const ADAPTERS = {
   claude: {
     dir: "commands",
@@ -22,6 +25,7 @@ const PLAYBOOK = {
   optional: ["argument-hint"],
 };
 const REFERENCE = { required: ["id", "description"], optional: [] };
+const PRINCIPLE = { required: ["id", "description", "tier"], optional: ["when"] };
 const LISTS = ["aliases", "principles", "roles", "adapters"];
 const PRIVATE = /(?<![\w.-])\/(Users|home)\/[\w.-]+|[A-Z]:\\Users\\|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|\bsk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|PRIVATE KEY-----/;
 
@@ -90,7 +94,13 @@ function load(root, dir, spec, errors) {
 export function build(root = REPO_ROOT) {
   const errors = [];
   const playbooks = load(root, "playbooks", PLAYBOOK, errors);
-  const principles = load(root, "principles", REFERENCE, errors);
+  const steps = load(root, "playbooks/steps", REFERENCE, errors);
+  const principles = load(root, "principles", PRINCIPLE, errors);
+  for (const { file, tier, when } of principles) {
+    if (tier && tier !== "core" && tier !== "conditional") errors.push(`${file}: tier는 core 또는 conditional이어야 한다`);
+    if (tier === "conditional" && !when) errors.push(`${file}: conditional 원칙에는 when이 필요하다`);
+    if (tier === "core" && when) errors.push(`${file}: core 원칙에는 when을 쓰지 않는다`);
+  }
   const roles = load(root, "roles", REFERENCE, errors);
   if (playbooks.length === 0) errors.push("playbooks/: 원본이 없다");
 
@@ -112,11 +122,20 @@ export function build(root = REPO_ROOT) {
       if (!Object.hasOwn(ADAPTERS, adapter)) errors.push(`${p.file}: 없는 어댑터 대상: ${adapter}`);
     }
   }
+  const refs = { playbooks, steps, principles };
+  for (const { file, body } of [...playbooks, ...steps, ...principles]) {
+    for (const [ref, dir, id] of body.matchAll(/references\/(playbooks|steps|principles)\/([a-z0-9-]+)\.md/g)) {
+      if (!refs[dir].some((e) => e.id === id)) errors.push(`${file}: 없는 파일 참조: ${ref}`);
+    }
+  }
   if (errors.length > 0) throw new Error(errors.join("\n"));
 
   const files = {};
   for (const p of playbooks) {
     for (const name of p.adapters) files[`${ADAPTERS[name].dir}/${p.id}.md`] = ADAPTERS[name].render(p);
+  }
+  for (const [dir, entries] of Object.entries(refs)) {
+    for (const e of entries) files[`${REFS}/${dir}/${e.id}.md`] = e.body;
   }
   const summary = ({ id, description }) => ({ id, description });
   const index = {
@@ -127,16 +146,17 @@ export function build(root = REPO_ROOT) {
       roles: [...p.roles].sort(),
       adapters: [...p.adapters].sort(),
     })),
-    principles: principles.map(summary),
+    principles: principles.map((e) => ({ ...summary(e), tier: e.tier, ...(e.when && { when: e.when }) })),
     roles: roles.map(summary),
   };
   files[INDEX_FILE] = JSON.stringify(index, null, 2) + "\n";
   return files;
 }
 
-/** root에 있는 생성 대상 파일 (어댑터 디렉터리 전체와 색인) */
+/** root에 있는 생성 대상 파일 (어댑터와 본문 사본 디렉터리 전체, 색인) */
 function generated(root) {
-  const list = Object.values(ADAPTERS).flatMap(({ dir }) =>
+  const dirs = [...Object.values(ADAPTERS).map((a) => a.dir), ...REF_DIRS.map((d) => `${REFS}/${d}`)];
+  const list = dirs.flatMap((dir) =>
     fs.existsSync(path.join(root, dir))
       ? fs.readdirSync(path.join(root, dir), { recursive: true, withFileTypes: true })
           .filter((e) => !e.isDirectory() && e.name !== ".DS_Store")

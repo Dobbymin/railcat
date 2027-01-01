@@ -1,15 +1,38 @@
 ---
 name: railcat
-description: End-to-end railcat orchestrator connecting a raw product idea to PRD, MVP, GitHub issues, project scaffolding, parallel/sequential issue implementation, PRs, and deployment. Use when the user invokes /railcat:init, asks to start a project with railcat ("railcat 시작해줘", "아이디어부터 배포까지"), or wants to route any railcat stage on Claude Code, Antigravity, Codex, Hermes Agent, Cursor, or Gemini CLI.
+description: End-to-end railcat orchestrator connecting a raw product idea to PRD, MVP, GitHub issues, project scaffolding, parallel/sequential issue implementation, PRs, and deployment. Use when the user invokes /railcat:init, asks to start a project with railcat ("railcat 시작해줘", "아이디어부터 배포까지"), or wants to route any railcat stage on Claude Code, Antigravity, Codex, Hermes Agent, Cursor, or Gemini CLI. Also use it to route a code task to a railcat playbook, when the user asks to investigate how or why something works, add a feature, fix a bug, refactor or optimize ("조사해줘", "원인 알려줘", "기능 추가해줘", "버그 고쳐줘", "리팩토링해줘", "성능 개선해줘").
 ---
 
 # railcat
 
-Orchestrates the full railcat pipeline across AI agent runtimes.
+Orchestrates the full railcat pipeline across AI agent runtimes, and routes code tasks to playbooks.
 
 ## Output language
 
 Questions, summaries, and reports MUST be in Korean. Code, file paths, branch names, and commands stay as-is.
+
+## Routing
+
+Decide in this order:
+
+1. **Explicit command** (`/railcat:<id>`) wins: it fixes the playbook for its part of the request. Further steps the text explicitly asks for follow the combination rule below. `/railcat:investigate` stays read only: when its text also asks for a change, report first and ask before changing anything. When the command already loaded the playbook body, do not route again or open the copy.
+2. **Pipeline request** (the action asked for is in Stage routing below): follow that table. `#N` goes there only when the user asks to work on or implement the issue. A question about an issue or PR goes to `investigate`.
+3. **Anything else about code**: read `references/index.json` in this skill's directory and pick the playbook whose `id`, `aliases` or `description` matches the intent, then follow `references/playbooks/<id>.md`. It is the same text the command loads. `$ARGUMENTS` in it stands for the user's request.
+
+When nothing matches, work normally without a playbook.
+
+- Unclear whether the user wants an answer or a change: start with `investigate` (read only). Ask only when the two readings would differ in scope.
+- A request with several parts combines existing playbooks in the order asked, with `blast-radius` before a change. Example: "인증 구조를 조사하고 정리해 PR을 올려줘" runs `investigate`, then `refactor`, then `pr` (`railcat-github` sections 0, 4, which includes review and verification). Each playbook's limits and stop apply to its own step only; the next requested step then runs under its own playbook. A later step does not run while an earlier one has a blocking finding.
+- Never add a step the user did not ask for. Without a request for a PR there is no push, issue or PR.
+
+## Playbook rules
+
+These apply to `investigate`, `feature`, `fix`, `refactor` and `optimize`, from a command or from natural language. The pipeline playbooks keep their own skill rules.
+
+1. Read `references/index.json`. Apply every principle with `"tier": "core"`, using its `description` as the summary.
+2. For a principle with `"tier": "conditional"`, read `references/principles/<id>.md` for the ones the playbook lists in its `principles`. Read any other only when its `when` matches the task, for example when the risk grows.
+3. Read nothing else until the playbook asks for it. All `references/` paths are relative to the `railcat` skill's directory.
+4. A playbook never widens what the user approved. Approval, safety and `MUST NOT` rules of the other railcat skills still apply.
 
 ## Full pipeline (`init` flow)
 

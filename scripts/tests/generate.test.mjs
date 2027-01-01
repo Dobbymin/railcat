@@ -11,6 +11,12 @@ const playbook = (fields = {}, body = "\nRun it: $ARGUMENTS\n") => {
   return `---\n${lines.join("\n")}\n---\n${body}`;
 };
 
+const principle = (fields = {}) => {
+  const all = { id: "goal-first", description: "목표 우선", tier: "core", ...fields };
+  const lines = Object.entries(all).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}: ${v}`);
+  return `---\n${lines.join("\n")}\n---\n본문\n`;
+};
+
 describe("generate.mjs", () => {
   let root;
   const put = (rel, content) => {
@@ -43,13 +49,22 @@ describe("generate.mjs", () => {
   });
 
   it("indexes aliases and resolves principle and role references", () => {
-    put("principles/goal-first.md", "---\nid: goal-first\ndescription: 목표 우선\n---\n본문\n");
+    put("principles/goal-first.md", principle());
+    put("principles/idempotency.md", principle({ id: "idempotency", tier: "conditional", when: "재시도" }));
+    put("playbooks/steps/trace.md", "---\nid: trace\ndescription: 추적\n---\n단계\n");
     put("roles/reviewer.md", "---\nid: reviewer\ndescription: 검토자\n---\n본문\n");
     put("playbooks/work.md", playbook({ aliases: '[구현, "do work"]', principles: "[goal-first]", roles: "[reviewer]" }));
     const index = JSON.parse(build(root)["skills/railcat/references/index.json"]);
     assert.deepEqual(index.playbooks[0].aliases, ["do work", "구현"]);
     assert.deepEqual(index.playbooks[0].principles, ["goal-first"]);
-    assert.deepEqual(index.principles, [{ id: "goal-first", description: "목표 우선" }]);
+    assert.deepEqual(index.principles, [
+      { id: "goal-first", description: "목표 우선", tier: "core" },
+      { id: "idempotency", description: "목표 우선", tier: "conditional", when: "재시도" },
+    ]);
+    const files = build(root);
+    assert.equal(files["skills/railcat/references/principles/goal-first.md"], "본문\n");
+    assert.equal(files["skills/railcat/references/steps/trace.md"], "단계\n");
+    assert.equal(`---\ndescription: 작업한다 (all이면 병렬)\n---\n${files["skills/railcat/references/playbooks/work.md"]}`, files["commands/work.md"]);
     assert.deepEqual(index.roles, [{ id: "reviewer", description: "검토자" }]);
   });
 
@@ -62,14 +77,19 @@ describe("generate.mjs", () => {
     ["missing required field", { "playbooks/bad.md": playbook({ id: "bad", description: undefined }) }, /필수 필드 누락: description/],
     ["duplicate id", { "playbooks/bad.md": playbook() }, /중복 id: work/],
     ["duplicate principle id", {
-      "principles/a.md": "---\nid: a\ndescription: a\n---\n본문\n",
-      "principles/b.md": "---\nid: a\ndescription: b\n---\n본문\n",
+      "principles/a.md": principle({ id: "a" }),
+      "principles/b.md": principle({ id: "a" }),
     }, /중복 id: a/],
     ["alias colliding with an id", { "playbooks/bad.md": playbook({ id: "bad", aliases: "[Work]" }) }, /별칭 "Work"/],
     ["alias colliding with another alias", {
       "playbooks/a.md": playbook({ id: "a", aliases: "[정리]" }),
       "playbooks/b.md": playbook({ id: "b", aliases: "[정리]" }),
     }, /별칭 "정리"/],
+    ["principle without tier", { "principles/a.md": principle({ tier: undefined }) }, /필수 필드 누락: tier/],
+    ["unknown tier", { "principles/a.md": principle({ tier: "always" }) }, /tier는 core 또는 conditional/],
+    ["conditional without condition", { "principles/a.md": principle({ tier: "conditional" }) }, /when이 필요하다/],
+    ["core with condition", { "principles/a.md": principle({ when: "x" }) }, /when을 쓰지 않는다/],
+    ["missing referenced file", { "playbooks/work.md": playbook({}, "read references/steps/nope.md\n") }, /없는 파일 참조/],
     ["unknown principle", { "playbooks/work.md": playbook({ principles: "[nope]" }) }, /principles\/에 없는 참조: nope/],
     ["unknown role", { "playbooks/work.md": playbook({ roles: "[nope]" }) }, /roles\/에 없는 참조: nope/],
     ["no adapter target", { "playbooks/work.md": playbook({ adapters: "[]" }) }, /어댑터 대상이 없다/],
@@ -110,6 +130,16 @@ describe("generate.mjs", () => {
     assert.equal(fs.existsSync(path.join(root, "commands/stale.md")), false);
     put("commands/work.md", get("commands/work.md") + "\n");
     put("skills/railcat/references/index.json", "{}\n");
-    assert.deepEqual(check(root), ["changed: commands/work.md", "changed: skills/railcat/references/index.json"]);
+    put("skills/railcat/references/playbooks/work.md", "x\n");
+    assert.deepEqual(check(root), [
+      "changed: commands/work.md",
+      "changed: skills/railcat/references/index.json",
+      "changed: skills/railcat/references/playbooks/work.md",
+    ]);
+    write(root);
+    for (const dir of ["playbooks", "steps", "principles"]) put(`skills/railcat/references/${dir}/stale.md`, "x\n");
+    assert.equal(check(root).filter((line) => line.startsWith("removed: ")).length, 3);
+    write(root);
+    assert.deepEqual(check(root), []);
   });
 });

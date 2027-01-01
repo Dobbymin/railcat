@@ -162,8 +162,15 @@ GitHub에는 에픽(`[E-01]`)과 태스크(`[T-001]`) 이슈가 생깁니다.
 | `/railcat:work #N` | "#N 작업 시작해줘" | 브랜치 생성, 구현, diff 검토, 커밋 |
 | `/railcat:work all` | "모든 이슈 병렬로 진행해줘" | 열린 이슈를 병렬로 구현하고 머지 |
 | `/railcat:pr` | "PR 올려줘" | 리뷰와 실행 검증을 거쳐 PR 생성, 머지 |
+| `/railcat:investigate <질문>` | "왜 이렇게 동작해?", "원인 알려줘" | 파일을 바꾸지 않고 동작, 이유, 영향 범위 조사 |
+| `/railcat:feature <기능>` | "기능 추가해줘" | 요청한 동작을 추가하고 실행해 확인 |
+| `/railcat:fix <증상>` | "버그 고쳐줘" | 재현 후 원인을 고치고 회귀 확인 |
+| `/railcat:refactor <대상>` | "인증 코드 정리해줘" | 동작을 유지하며 구조 정리 |
+| `/railcat:optimize <대상>` | "성능 개선해줘" | 기준선을 재고 개선 후 다시 측정 |
 | `/railcat:deploy [setup\|run\|status\|logs]` | "배포 설정해줘", "운영 로그 봐줘" | 배포 설정과 실행, 상태와 로그 확인 |
 | 없음 | "README 고쳐줘", "가이드 문서 써줘" | 그 밖의 문서 작성과 수정 |
+
+`investigate`부터 `optimize`까지의 명령과 자연어 요청은 같은 플레이북을 읽습니다. 자연어 요청은 `.railcat/config.yaml`이 있는 프로젝트에서 훅이 플레이북으로 안내합니다. 이 파일이 없으면 연결되지 않을 수 있으니 명령을 쓰세요. 요청하지 않은 push, 이슈, PR은 만들지 않습니다. 원본은 [`playbooks/`](playbooks), [`principles/`](principles)이며 `node scripts/generate.mjs`가 명령과 스킬용 사본을 만듭니다.
 
 문서는 맥락 질문, 섹션별 작성, 독자 테스트 순서로 씁니다. 독자 테스트에서는 대화 내용을 모르는 서브에이전트가 문서만 읽고 질문에 답합니다. Anthropic의 [`doc-coauthoring`](https://github.com/anthropics/skills/blob/main/skills/doc-coauthoring/SKILL.md) 스킬이 있으면 함께 쓰고, 없어도 같은 순서로 진행합니다. 자세한 절차: [문서 작성 방식](skills/railcat-docs/references/coauthoring.md)
 

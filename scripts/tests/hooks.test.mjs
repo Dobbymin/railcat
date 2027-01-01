@@ -293,6 +293,12 @@ describe("session-start.mjs", () => {
       assert.equal(cfgRes.status, 0);
       assert.match(cfgRes.stdout, /railcat config \(\.railcat\/config\.yaml\):/);
       assert.match(cfgRes.stdout, /version: 1/);
+      assert.match(cfgRes.stdout, /load the `railcat` skill before any other tool/);
+
+      const link = path.join(dir, "plugin");
+      fs.symlinkSync(REPO_ROOT, link);
+      const linked = spawnSync(process.execPath, [path.join(link, "hooks/session-start.mjs")], { cwd: dir, encoding: "utf8" });
+      assert.equal(linked.stdout, cfgRes.stdout, "plugin reached through a link");
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

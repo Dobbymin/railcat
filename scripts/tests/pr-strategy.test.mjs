@@ -121,6 +121,18 @@ describe("a merge that deploys", () => {
       assert.equal(deploysOnMerge(c.file ?? ".github/workflows/x.yml", c.text, "main", c.changed ?? ["src/a.ts"]), c.deploys, c.name);
   });
 
+  it("judges the workflows railcat ships", () => {
+    const read = (file) => fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
+    const deploy = read("skills/railcat-deploy/templates/deploy/github/deploy.yml");
+    const judge = (name, text) => deploysOnMerge(`.github/workflows/${name}`, text, "main", ["src/a.ts"]);
+    assert.equal(judge("deploy.yml", deploy), true);
+    assert.deepEqual(environments(deploy), ["production"]);
+    assert.equal(judge("deploy.yml", deploy.replace(/^  push:\n.*\n/m, "")), false); // trigger: manual
+    assert.equal(judge("ci.yml", read("skills/railcat-github/templates/github/workflows/ci.yml")), false);
+    assert.equal(judge("desktop-release.yml", read("skills/railcat-deploy/templates/release/desktop-release.yml")), false);
+    assert.equal(judge("release.yml", read(".github/workflows/release.yml")), false);
+  });
+
   it("knows the approver only when every job names an environment", () => {
     assert.deepEqual(environments(DEPLOY), ["production"]);
     assert.deepEqual(environments("jobs:\n  a:\n    runs-on: x\n    environment:\n      name: live # x\n      url: y\n"), ["live"]);
@@ -162,12 +174,13 @@ describe("a merge that deploys", () => {
       fs.writeFileSync(at("deployments"), "down");
       refused(run("pr.sh", "deploys"), /could not tell.*HTTP 502/, 1);
 
-      const by = (login, sha, environment) => fs.writeFileSync(at("deployments"), JSON.stringify([{ sha, environment, creator: { login } }]));
+      const by = (login, sha, environment, app = null) =>
+        fs.writeFileSync(at("deployments"), JSON.stringify([{ sha, environment, creator: { login }, performed_via_github_app: app && { slug: app } }]));
       const main = git("rev-parse", "origin/main");
       by("vercel[bot]", main, "Production");
       refused(run("pr.sh", "deploys"), /vercel\[bot\] deployed main to Production/, 1);
       assert.equal(state(), "OPEN");
-      for (const other of [["vercel[bot]", main, "Preview"], ["vercel[bot]", git("rev-parse", "HEAD"), "Production"], ["github-actions[bot]", main, "production"]]) {
+      for (const other of [["vercel[bot]", main, "Preview"], ["vercel[bot]", git("rev-parse", "HEAD"), "Production"], ["a-person", main, "production", "github-actions"]]) {
         by(...other);
         ok(run("pr.sh", "deploys"));
       }

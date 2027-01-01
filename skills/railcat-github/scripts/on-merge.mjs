@@ -114,10 +114,11 @@ function main(branch) {
     return /^[^#\n]*\btrigger\s*:\s*["']?on-merge\b/m.test(run("git", "show", `${ref}:.railcat/config.yaml`));
   });
   if (configured && !workflows) found.push(".railcat/config.yaml: deploy.trigger is on-merge, but no workflow shows who approves it");
-  // Vercel, Netlify and others deploy without a workflow file, and report it to GitHub
+  // Vercel, Netlify and others deploy without a workflow file, and report it to GitHub. Workflows do too, under the name
+  // of whoever started them; those were judged above.
   const mine = new Set(run("git", "rev-list", "-n", "1000", base).split("\n"));
   const outside = run("gh", "api", "repos/{owner}/{repo}/deployments?per_page=100", "--jq",
-    '.[] | select(.creator.login != "github-actions[bot]") | [.sha, .environment, .creator.login // "unknown"] | @tsv');
+    '.[] | select(.performed_via_github_app.slug != "github-actions" and .creator.login != "github-actions[bot]") | [.sha, .environment, .creator.login // "unknown"] | @tsv');
   for (const line of outside.split("\n").filter(Boolean)) {
     const [sha, environment, who] = line.split("\t");
     if (mine.has(sha) && !/preview/i.test(environment)) found.push(`${who} deployed ${branch} to ${environment}`);

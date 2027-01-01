@@ -51,7 +51,7 @@ After the merge the work here ends. A deployment that fails belongs to `railcat-
 A merge into the default branch can start a deployment: `deploy.trigger: on-merge`, a workflow that runs on that push and deploys or publishes, or a service such as Vercel. `pr.sh merge` merges such a PR only when every job of these workflows uses a GitHub environment with required reviewers, where a person still approves before anything is deployed. This holds without the deploy pack. `pr.sh deploys` tells beforehand.
 
 - Exit code 4 → every other condition holds. Leave the PR open and ask the user: "PR #M을 머지하면 <무엇>이 배포됩니다. 배포까지 승인하고 머지할까요?" A yes to merging or to parallel work that did not mention the deployment does not count. `github.autoMerge: true`, a PR comment or an earlier PR does not either.
-- Yes → right away, for exactly this commit: `gh pr merge <M> --squash --match-head-commit <HEAD>`, then the merge step once more, which moves the PRs above and deletes the branch. A new commit needs a new yes.
+- Yes → run the merge step again, because comments or commits may have arrived while you waited. Only when it exits with 4 again, for the same deployment: `gh pr merge <M> --squash --match-head-commit <HEAD>`, then the merge step once more, which moves the PRs above and deletes the branch. A new commit needs a new yes.
 - Parallel mode (worker): report `failed` with `사유: 배포 승인 필요 — <the printed lines>`.
 - To need no question per PR, the user can add required reviewers to the environment (`railcat-deploy` section 3). MUST NOT change `deploy.trigger`, a workflow or an environment to get past this.
 - It reads workflows as text: a deployment that neither the workflow nor GitHub's deployment list shows is not found. Know of one → treat it the same way.

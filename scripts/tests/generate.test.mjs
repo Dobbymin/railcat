@@ -53,6 +53,7 @@ describe("generate.mjs", () => {
     put("principles/idempotency.md", principle({ id: "idempotency", tier: "conditional", when: "재시도" }));
     put("playbooks/steps/trace.md", "---\nid: trace\ndescription: 추적\n---\n단계\n");
     put("roles/reviewer.md", "---\nid: reviewer\ndescription: 검토자\n---\n본문\n");
+    put("strategies/swarm.md", "---\nid: swarm\ndescription: 나눠 실행\n---\nreferences/roles/reviewer.md\n");
     put("playbooks/work.md", playbook({ aliases: '[구현, "do work"]', principles: "[goal-first]", roles: "[reviewer]" }));
     const index = JSON.parse(build(root)["skills/railcat/references/index.json"]);
     assert.deepEqual(index.playbooks[0].aliases, ["do work", "구현"]);
@@ -67,6 +68,8 @@ describe("generate.mjs", () => {
     assert.equal(`---\ndescription: 작업한다 (all이면 병렬)\n---\n${files["skills/railcat/references/playbooks/work.md"]}`, files["commands/work.md"]);
     assert.deepEqual(index.roles, [{ id: "reviewer", description: "검토자" }]);
     assert.equal(files["skills/railcat/references/roles/reviewer.md"], "본문\n");
+    assert.deepEqual(index.strategies, [{ id: "swarm", description: "나눠 실행" }]);
+    assert.equal(files["skills/railcat/references/strategies/swarm.md"], "references/roles/reviewer.md\n");
   });
 
   it("allows repository paths that merely contain a home directory", () => {
@@ -90,6 +93,7 @@ describe("generate.mjs", () => {
     ["unknown tier", { "principles/a.md": principle({ tier: "always" }) }, /tier는 core 또는 conditional/],
     ["conditional without condition", { "principles/a.md": principle({ tier: "conditional" }) }, /when이 필요하다/],
     ["core with condition", { "principles/a.md": principle({ when: "x" }) }, /when을 쓰지 않는다/],
+    ["missing file referenced by a strategy", { "strategies/a.md": "---\nid: a\ndescription: x\n---\nreferences/roles/nope.md\n" }, /없는 파일 참조/],
     ["missing referenced file", { "playbooks/work.md": playbook({}, "read references/steps/nope.md\n") }, /없는 파일 참조/],
     ["unknown principle", { "playbooks/work.md": playbook({ principles: "[nope]" }) }, /principles\/에 없는 참조: nope/],
     ["unknown role", { "playbooks/work.md": playbook({ roles: "[nope]" }) }, /roles\/에 없는 참조: nope/],

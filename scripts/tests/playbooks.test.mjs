@@ -58,9 +58,9 @@ describe("playbook routing", () => {
   it("points only to reference files that are installed", () => {
     const texts = [skill, ...index.playbooks.map((p) => read(installed, "railcat/references/playbooks", `${p.id}.md`))];
     // other references/ paths in SKILL.md belong to other skills
-    const own = /references\/(index\.json|(playbooks|steps|principles|roles)\/[\w-]+\.md)/g;
+    const own = /references\/(index\.json|(playbooks|steps|principles|roles|strategies)\/[\w-]+\.md)/g;
     const refs = texts.flatMap((t) => t.match(own) ?? []);
-    assert.ok(refs.includes("references/index.json") && refs.includes("references/steps/blast-radius.md"));
+    assert.ok(refs.includes("references/index.json") && refs.includes("references/steps/blast-radius.md") && refs.includes("references/strategies/swarm.md"));
     for (const ref of refs) assert.ok(fs.existsSync(path.join(installed, "railcat", ref)), ref);
   });
 

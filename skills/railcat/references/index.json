@@ -487,5 +487,11 @@
       "id": "worker",
       "description": "허용된 작업 공간에서 구현하고 재현 검사를 수행한다"
     }
+  ],
+  "strategies": [
+    {
+      "id": "swarm",
+      "description": "독립 작업을 worktree로 나눠 동시에 실행하고, 합친 결과를 다시 검증한다"
+    }
   ]
 }

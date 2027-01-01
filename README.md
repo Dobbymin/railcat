@@ -170,7 +170,7 @@ GitHub에는 에픽(`[E-01]`)과 태스크(`[T-001]`) 이슈가 생깁니다.
 | `/railcat:deploy [setup\|run\|status\|logs]` | "배포 설정해줘", "운영 로그 봐줘" | 배포 설정과 실행, 상태와 로그 확인 |
 | 없음 | "README 고쳐줘", "가이드 문서 써줘" | 그 밖의 문서 작성과 수정 |
 
-`investigate`부터 `optimize`까지의 명령과 자연어 요청은 같은 플레이북을 읽습니다. 요청하지 않은 push, 이슈, PR은 만들지 않습니다. 원본은 [`playbooks/`](playbooks), [`principles/`](principles)이며 `node scripts/generate.mjs`가 명령과 스킬용 사본을 만듭니다.
+`investigate`부터 `optimize`까지의 명령과 자연어 요청은 같은 플레이북을 읽습니다. 자연어 요청은 `.railcat/config.yaml`이 있는 프로젝트에서 훅이 플레이북으로 안내합니다. 이 파일이 없으면 연결되지 않을 수 있으니 명령을 쓰세요. 요청하지 않은 push, 이슈, PR은 만들지 않습니다. 원본은 [`playbooks/`](playbooks), [`principles/`](principles)이며 `node scripts/generate.mjs`가 명령과 스킬용 사본을 만듭니다.
 
 문서는 맥락 질문, 섹션별 작성, 독자 테스트 순서로 씁니다. 독자 테스트에서는 대화 내용을 모르는 서브에이전트가 문서만 읽고 질문에 답합니다. Anthropic의 [`doc-coauthoring`](https://github.com/anthropics/skills/blob/main/skills/doc-coauthoring/SKILL.md) 스킬이 있으면 함께 쓰고, 없어도 같은 순서로 진행합니다. 자세한 절차: [문서 작성 방식](skills/railcat-docs/references/coauthoring.md)
 

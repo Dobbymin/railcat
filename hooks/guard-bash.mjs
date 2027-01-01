@@ -55,7 +55,7 @@ const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
 // Commands that run the command given in their arguments
 const WRAPPERS = new Set([
   "sudo", "doas", "env", "command", "builtin", "exec", "nohup", "setsid",
-  "time", "nice", "ionice", "timeout", "stdbuf", "caffeinate", "xargs",
+  "time", "nice", "ionice", "timeout", "stdbuf", "caffeinate", "xargs", "rtk",
 ]);
 const RESERVED_WORDS = new Set(["if", "then", "elif", "else", "while", "until", "do", "!", "{"]);
 

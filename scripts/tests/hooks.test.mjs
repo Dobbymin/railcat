@@ -257,6 +257,19 @@ describe("guard-bash.mjs", () => {
     }
   });
 
+  it("looks behind the rtk prefix", () => {
+    const repo = makeTempRepo();
+    try {
+      git(["switch", "-q", "-c", "feat/1-x"], repo);
+      const status = (command) => runGuard({ cwd: repo, tool_input: { command } }, repo).status;
+      for (const command of ["rtk git push --force origin x", "/opt/bin/rtk proxy git push -f origin x", "rtk docker volume prune -f", "rtk bash -c 'git push --force'", "rtk git checkout main && rtk git commit -m x"])
+        assert.equal(status(command), 2, command);
+      for (const command of ["rtk git status", "rtk git commit -m x", "rtk grep -n force file", "rtk npm test"]) assert.equal(status(command), 0, command);
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
   it("uses payload cwd to judge worktree branch", () => {
     const repo = makeTempRepo();
     const wtParent = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-wt-"));

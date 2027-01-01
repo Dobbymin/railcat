@@ -149,17 +149,24 @@ func (e *Engine) Run(t Target, name string, args []string) Response {
 	out := &tail{mask: m}
 	result, reason := execute(e.Dir, args, out)
 	c := state.Check{Run: t.Run, Task: t.Task, Name: name, Source: observed, Command: string(command),
-		Result: result, Reason: m.text(reason), Version: execution.Fingerprint(e.Dir)}
-	if c.Version != before {
+		// Its own masker: m still holds the state of the output it is reading.
+		Result: result, Reason: newMasker().text(reason), Version: before}
+	// Bound to the content it started on, so a failure is not lost with what the command wrote.
+	if execution.Fingerprint(e.Dir) != before {
 		c.Invalidated = true
 		if c.Result == Pass {
 			c.Result, c.Reason = Blocked, "TARGET_CHANGED: the content changed while the command ran"
 		}
 	}
-	if c.Log, err = e.writeLog(t.Run, out.bytes(c)); err != nil {
-		return failure(err)
+	var logErr error
+	c.Log, logErr = e.writeLog(t.Run, out.bytes(c))
+	if logErr != nil {
+		c.Log = "" // the result still counts without its log
 	}
 	r := e.add(c)
+	if logErr != nil {
+		r.Detail = strings.TrimSpace(r.Detail + " log not written: " + logErr.Error())
+	}
 	if r.Status == "OK" && c.Result != Pass {
 		r.Status, r.Code = Blocked, "CHECK_"+word(c.Result)
 	}

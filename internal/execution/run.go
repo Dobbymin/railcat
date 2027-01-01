@@ -624,7 +624,8 @@ func (e *Engine) Resume(run string) Response {
 				if n, err := res.RowsAffected(); err != nil {
 					return err
 				} else if n > 0 {
-					moved = true
+					// Checks keep one row per rerun, so an old one does not mean the target moved.
+					moved = moved || table != "checks"
 					if err := tx.Event(run, "INVALIDATED_"+strings.ToUpper(table), t.ID, ""); err != nil {
 						return err
 					}

@@ -67,9 +67,14 @@ func TestVerificationEvidenceFollowsTheContent(t *testing.T) {
 	// a command that changes the content does not pass, and hides an older pass
 	s.want("OK", "run", "--check", "gen", "--", "true")
 	s.want("CHECK_BLOCKED", "run", "--check", "gen", "--", "sh", "-c", "echo y > generated.txt")
-	s.want("CHECK_BLOCKED", "status", "--require", "gen")
+	s.want("CHECK_STALE", "status", "--require", "gen")
 	os.Remove(filepath.Join(s.dir, "generated.txt"))
-	s.want("OK", "status", "--require", "gen")
+	s.want("CHECK_BLOCKED", "status", "--require", "gen")
+	// a failure that wrote a file still counts on the content it started on
+	s.want("OK", "run", "--check", "gen", "--", "true")
+	s.want("CHECK_FAILED", "run", "--check", "gen", "--", "sh", "-c", "echo y > generated.txt; exit 1")
+	os.Remove(filepath.Join(s.dir, "generated.txt"))
+	s.want("CHECK_FAILED", "status", "--require", "gen")
 
 	s.want("REASON_REQUIRED", "record", "--check", "screen", "--result", "NOT_APPLICABLE")
 	s.want("OK", "record", "--check", "screen", "--result", "SKIPPED", "--reason", "no display")
@@ -156,14 +161,21 @@ func TestTaskVerification(t *testing.T) {
 	s.want("UNKNOWN_TASK", "run", "--run", "g", "--task", "b", "--check", "unit", "--", "true")
 	s.want("INVALID_REQUEST", "run", "--run", "g", "--check", "unit", "--", "true")
 	s.want("OK", append([]string{"run"}, append(task, "--check", "unit", "--", "true")...)...)
+	s.write("b.txt", "x")
+	s.want("OK", append([]string{"run"}, append(task, "--check", "unit", "--", "true")...)...)
 	r := s.cli("OK", "run finish", "--run", "g", "--task", "a", "--owner", "o", "--version", "1", "--status", "DONE", "--result", "tests PASS")
 	if len(r.Evidence) != 1 || r.Evidence[0].Kind != "statement" {
 		t.Fatalf("%+v", r.Evidence)
 	}
 	s.want("CHECK_MISSING", append([]string{"status", "--require", "tests"}, task...)...)
 	s.want("OK", append([]string{"status", "--require", "unit"}, task...)...)
-	s.write("b.txt", "x")
+	// the older check of another content is not a moved target
+	if r = s.cli("OK", "run resume --run g"); len(r.Changed) != 0 {
+		t.Fatalf("%v", r.Changed)
+	}
+	s.write("c.txt", "x")
 	s.cli("OK", "run resume --run g")
+	os.Remove(filepath.Join(s.dir, "c.txt"))
 	os.Remove(filepath.Join(s.dir, "b.txt"))
 	s.want("CHECK_STALE", append([]string{"status", "--require", "unit"}, task...)...)
 }

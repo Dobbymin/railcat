@@ -164,4 +164,4 @@ Tier 2 layouts: `bun-workspace` = the same without turbo (root scripts become `b
 
 ## 10. Verify skill and guide files
 
-After the checks pass and before the commit, follow [references/verify.md](references/verify.md): create `.claude/skills/verify/SKILL.md`, add the guide table to the root `AGENTS.md`, and run the new skill once. The same file covers existing repos.
+After the checks pass and before the commit, follow the `railcat` skill's `references/verify.md` with the tables in [references/verify.md](references/verify.md): create `.claude/skills/verify/SKILL.md`, add the guide table to the root `AGENTS.md`, and run the new skill once. The same steps cover existing repos.

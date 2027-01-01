@@ -15,7 +15,7 @@ Preconditions: there is a concrete symptom. If it is unclear what is wrong, ask 
 2. Trace back to the first wrong value or decision.
 3. Follow the `railcat` skill's `references/steps/blast-radius.md` for the code you are about to change.
 4. Add a check that fails now, then fix the root cause.
-5. Run that check and the existing tests. Report in Korean: cause, change, results, what was not checked.
+5. Run that check and the existing tests, then follow the `railcat` skill's `references/steps/verification.md`. Report in Korean: cause, change, results, what was not checked.
 
 Required evidence: the reproduction failing before the change and passing after it.
 

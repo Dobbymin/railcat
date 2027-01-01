@@ -130,7 +130,7 @@ Run on the issue branch.
 1. Extract `N` from the branch name. Before pushing, review the whole branch once with `git diff origin/<default>...HEAD` against the §3-5 checklist; this catches problems that span commits (code added then removed, scope creep). Fix with a new commit.
    Then the **별도 리뷰**: another agent, which did not write the change, reviews it. Follow [references/review.md](references/review.md) section 1 until the result is `통과`, or stop as it says.
    Then the **실행 검증**: follow the repo's `.claude/skills/verify/SKILL.md` on `HEAD` and keep its report. A fix makes a new commit, so review and verify again. Then push with `bash <this skill dir>/scripts/pr.sh push`. Every later push to this branch uses the same command: it first turns off GitHub's auto-merge if somebody turned it on. MUST NOT run `git push` directly.
-   - The skill is missing → ask to create it with `railcat-scaffold` `references/verify.md` (as its own issue and PR). Until then, or when the user declines, the result is `미실행`, except that a diff that cannot change a running app is `해당 없음`. Parallel mode (worker): do not ask; the same results apply.
+   - The skill is missing → ask to create it with the `railcat` skill's `references/verify.md` (as its own issue and PR). Until then, or when the user declines, the result is `미실행`, except that a diff that cannot change a running app is `해당 없음`. Parallel mode (worker): do not ask; the same results apply.
    - `실패` or `미실행` → still push and create the PR, so the work is visible, but step 4 does not merge it.
 2. Follow-ups: read the issue's 완료 조건. For each unchecked item:
    - Create a follow-up issue (same type label, same parent via `addSubIssue`, body references `#N`).

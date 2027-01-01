@@ -101,7 +101,7 @@ const scriptFiles = [
   "skills/railcat-migrate/scripts/migrate-check.sh",
   "skills/railcat-github/scripts/pr.sh",
   "skills/railcat-github/scripts/review.sh",
-  "skills/railcat-scaffold/templates/project/.claude/skills/verify/verify.sh",
+  "skills/railcat/templates/project/.claude/skills/verify/verify.sh",
   "skills/railcat-deploy/scripts/scaffold-deploy.sh",
   "skills/railcat-deploy/scripts/scaffold-desktop-release.sh",
   "skills/railcat-deploy/scripts/scaffold-logs.sh",

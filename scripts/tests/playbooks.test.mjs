@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const read = (...parts) => fs.readFileSync(path.join(...parts), "utf8");
 const body = (text) => text.replace(/^---\n[\s\S]*?\n---\n/, "");
 
-const DEVELOPMENT = ["feature", "fix", "investigate", "optimize", "refactor"];
+const DEVELOPMENT = ["feature", "fix", "investigate", "optimize", "refactor", "test", "verify"];
 const CORE = ["goal-first", "simplicity-first", "think-before-coding", "fix-root-causes", "prove-it-works", "risk-aware-execution", "respect-budgets", "learn-from-failure"];
 const CONDITIONAL = ["experience-first", "first-principles", "explore-alternatives", "model-the-domain", "boundary-discipline", "type-safety", "idempotency", "subtract-before-adding", "migrate-then-delete", "test-behavior", "independent-verification", "explain-the-number", "isolate-shared-state", "protect-context", "reversible-first", "encode-lessons"];
 

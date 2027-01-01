@@ -11,7 +11,8 @@ Preconditions: the wanted behavior and how to check it are clear. Ask only when 
 2. Read the code the change touches, then follow the `railcat` skill's `references/steps/blast-radius.md`.
 3. Make the smallest change that delivers the behavior, following existing patterns.
 4. Add a check for the new behavior and run it with the existing tests.
-5. Report in Korean: the change, commands run with results, what was not checked.
+5. Follow the `railcat` skill's `references/steps/verification.md`.
+6. Report in Korean: the change, commands run with results, what was not checked.
 
 Required evidence: output of the check for the new behavior and of the existing tests.
 

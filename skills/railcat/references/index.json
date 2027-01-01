@@ -222,6 +222,50 @@
       ]
     },
     {
+      "id": "test",
+      "description": "지정한 동작을 확인하는 테스트를 작성하고 실패와 통과를 확인한다",
+      "aliases": [
+        "add tests",
+        "tdd",
+        "write tests",
+        "테스트",
+        "테스트 작성",
+        "테스트 추가"
+      ],
+      "principles": [
+        "test-behavior"
+      ],
+      "roles": [
+        "researcher",
+        "verifier",
+        "worker"
+      ],
+      "adapters": [
+        "claude"
+      ]
+    },
+    {
+      "id": "verify",
+      "description": "변경이 실제로 동작하는지 실행해 확인하고 결과와 미확인 범위를 남긴다",
+      "aliases": [
+        "qa check",
+        "verification",
+        "검증",
+        "동작 확인",
+        "실행 검증"
+      ],
+      "principles": [
+        "independent-verification",
+        "prove-it-works"
+      ],
+      "roles": [
+        "verifier"
+      ],
+      "adapters": [
+        "claude"
+      ]
+    },
+    {
       "id": "work",
       "description": "이슈 번호로 브랜치를 만들고 구현·커밋한다 (all이면 모든 이슈를 병렬로 구현·머지)",
       "aliases": [],

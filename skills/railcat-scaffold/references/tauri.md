@@ -30,7 +30,7 @@ For the git hook warning, follow SKILL.md section 3.
    (for t in lint typecheck test build; do bash scripts/rust.sh "$t" || exit 1; done)
    ```
 3. `bun run dev` opens the window; the home page shows the greeting. E2E covers the Vite UI with `invoke` (and the HTTP API) mocked, not the real window.
-4. With `axum`: no database is needed for checks or builds. Live check as in [axum.md](axum.md) step 3, with `cargo run -p backend` next to `bun run dev`.
+4. With `axum`: no database is needed for checks or builds. Run the server as in [axum.md](axum.md) step 3, with `cargo run -p backend` next to `bun run dev`.
 
 ## HTTP API (`axum`)
 
@@ -47,4 +47,4 @@ For the git hook warning, follow SKILL.md section 3.
 
 `ci.yml` installs the Linux system libraries when `apps/desktop/tauri.conf.json` exists. PR checks run on Ubuntu only. macOS and Windows run `test` and `build` on push to `main` and on manual runs (`workflow_dispatch`); do not add them to `github.requiredChecks`. Add `e2e` as in SKILL.md section 5.
 
-Run SKILL.md section 10, then commit `chore: 데스크톱 앱 생성 (#N)` and continue with `/railcat:pr`.
+Finish with SKILL.md section 10. Commit message: `chore: 데스크톱 앱 생성 (#N)`.

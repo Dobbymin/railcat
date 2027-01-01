@@ -86,7 +86,7 @@ Rules:
 | Work on issue `#N` (`/railcat:work #N`) | `railcat-github` | Sections 0, 3 |
 | Work all open issues (`/railcat:work all`) | `railcat-github` | Sections 0, 6 |
 | Open/merge PR (`/railcat:pr`) | `railcat-github` | Sections 0, 4 |
-| Scaffold FE / BE / monorepo (`/railcat:scaffold`) | `railcat-scaffold` | Sections 1–9 |
+| Scaffold FE / BE / monorepo (`/railcat:scaffold`) | `railcat-scaffold` | Sections 1–10 |
 | Move an existing server to Rust (`/railcat:migrate`) | `railcat-migrate` | Sections 1–8 |
 | Deploy setup / run / status (`/railcat:deploy`) | `railcat-deploy` | Sections 0–7 |
 | Production logs and errors (`/railcat:deploy logs`) | `railcat-deploy` | `references/observability.md` |

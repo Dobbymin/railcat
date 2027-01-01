@@ -5,7 +5,7 @@ axum server with PostgreSQL through `sqlx`, standalone or in a monorepo with a V
 ## Preconditions
 
 - `cargo` and `rustup` ([rust.md](rust.md)). With a frontend also `bun` and Node.js (SKILL.md section 1).
-- Docker, for the live check only.
+- Docker, for the run with a real database.
 - Same empty-repo and GitHub-flow rules as SKILL.md section 1.
 
 ## Scaffold
@@ -27,7 +27,7 @@ Then handle the git hook warnings as in [rust.md](rust.md) (`none`) or SKILL.md 
 
 1. `(for t in lint typecheck test build; do bash scripts/rust.sh "$t" || exit 1; done)`
 2. With a frontend: `bun run lint && bun run typecheck && bun run test && bun run build && bun run e2e` (ask before downloading the Playwright browser, SKILL.md section 4).
-3. Optional live check (ask first; needs Docker): `docker run -d --name app-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app -p 127.0.0.1:5432:5432 postgres:17`, copy `.env.example` to `.env.local`, `cargo run -p backend`, then `curl -i localhost:3000/api/health` → 200. After `docker stop app-db` → 503.
+3. Run with a real database (SKILL.md section 10; start commands in [verify.md](verify.md)): `curl -i localhost:3000/api/health` → 200, and 503 after the database container stops.
 
 No database is needed for checks or builds: queries compile against `.sqlx/` (`.cargo/config.toml` sets `SQLX_OFFLINE`), and tests replace the repository.
 
@@ -41,7 +41,7 @@ No database is needed for checks or builds: queries compile against `.sqlx/` (`.
 
 ## CI and checks
 
-`ci.yml` needs no change: it runs `scripts/rust.sh <task>` and, when `package.json` exists, `bun run <task>`. With a frontend, add `e2e` as in SKILL.md section 5; a standalone server MUST NOT add it. Run SKILL.md section 10, then commit `chore: BE 프로젝트 생성 (#N)` (or `chore: 모노레포 생성 (#N)`) and continue with `/railcat:pr`.
+`ci.yml` needs no change: it runs `scripts/rust.sh <task>` and, when `package.json` exists, `bun run <task>`. With a frontend, add `e2e` as in SKILL.md section 5; a standalone server MUST NOT add it. Finish with SKILL.md section 10. Commit message: `chore: BE 프로젝트 생성 (#N)` (or `chore: 모노레포 생성 (#N)`).
 
 ## Not included
 

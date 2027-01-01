@@ -33,6 +33,24 @@ function makeTempRepo() {
 }
 
 describe("guard-bash.mjs", () => {
+  it("judges the same when the plugin folder is reached through a link", () => {
+    const repo = makeTempRepo();
+    try {
+      const link = path.join(repo, "plugin");
+      fs.symlinkSync(REPO_ROOT, link);
+      for (const [command, expected] of [["git push --force", 2], ["git status", 0]]) {
+        const res = spawnSync(process.execPath, [path.join(link, "hooks/guard-bash.mjs")], {
+          input: JSON.stringify({ cwd: repo, tool_input: { command } }),
+          cwd: repo,
+          encoding: "utf8",
+        });
+        assert.equal(res.status, expected, `${command} (stderr: ${res.stderr})`);
+      }
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
   it("blocks dangerous git and docker commands and allows safe ones", () => {
     const repo = makeTempRepo();
     try {

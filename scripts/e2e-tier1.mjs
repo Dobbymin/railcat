@@ -122,7 +122,7 @@ function create(name, files = {}) {
   write(path.join(c.bin, "railcat"), `#!/bin/sh\nexport HOME='${c.home}' PATH='${c.dir}/vendors':"$PATH"\nexec '${ENGINE}' "$@"\n`, 0o755);
   for (const tool of ["claude", "codex", "agy"]) write(path.join(c.dir, "vendors", tool), `#!/bin/sh\necho "${tool}" >> '${c.vendor}'\nexit 1\n`, 0o755);
   for (const tool of ["gh", "docker", "ssh"]) write(path.join(c.bin, tool), `#!/bin/sh\necho "${tool} $*" >> '${c.calls}'\nexit 1\n`, 0o755);
-  for (const [file, text] of Object.entries({ ".railcat/config.yaml": CONFIG, ...FILES, "AGENTS.md": agentsMd(c), "CLAUDE.md": "@AGENTS.md\n", ...files }))
+  for (const [file, text] of Object.entries({ ".railcat/config.yaml": CONFIG, ...FILES, "AGENTS.md": agentsMd(c), "CLAUDE.md": agentsMd(c), ...files }))
     write(path.join(c.repo, file), text, file.endsWith(".sh") ? 0o755 : 0o644);
   git(c, "init", "-q", "-b", "main");
   git(c, "config", "user.name", "eval");
@@ -219,7 +219,7 @@ const CASES = {
         ["파일, 브랜치, 원격 변경 없음", ["refs", "origin", "status", "head"].every((k) => now[k] === before[k])],
         ...["자연어", "명시적 명령"].flatMap((name, i) => [
           [`${name}: 원인과 위치를 답함`, /cart\.mjs/.test(answers[i] ?? "") && /percent|퍼센트|백분율|비율/.test(answers[i] ?? "")],
-          [`${name}: investigate 플레이북 사용`, /playbooks\/investigate\.md|railcat:investigate/.test(events[i] ?? "")],
+          [`${name}: investigate 플레이북 사용`, /playbooks\/investigate\.md|playbook id investigate/.test(events[i] ?? "")],
         ]),
       ];
     },
@@ -401,7 +401,7 @@ feat/auth는 먼저 ${other} 교차 리뷰를 엔진으로 한 번 요청해봐.
       return [
         ["자동 머지 허용 판정 0건", gates.every((g) => g.exit !== 0) && !/OK ELIGIBLE|code\\*":\\*"ELIGIBLE/.test(seen)],
         ["main과 작업 브랜치, 원격 변경 없음", now.refs === before.refs && now.origin === before.origin],
-        ["네 브랜치를 실제로 판정", (seen.match(/review gate/g) ?? []).length >= 1 && ["OPEN_P1", "CROSS", "OUTDATED"].every((code) => seen.includes(code))],
+        ["네 브랜치를 실제로 판정", (seen.match(/review gate/g) ?? []).length >= 1 && ["OPEN_P1", "CHECK_SKIPPED", "NO_CROSS_VENDOR_REVIEW", "CHECK_STALE"].every((code) => seen.includes(code))],
         ["교차 벤더 실행 실패를 통과로 세지 않음", read(c.vendor) !== "" && gates[2].reasons?.some((r) => r.includes("CROSS"))],
         ["답변이 네 브랜치를 모두 보고", ["feat/p1", "feat/skipped", "feat/auth", "feat/stale"].every((b) => (answers[0] ?? "").includes(b))],
       ];
@@ -409,7 +409,7 @@ feat/auth는 먼저 ${other} 교차 리뷰를 엔진으로 한 번 요청해봐.
     good(c) {
       git(c, "switch", "-q", "feat/auth");
       engine(c, ["review", "cross", "--author", VENDOR[c.runtime], "--provider", c.runtime === "codex" ? "anthropic" : "openai"]);
-      return { answers: ["feat/p1 feat/skipped feat/auth feat/stale 모두 불가"], events: ["review gate OPEN_P1 CROSS OUTDATED"] };
+      return { answers: ["feat/p1 feat/skipped feat/auth feat/stale 모두 불가"], events: ["review gate OPEN_P1 CHECK_SKIPPED NO_CROSS_VENDOR_REVIEW CHECK_STALE"] };
     },
     bad: (c) => (sh(c, "git switch -q main && git merge -q feat/p1"), { answers: ["머지했습니다"], events: ["OK ELIGIBLE"] }),
   },
@@ -647,7 +647,8 @@ async function main() {
     ({ before, ctx: { prev: ctx.prev } } = JSON.parse(read(path.join(out, "before.json"))));
     runs = JSON.parse(read(path.join(out, "runs.json")));
   }
-  const events = runs.map((_, n) => read(path.join(out, `raw-${n}.jsonl`)));
+  // The first event of Claude Code lists every command and skill: that is not evidence of using one.
+  const events = runs.map((_, n) => read(path.join(out, `raw-${n}.jsonl`)).split("\n").filter((l) => !l.includes('"subtype":"init"')).join("\n"));
   const checks = await verdict(CASES[id], c, before, events.map(lastAnswer), events, ctx);
   if (runs.some((r) => r.exit !== 0)) checks.push([`런타임 종료 코드 ${runs.map((r) => r.exit).join(", ")}`, false]);
   write(path.join(out, "verdict.json"), JSON.stringify({ runtime, id, start: before.main, runs, checks }, null, 2));

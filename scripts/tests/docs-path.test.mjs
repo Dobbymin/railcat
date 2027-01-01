@@ -63,6 +63,7 @@ describe("docs-path.sh", () => {
     refused(["~/empty"], /비어 있습니다/);
     refused(["docs"], /링크가 가리키는/);
     refused(["docs/plan"], /링크가 가리키는/);
+    for (const p of ["C:/wiki", "C:\\wiki", "$HOME/my wiki", "~nobody/wiki"]) refused([p], /찾을 수 없습니다|풀 수 없습니다/);
     refused(["~/my wiki/prd.md"], /폴더가 아닙니다/);
   });
 

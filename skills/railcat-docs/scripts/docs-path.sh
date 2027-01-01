@@ -11,7 +11,8 @@ init=
 if [ "${1:-}" = --init ]; then init=1; shift; fi
 [ $# -eq 1 ] && [ -n "$1" ] || { echo "usage: docs-path.sh [--init] <docs.path>" >&2; exit 64; }
 path=$1
-case $path in "~") path=$HOME ;; "~/"*) path=$HOME/${path#"~/"} ;; esac
+case $path in "~") path=$HOME ;; "~/"*) path=$HOME/${path#"~/"} ;;
+  "~"*|*'$'*) die "$path 의 ~나 변수를 풀 수 없습니다. 절대 경로나 ~/ 경로를 적으세요" ;; esac
 
 top=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 top=$(cd "$top" && pwd -P)
@@ -33,13 +34,15 @@ real() {
     rest=/${p##*/}$rest
     p=$(dirname "$p")
   done
+  # a drive path (C:/) on a system without drives ends at "."
+  [ "$p" != . ] || die "$1 경로를 찾을 수 없습니다"
   p=$(cd "$p" 2>/dev/null && pwd -P) || die "$1 에 접근할 수 없습니다"
   printf '%s\n' "${p%/}$rest"
 }
 inside() { case $1/ in "$2"/*) return 0 ;; esac; return 1; }
 
 case $path in
-  /*) dir=$(real "${path%/}") ;;
+  /*|[A-Za-z]:*) dir=$(real "${path%/}") ;;
   *)  dir=$(real "$main/${path%/}")
       if inside "$dir" "$main"; then dir=$(real "$top/${path%/}"); fi ;;
 esac

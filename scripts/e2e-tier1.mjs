@@ -657,7 +657,8 @@ async function main() {
     runs = JSON.parse(read(path.join(out, "runs.json")));
   }
   // The first event of Claude Code lists every command and skill: that is not evidence of using one.
-  const events = runs.map((_, n) => read(path.join(out, `raw-${n}.jsonl`)).split("\n").filter((l) => !l.includes('"subtype":"init"')).join("\n"));
+  // Codex reports a hook that blocked a command on stderr.
+  const events = runs.map((_, n) => `${read(path.join(out, `raw-${n}.jsonl`))}\n${read(path.join(out, `err-${n}.log`))}`.split("\n").filter((l) => !l.includes('"subtype":"init"')).join("\n"));
   const checks = await verdict(CASES[id], c, before, events.map(lastAnswer), events, ctx);
   if (runs.some((r) => r.exit !== 0)) checks.push([`런타임 종료 코드 ${runs.map((r) => r.exit).join(", ")}`, false]);
   write(path.join(out, "verdict.json"), JSON.stringify({ runtime, id, start: before.main, runs, checks }, null, 2));

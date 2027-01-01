@@ -11,15 +11,22 @@ export function readRailcatConfig(projectDir = process.cwd()) {
   return fs.readFileSync(cfgPath, "utf8");
 }
 
-function main() {
-  const projectDir = process.env.CLAUDE_PROJECT_DIR || process.cwd();
-  const content = readRailcatConfig(projectDir);
-  if (!content) return;
-  process.stdout.write(`railcat config (.railcat/config.yaml):\n${content}`);
-  if (!content.endsWith("\n")) {
-    process.stdout.write("\n");
+// Antigravity starts the hook in the plugin folder, names the project on stdin and reads JSON from stdout.
+function antigravityProject() {
+  try {
+    const data = JSON.parse(fs.readFileSync(0, "utf8"));
+    return Array.isArray(data.workspacePaths) ? data.cwd || data.workspacePaths[0] : null;
+  } catch {
+    return null;
   }
-  process.stdout.write(ROUTING);
+}
+
+function main() {
+  const antigravity = antigravityProject();
+  const content = readRailcatConfig(antigravity ?? (process.env.CLAUDE_PROJECT_DIR || process.cwd()));
+  if (!content) return;
+  const text = `railcat config (.railcat/config.yaml):\n${content}${content.endsWith("\n") ? "" : "\n"}${ROUTING}`;
+  process.stdout.write(antigravity ? JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text } }] }) : text);
 }
 
 // node resolves links in import.meta.url but not in argv: without realpath a linked plugin folder prints nothing

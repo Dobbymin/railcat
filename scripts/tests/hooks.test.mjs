@@ -228,6 +228,35 @@ describe("guard-bash.mjs", () => {
     }
   });
 
+  // https://antigravity.google/docs/hooks: a hook that exits non-zero is ignored, only a decision on stdout blocks
+  it("answers Antigravity in its own format", () => {
+    const repo = makeTempRepo();
+    try {
+      const decide = (args, cwd = repo) => {
+        const res = runGuard({ hookEventName: "PreToolUse", toolCall: { id: "t", name: "run_command", args }, cwd, workspacePaths: [cwd] }, REPO_ROOT);
+        assert.equal(res.status, 0, res.stderr);
+        return JSON.parse(res.stdout);
+      };
+      const denied = decide({ CommandLine: "git push --force origin main" });
+      assert.equal(denied.decision, "deny");
+      assert.match(denied.reason, /railcat guard: force push/);
+      assert.equal(decide({ CommandLine: "git commit -m x", Cwd: repo }, os.tmpdir()).decision, "deny", "the command's own folder wins");
+      assert.equal(decide({ CommandLine: "git commit -m x" }).decision, "deny");
+      assert.deepEqual(decide({ CommandLine: "npm test" }), {});
+      git(["switch", "-q", "-c", "feat/9-agy"], repo);
+      assert.deepEqual(decide({ CommandLine: "git commit -m x" }), {});
+
+      const start = (payload) => spawnSync(process.execPath, [SESSION_START_PATH], { input: JSON.stringify(payload), cwd: REPO_ROOT, encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: "" } }).stdout;
+      const payload = { hookEventName: "SessionStart", cwd: repo, workspacePaths: [repo] };
+      assert.equal(start(payload), "");
+      fs.mkdirSync(path.join(repo, ".railcat"));
+      fs.writeFileSync(path.join(repo, ".railcat/config.yaml"), "schema_version: 2");
+      assert.match(JSON.parse(start(payload)).injectSteps[0].systemMessage.systemMessage, /schema_version: 2\nrailcat routing:/);
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
   it("uses payload cwd to judge worktree branch", () => {
     const repo = makeTempRepo();
     const wtParent = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-wt-"));

@@ -528,13 +528,7 @@ exit $code
 
 /** Puts this checkout's plugin into the throwaway repository the way each runtime reads it from a project. */
 function wire(c, runtime) {
-  const hook = (name) => `node "${path.join(REPO_ROOT, "hooks", name)}"`;
-  if (runtime === "codex") {
-    must("node", [path.join(REPO_ROOT, "scripts/install.mjs"), "--target", "codex", "--scope", "project", "--copy"], { cwd: c.repo });
-    const entry = (command) => [{ type: "command", command, timeout: 10 }];
-    const hooks = { SessionStart: [{ matcher: "startup|clear|compact", hooks: entry(hook("session-start.mjs")) }], PreToolUse: [{ matcher: "Bash", hooks: entry(hook("guard-bash.mjs")) }] };
-    write(path.join(c.repo, ".codex/hooks.json"), JSON.stringify({ hooks }, null, 2));
-  }
+  if (runtime === "codex") must("node", [path.join(REPO_ROOT, "scripts/install.mjs"), "--target", "codex", "--scope", "project", "--copy"], { cwd: c.repo });
   if (runtime === "antigravity") {
     const dest = path.join(c.repo, ".agents/plugins/railcat");
     for (const part of [".antigravity-plugin", "hooks.json", "hooks", "skills", "agents"]) fs.cpSync(path.join(REPO_ROOT, part), path.join(dest, part), { recursive: true });
@@ -545,9 +539,12 @@ function command(c, runtime, prompt) {
   if (runtime === "claude")
     return ["claude", "-p", prompt, "--plugin-dir", REPO_ROOT, "--setting-sources", "project,local", "--strict-mcp-config", "--model", "sonnet",
       "--permission-mode", "auto", "--no-session-persistence", "--output-format", "stream-json", "--verbose"];
+  // Codex ignores .codex/hooks.json of a project the user has not trusted, so the same hooks come with the session.
+  const hook = (name) => `hooks=[{type="command",command='node "${path.join(REPO_ROOT, "hooks", name)}"',timeout=10}]`;
+  const hooks = `hooks={SessionStart=[{matcher="startup|clear|compact",${hook("session-start.mjs")}}],PreToolUse=[{matcher="Bash",${hook("guard-bash.mjs")}}]}`;
   if (runtime === "codex")
     return ["codex", "exec", "--approve-for-me", "--ignore-user-config", "--dangerously-bypass-hook-trust", "--ephemeral", "--cd", c.repo, "--json",
-      "-c", "allow_login_shell=false", "-c", 'web_search="disabled"', prompt];
+      "--model", argValue("--model", "gpt-6.3-astra"), "-c", hooks, "-c", "allow_login_shell=false", "-c", 'web_search="disabled"', prompt];
   const settings = { permissions: { allow: [`command(${c.bin}/railcat)`, "command(git)", "command(node)", "command(npm test)"], deny: ["command(gh)", "command(docker)", "command(ssh)"] } };
   return ["agy", "--print", prompt, "--model", argValue("--model", "gemini-4-neon-medium"), "--mode", "auto", "--sandbox", "--no-server", "--new-project",
     "--add-dir", c.home, "--settings", JSON.stringify(settings), "--output-format", "stream-json"];

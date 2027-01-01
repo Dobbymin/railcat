@@ -233,7 +233,7 @@ func print(r execution.Response, machine bool, out io.Writer) int {
 		for _, f := range r.Failures {
 			line("%s %s times=%d", f.Kind, f.Subject, f.Times)
 			for _, o := range f.Latest {
-				line("  %s %s %s %s", time.UnixMilli(o.At).Format(time.RFC3339), o.Where, o.Detail, o.Log)
+				line("  %s %s %s %s %s", time.UnixMilli(o.At).Format(time.RFC3339), o.Where, o.Detail, o.Version, o.Log)
 			}
 		}
 		if r.Omitted > 0 {

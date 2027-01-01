@@ -42,13 +42,29 @@ func TestFailuresGroupsWhatWasRecorded(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// the same content in another commit is no second failure
+	s.git("add", "-A")
+	s.git("commit", "-q", "-m", "one")
+	s.want("CHECK_FAILED", "run", "--check", "build", "--", "false")
+	s.git("commit", "-q", "--amend", "-m", "two")
+	s.want("CHECK_FAILED", "run", "--check", "build", "--", "false")
+	if f := find("check", "build"); f.Times != 1 || f.Latest[0].Version == "" {
+		t.Fatal(f)
+	}
+
 	// findings of one file count together, whatever the line
 	s.git("switch", "-q", "-c", "feat")
 	s.commit("a.go", "package a\n\nvar A = 1\n")
 	s.send(`{"findings":[{"grade":"P1","location":"a.go:3","summary":"one","evidence":"e","violates_contract":false},
-		{"grade":"P2","location":"a.go:1-2","summary":"`+strings.Repeat("가", 400)+`","evidence":"e","violates_contract":false}]}`,
+		{"grade":"P2","location":"a.go#L1-L2","summary":"`+strings.Repeat("가", 400)+`","evidence":"e","violates_contract":false}]}`,
 		"OK", "review", "record", "--author", "anthropic", "--reviewer", "openai")
 	if f := find("finding", "a.go"); f.Times != 2 || f.Latest[0].Where != "feat" || len([]rune(f.Latest[0].Detail)) > 301 || len([]rune(f.Latest[1].Detail)) > 301 {
+		t.Fatal(f)
+	}
+
+	// a dismissed finding was no failure
+	s.send(`{"findings":[],"resolutions":[{"id":1,"action":"dismissed","reason":"wrong"}]}`, "OK", "review", "record", "--author", "anthropic", "--reviewer", "openai")
+	if f := find("finding", "a.go"); f.Times != 1 || !strings.Contains(f.Latest[0].Detail, "#2 ") {
 		t.Fatal(f)
 	}
 

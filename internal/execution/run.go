@@ -542,6 +542,10 @@ func (e *Engine) Finish(run, task, owner string, version int64, status, result s
 				return err
 			}
 		}
+		// Given back: nobody works on it, also when the user reopens the task later.
+		if _, err := tx.Exec("UPDATE claims SET vouched = 1 WHERE run_id = ? AND task_id = ? AND version = ?", run, task, version); err != nil {
+			return err
+		}
 		return tx.Release(l)
 	})
 	if cancelled && r.Status == "OK" {

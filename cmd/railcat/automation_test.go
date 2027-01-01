@@ -384,3 +384,17 @@ func TestASupervisorDoesNotBlockTheScheduler(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	s.cli("OK", "automation run --run g1")
 }
+
+// A finished claim is given back, although the session behind its pid lives on.
+func TestAReopenedTaskIsFreeForTheScheduler(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, automationConfig)
+	s.send(threeTasks, "OK", "run", "start")
+	s.register("true")
+	pid, _ := sleeper(t)
+	a := s.cli("OK", "run claim --run g1 --task a --owner x --amount calls=1 --pid "+strconv.Itoa(pid))
+	s.cli("RUN_BLOCKED", "run finish "+holder("g1", a.Lease)+" --status BLOCKED --result question")
+	s.cli("RUN_BLOCKED", "automation run --run g1")
+	s.cli("OK", "run resume --run g1")
+	s.cli("OK", "automation run --run g1")
+}

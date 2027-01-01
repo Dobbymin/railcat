@@ -101,8 +101,9 @@ ALTER TABLE runs ADD COLUMN integration TEXT NOT NULL DEFAULT '';
 
 // automations are the runs the user registered for a scheduler. done is the
 // number of finished tasks at the last start, stalls the starts since it grew.
-// vouched claims belong to a scheduled command, whose end the engine sees, or had
-// no pid to look at when the user resumed the run: nobody works on them once the lease expired.
+// vouched claims need no proof that their worker is gone once the lease expired:
+// a scheduled command made them, the task was finished, or the user resumed the
+// run and there was no pid to look at.
 const schema6 = `
 CREATE TABLE automations (run_id TEXT PRIMARY KEY REFERENCES runs, dir TEXT NOT NULL, command TEXT NOT NULL,
 	timeout INTEGER NOT NULL, stalls INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0);

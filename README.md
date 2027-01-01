@@ -160,6 +160,30 @@ railcat review gate --require unit,screen --author anthropic  # 자동 머지 �
 
 서명 자산이 포함된 첫 릴리스부터 신뢰하는 배포본의 `./install.sh --engine`으로 설치합니다. 기존 v0.14.0에는 해당 자산이 없습니다. macOS/Linux의 arm64, amd64에서 GitHub CLI의 `gh attestation verify`가 필요합니다. 기본 버전은 package.json을 따릅니다. `./install.sh --engine vX.Y.Z`로 이전 버전도 같은 검증을 거쳐 설치할 수 있습니다. 설치 경로는 `~/.railcat/engine/railcat`입니다. 활성화 진단에 실패하면 기존 바이너리를 복원합니다.
 
+### MCP로 판정 받기 (선택)
+
+`railcat mcp`는 판정 명령 세 개를 MCP 도구로 제공합니다. CLI와 같은 코드를 호출하므로 같은 입력에는 같은 JSON을 돌려줍니다. 플러그인은 이 서버를 자동으로 등록하지 않습니다. 필요할 때 직접 등록하세요.
+
+```bash
+claude mcp add railcat -- ~/.railcat/engine/railcat mcp
+```
+
+```bash
+codex mcp add railcat -- ~/.railcat/engine/railcat mcp
+```
+
+| 도구 | CLI | 인자 |
+|---|---|---|
+| `policy_check` | `policy check` | `dir`, `request` (CLI의 표준 입력과 같은 JSON) |
+| `verify_status` | `verify status` | `dir`, `require`, `run`, `task` |
+| `review_gate` | `review gate` | `dir`, `author`, `require`, `base`, `risk`, `run`, `task` |
+
+- `dir`은 판정할 worktree의 절대 경로입니다. 서버는 시작한 폴더에 머물기 때문에 매번 적어야 하며, 없거나 잘못되면 판정하지 않고 거부합니다.
+- CLI의 종료 코드가 0이 아닌 답은 `isError: true`입니다.
+- 명령 실행(`verify run`), 다른 벤더에 코드 전송(`review cross`), 기록과 머지는 MCP로 제공하지 않습니다. CLI를 쓰세요.
+- `review gate`는 CLI든 MCP든 저장소의 workflow와 설정만 봅니다. Vercel처럼 workflow 없이 배포하는 서비스는 알지 못하고, 환경 승인자가 있어도 배포 workflow가 있으면 거부합니다. 그래서 `ELIGIBLE`은 머지 허가가 아니며, 머지할 때는 `pr.sh merge`가 배포 승인을 다시 확인합니다.
+- `initialize`로 연결하는 MCP 버전(2025-11-25, 2025-06-18, 2024-11-05)을 지원합니다. 2026-07-28 이후 버전만 지원하는 클라이언트는 연결할 수 없습니다.
+
 명령별 인자는 `railcat help [명령]`으로 확인합니다. 잘못된 명령에는 올바른 사용법을 함께 답합니다.
 
 Codex의 `workspace-write` 샌드박스는 홈 폴더 쓰기를 막아 엔진이 상태를 저장하지 못합니다. `~/.codex/config.toml`에 상태 폴더를 추가하세요.

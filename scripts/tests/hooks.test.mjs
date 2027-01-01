@@ -324,9 +324,12 @@ describe("session-start.mjs", () => {
 });
 
 describe("guard through `railcat verify run`", () => {
-  it("inspects the command the engine executes", async () => {
+  it("inspects the command the engine executes", async (t) => {
     const { evaluateGuard } = await import("../../hooks/guard-bash.mjs");
-    const blocked = (command) => evaluateGuard({ command, cwd: REPO_ROOT }).blocked;
+    const repo = makeTempRepo();
+    t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+    git(["switch", "-q", "-c", "feat/y"], repo);
+    const blocked = (command) => evaluateGuard({ command, cwd: repo }).blocked;
     const run = "railcat verify run --check a --";
     for (const command of [
       `${run} git push --force`,

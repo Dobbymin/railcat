@@ -156,6 +156,14 @@ func Setup(preview bool) (string, error) {
 		if expected == nil {
 			return os.Link(tmp.Name(), file)
 		}
+		// CreateTemp makes 0600; a team file stays readable for whoever could read it.
+		info, e := os.Lstat(file)
+		if e != nil {
+			return e
+		}
+		if e = os.Chmod(tmp.Name(), info.Mode().Perm()); e != nil {
+			return e
+		}
 		return os.Rename(tmp.Name(), file)
 	}
 	if e = replace(next, old); e != nil {

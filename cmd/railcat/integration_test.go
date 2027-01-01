@@ -74,6 +74,56 @@ func TestSetup(t *testing.T) {
 	}
 }
 
+// The settings v0.14.0 documents, in the forms its skills wrote them.
+func TestSetupKeepsV014Project(t *testing.T) {
+	home := project(t)
+	orig := `version: 1
+docs: { path: docs, coauthoring: false }   # vault
+github:
+  autoMerge: true
+  requiredChecks: [lint, typecheck, test]
+  parallel: 2
+  defaultLabelsAsked: true
+  branchProtection: unavailable
+repo: { layout: turborepo, packageManager: bun }
+frontend: { stack: vite-react, css: tailwind-shadcn, design: doc, structure: four-layer }
+backend: { stack: axum, structure: feature-module, db: postgres-sqlx }
+desktop: null
+deploy: { mode: docker-compose, runner: self-hosted, trigger: on-merge }
+`
+	mode := func(p string, want os.FileMode) {
+		t.Helper()
+		if info, e := os.Stat(p); e != nil || info.Mode().Perm() != want {
+			t.Fatalf("%s: %v %v, want %v", p, info.Mode(), e, want)
+		}
+	}
+	write(t, team, orig)
+	if e := os.Chmod(team, 0644); e != nil {
+		t.Fatal(e)
+	}
+	for range 2 { // the second round starts from the restored backup
+		check(t, "config", "", 0, `"parallel":2`)
+		check(t, "setup", "", 0, "MIGRATE")
+		check(t, "config", "", 0, `"parallel":2`)
+		mode(team, 0644)
+		if b, e := os.ReadFile(team); e != nil || string(b) != "schema_version: 2\n"+orig {
+			t.Fatalf("settings changed: %v\n%s", e, b)
+		}
+		files, _ := filepath.Glob(filepath.Join(home, ".railcat/backups/*.yaml"))
+		if len(files) != 1 {
+			t.Fatal(files)
+		}
+		mode(files[0], 0600)
+		b, e := os.ReadFile(files[0])
+		if e != nil || string(b) != orig {
+			t.Fatal("backup changed")
+		}
+		if e = os.WriteFile(team, b, 0600); e != nil { // keeps the mode of the existing file
+			t.Fatal(e)
+		}
+	}
+}
+
 func TestNewAndLinked(t *testing.T) {
 	project(t)
 	check(t, "setup", "", 0, "CREATE")

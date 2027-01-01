@@ -33,6 +33,13 @@ describe("playbook routing", () => {
     }
   });
 
+  it("keeps every v0.14.0 command on the skill it used", () => {
+    const LEGACY = { deploy: "deploy", idea: "docs", init: "docs", issues: "github", migrate: "migrate", mvp: "docs", pr: "github", prd: "docs", scaffold: "scaffold", work: "github" };
+    for (const [id, name] of Object.entries(LEGACY)) {
+      assert.match(read(ROOT, "commands", `${id}.md`), new RegExp(`\`railcat-${name}\``), id);
+    }
+  });
+
   it("indexes the M2 playbooks with unique Korean and English aliases", () => {
     const aliases = index.playbooks.flatMap((p) => p.aliases.map((a) => a.toLowerCase()));
     assert.equal(new Set(aliases).size, aliases.length);

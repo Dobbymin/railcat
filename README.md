@@ -49,6 +49,8 @@ Claude Code 세션에서 실행합니다 (Claude Code v2.1.275 이상).
 - **Cursor**: `.cursor-plugin/plugin.json`, `hooks/hooks.json`
 - **Gemini CLI**: `gemini-extension.json` (`skills/railcat/SKILL.md`)
 
+Cursor, Gemini CLI, Hermes Agent에서는 일부 기능이 동작하지 않습니다. 쓰기 전에 [제한](#cursor-gemini-cli-hermes-agent의-제한)을 확인하세요.
+
 ```bash
 # Codex
 codex plugin marketplace add https://github.com/Dobbymin/railcat.git
@@ -78,6 +80,28 @@ codex plugin add railcat@railcat
 ```text
 /railcat:init 동네 중고 책 교환 앱
 ```
+
+### Cursor, Gemini CLI, Hermes Agent의 제한
+
+세 환경에서는 공통 지침(스킬)을 읽어 진행합니다. 위험한 명령을 막는 훅을 믿을 수 없으므로 스킬의 금지 규칙과 `lefthook`, GitHub 브랜치 보호로 대신합니다.
+
+| 환경 | 동작하지 않는 것 | 대신 쓰는 방법 |
+|---|---|---|
+| Gemini CLI (0.37.1에서 확인) | 명령 차단 훅, 세션 시작 때 설정 안내, `railcat-reviewer`와 `railcat-worker` 에이전트. 시작할 때 이와 관련된 경고가 나옵니다 | 자연어로 요청. 별도 리뷰를 할 수 없으면 자동으로 머지하지 않음 |
+| Hermes Agent (공식 문서 기준) | `/railcat:<명령>`, 플러그인 훅 | `/railcat`, `/railcat-github`처럼 스킬 이름으로 부르거나 자연어로 요청 |
+| Cursor | 플러그인의 훅과 명령이 등록되는지 확인하지 못함 | 자연어로 요청 |
+
+### 이전 버전에서 업데이트
+
+v0.14.0의 명령 10개는 이름이 그대로라 별칭이 필요하지 않습니다. 달라진 동작은 다음과 같습니다.
+
+- `/railcat:idea`, `/railcat:init`, `/railcat:prd`의 첫 단어가 `quick`, `standard`, `deep`이면 기획 수준으로 읽습니다. 아이디어가 이 단어로 시작하면 수준을 앞에 적으세요(`/railcat:idea standard deep learning 튜터`).
+- `/railcat:deploy logs`는 기본 브랜치의 설정에서 [허용한](#운영-장애) 저장소에서만 운영 로그를 읽습니다.
+- 머지가 배포를 시작하는 저장소에서는 승인자가 없으면 [자동으로 머지하지 않습니다](#이슈-하나를-머지하기까지).
+- 설정 파일은 바꾸지 않아도 됩니다. 엔진의 `setup`은 프로젝트의 `.railcat/config.yaml`에 `schema_version: 2` 한 줄만 더하고 나머지 내용과 파일 권한을 유지합니다. 전역 `~/.railcat/config.yaml`과 `.railcat/local.yaml`은 읽기만 합니다.
+- 엔진이 거부하는 값(예: 따옴표로 감싼 `parallel: "4"`)이 있으면 `INVALID_CONFIG`로 끝나고 파일을 바꾸지 않습니다. 값을 고친 뒤 다시 실행하세요.
+- 되돌리려면 `~/.railcat/backups/`에서 내용이 맞는 파일을 찾아 `.railcat/config.yaml`에 덮어씁니다.
+- 심볼릭 링크로 설치한 스킬은 다른 폴더의 저장소에서 덮어쓰지 않습니다. 설치했던 폴더에서 설치할 때와 같은 옵션(`--target`, `--scope`, `--dest`)으로 `./uninstall.sh`를 먼저 실행하세요. v0.14.0의 `uninstall.sh`는 새로 생긴 `railcat-observability`를 지우지 못하므로, 이 버전으로 설치한 스킬은 이 버전으로 제거합니다.
 
 ### v2 실행 엔진 (M1 개발판)
 
@@ -351,7 +375,7 @@ observability: { mode: diagnose, production_logs: true, sentry: true }
 
 `&&` 등으로 이은 명령도 하나씩 나눠 판정합니다. 변수 값, git alias, 스크립트 파일 내용은 확인하지 않습니다.
 
-Codex에서는 `/hooks`에서 railcat 훅을 신뢰해야 실행됩니다. 플러그인을 업데이트하면 다시 신뢰해야 합니다. Hermes Agent처럼 이 훅을 쓰지 않는 환경에서는 스킬의 금지 규칙과 `lefthook` git hook이 대신합니다.
+Codex에서는 `/hooks`에서 railcat 훅을 신뢰해야 실행됩니다. 플러그인을 업데이트하면 다시 신뢰해야 합니다. Cursor, Gemini CLI, Hermes Agent에서는 이 훅이 동작한다고 볼 수 없으므로 스킬의 금지 규칙과 `lefthook` git hook이 대신합니다.
 
 **운영 서버**: 에이전트는 서버 셸에 접속하지 않으며 운영 `.env`는 서버에만 둡니다. 레포에는 `.env.prod.example`만 커밋합니다.
 

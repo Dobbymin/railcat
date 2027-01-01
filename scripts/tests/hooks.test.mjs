@@ -293,6 +293,7 @@ describe("session-start.mjs", () => {
       assert.equal(cfgRes.status, 0);
       assert.match(cfgRes.stdout, /railcat config \(\.railcat\/config\.yaml\):/);
       assert.match(cfgRes.stdout, /version: 1/);
+      assert.match(cfgRes.stdout, /load the `railcat` skill before any other tool/);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

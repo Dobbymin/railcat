@@ -83,6 +83,28 @@
       ]
     },
     {
+      "id": "interrogate",
+      "description": "설계나 변경의 가정을 공격하고 반례를 찾아 근거와 함께 보고한다",
+      "aliases": [
+        "challenge assumptions",
+        "devils advocate",
+        "가정 검증",
+        "따져 묻기",
+        "반례 찾기"
+      ],
+      "principles": [
+        "first-principles",
+        "independent-verification",
+        "think-before-coding"
+      ],
+      "roles": [
+        "reviewer"
+      ],
+      "adapters": [
+        "claude"
+      ]
+    },
+    {
       "id": "investigate",
       "description": "동작 방식과 이유, 원인, 영향 범위를 파일 변경 없이 조사한다",
       "aliases": [
@@ -206,6 +228,28 @@
         "reviewer",
         "verifier",
         "worker"
+      ],
+      "adapters": [
+        "claude"
+      ]
+    },
+    {
+      "id": "review",
+      "description": "구현자와 분리된 에이전트가 변경을 검토해 P0부터 P3까지 등급을 매기고 머지를 막을 지적을 판정한다",
+      "aliases": [
+        "code review",
+        "second opinion",
+        "검토",
+        "리뷰",
+        "코드 리뷰"
+      ],
+      "principles": [
+        "independent-verification",
+        "respect-budgets",
+        "risk-aware-execution"
+      ],
+      "roles": [
+        "reviewer"
       ],
       "adapters": [
         "claude"

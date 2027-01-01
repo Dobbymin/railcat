@@ -23,14 +23,17 @@ var masks = []struct {
 	{regexp.MustCompile(`(?i)(--?[\w-]*` + secretName + `[\w-]*\s+)` + value), "${1}[masked]"},
 	{regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^/@\s"']*:[^@\s"']*@`), "${1}[masked]@"},
 	{regexp.MustCompile(`\beyJ[\w-]+\.[\w-]+(?:\.[\w-]*)?`), "[masked]"},
-	{regexp.MustCompile(`\b(?:(?:AKIA|ASIA)[A-Z0-9]{16}|(?:gh[pousr]_|github_pat_|[sr]k_(?:live|test)_|sk-|xox[a-z]-|AIza)[\w-]{10,})`), "[masked]"},
+	{Token, "[masked]"},
 }
+
+// Token matches formats only a real credential has.
+var Token = regexp.MustCompile(`\b(?:(?:AKIA|ASIA)[A-Z0-9]{16}|(?:gh[pousr]_|github_pat_|[sr]k_(?:live|test)_|sk-|xox[a-z]-|AIza)[\w-]{10,})`)
 
 var (
 	secretEnv  = regexp.MustCompile(`(?i)(` + secretName + `|_pwd$|_key$)`)
 	secretFlag = regexp.MustCompile(`(?i)^(?:--?[\w-]*` + secretName + `[\w-]*|-u|--user)$`)
-	pemBegin   = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)
-	pemEnd     = regexp.MustCompile(`-----END [A-Z ]*PRIVATE KEY-----`)
+	pemBegin   = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----`)
+	pemEnd     = regexp.MustCompile(`-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----`)
 )
 
 // masker hides secrets line by line. It remembers an open private key block.
@@ -87,3 +90,6 @@ func (m *masker) command(args []string) []string {
 	}
 	return out
 }
+
+// Mask hides secrets in a value that is about to be stored.
+func Mask(s string) string { return newMasker().text(s) }

@@ -75,6 +75,8 @@ func run(args []string, in io.Reader, out io.Writer) int {
 	case len(args) > 0 && args[0] == "verify":
 		return verify(args, command, settings, machine, out)
 	case command != nil:
+	case len(args) > 0 && args[0] == "review":
+		return reviews(args, settings, machine, in, out)
 	case len(args) > 0 && (args[0] == "run" || args[0] == "model"):
 		return execute(args, settings, machine, in, out)
 	case slices.Equal(args, []string{"config"}):

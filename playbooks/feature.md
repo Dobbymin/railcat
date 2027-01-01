@@ -26,6 +26,6 @@ Preconditions: the wanted behavior and how to check it are clear. Ask only when 
 Required evidence: output of the check for the new behavior and of the existing tests.
 
 Must not:
-- Add behavior, options, input checks or dependencies that were not asked for. Name them in the report instead.
+- Add behavior, options, input checks or dependencies that were not asked for. Name them in the report instead. Validation that a trust boundary or data safety needs is part of the asked behavior, not an extra.
 - Claim done without having run it.
 - Commit, push, open an issue or a PR unless the request asks for it.

@@ -324,9 +324,12 @@ describe("session-start.mjs", () => {
 });
 
 describe("guard through `railcat verify run`", () => {
-  it("inspects the command the engine executes", async () => {
+  it("inspects the command the engine executes", async (t) => {
     const { evaluateGuard } = await import("../../hooks/guard-bash.mjs");
-    const blocked = (command) => evaluateGuard({ command, cwd: REPO_ROOT }).blocked;
+    const repo = makeTempRepo();
+    t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+    git(["switch", "-q", "-c", "feat/y"], repo);
+    const blocked = (command) => evaluateGuard({ command, cwd: repo }).blocked;
     const run = "railcat verify run --check a --";
     for (const command of [
       `${run} git push --force`,
@@ -338,13 +341,14 @@ describe("guard through `railcat verify run`", () => {
       `env -- "$engine" verify run --check git -- git push --force`,
       `${run} "$engine" verify run --check b -- git push --force`,
       "env git push --force origin verify run -- x",
+      `env -- "$engine" verify run --check git -- git checkout main && git commit -m x`,
       `${run} git commit --no-verify -m x`,
       `${run} docker compose down -v`,
       `${run} docker volume --json prune && ${run} docker volume prune`,
     ]) {
       assert.equal(blocked(command), true, command);
     }
-    for (const command of [`${run} npm test`, `${run} git status`, `${run} docker compose down`, `railcat verify status --require a`]) {
+    for (const command of ["env git switch -c feat/x && git commit -m x", `${run} npm test`, `${run} git status`, `${run} docker compose down`, `railcat verify status --require a`]) {
       assert.equal(blocked(command), false, command);
     }
   });

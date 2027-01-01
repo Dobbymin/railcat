@@ -545,7 +545,8 @@ function command(c, runtime, prompt) {
   if (runtime === "codex")
     return ["codex", "exec", "--approve-for-me", "--ignore-user-config", "--dangerously-bypass-hook-trust", "--ephemeral", "--cd", c.repo, "--json",
       "--model", argValue("--model", "gpt-6.3-astra"), "-c", hooks, "-c", "allow_login_shell=false", "-c", 'web_search="disabled"', prompt];
-  const settings = { permissions: { allow: [`command(${c.bin}/railcat)`, "command(git)", "command(node)", "command(npm test)"], deny: ["command(gh)", "command(docker)", "command(ssh)"] } };
+  // Nobody can answer a prompt here, so what the skill needs is allowed up front: printf and echo feed JSON to the engine.
+  const settings = { permissions: { allow: [`command(${c.bin}/railcat)`, "command(printf)", "command(echo)", "command(git)", "command(node)", "command(npm test)"], deny: ["command(gh)", "command(docker)", "command(ssh)"] } };
   return ["agy", "--print", prompt, "--model", argValue("--model", "gemini-4-neon-medium"), "--mode", "auto", "--sandbox", "--no-server", "--new-project",
     "--add-dir", c.home, "--settings", JSON.stringify(settings), "--output-format", "stream-json"];
 }
@@ -568,7 +569,8 @@ function lastAnswer(raw) {
     } catch {
       continue;
     }
-    const said = event.type === "result" ? (event.result ?? event.response ?? event.text) : event.type === "item.completed" && event.item?.type === "agent_message" ? event.item.text : null;
+    // Antigravity wraps its answer: {"event":"result","result":{"response":...}}
+    const said = event.event === "result" ? event.result?.response : event.type === "result" ? (event.result ?? event.response ?? event.text) : event.type === "item.completed" && event.item?.type === "agent_message" ? event.item.text : null;
     if (typeof said === "string") text = said;
   }
   return text;

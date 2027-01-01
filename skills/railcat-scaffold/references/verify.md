@@ -1,16 +1,8 @@
-# Verify skill and guide files
+# Verify skill: railcat stacks
 
-Creates `.claude/skills/verify/SKILL.md` and the guide table in `AGENTS.md`. Used at the end of every scaffold, and to add both to an existing repo. The `railcat-github` merge gate (section 4) needs the verify skill.
+The procedure that creates and proves `.claude/skills/verify/` is the `railcat` skill's `references/verify.md`. Follow it with the tables below. It is used at the end of every scaffold, and to add the skill and the guide table to an existing repo.
 
-## Create
-
-1. Never overwrite. `.claude/skills/verify/SKILL.md` exists → keep it, compare it with the template, and offer the missing parts.
-2. Copy the folder `templates/project/.claude/skills/verify/` (`SKILL.md` and `verify.sh`, relative to the railcat-scaffold SKILL.md) to the same path in the repo. One file per repo; add a nested `SKILL.md` (`apps/<app>/.claude/skills/verify/`, using the root `verify.sh`) only when an app cannot be checked together with the others.
-3. Replace each `<!-- FILL -->` comment and its empty table:
-   - Repo scaffolded by railcat: take the rows from the tables below.
-   - Any other repo: find the commands in `package.json` scripts, `Makefile`, compose files, CI workflows and the README. Ask only what the repo cannot answer (e.g. a test account); MUST NOT write a secret value into the file.
-4. Append `templates/project/AGENTS.guides.md` to the root `AGENTS.md` unless `BEGIN:railcat-guides` is already there. Remove the rows whose file does not exist and will not be created (e.g. `docs/DESIGN.md` in a server-only repo). Make sure `CLAUDE.md` contains `@AGENTS.md`.
-5. Commit, then prove it: follow the new skill once from start to stop and correct every command that did not work as written. Fixing the skill afterwards makes a new commit; when only the skill changed, record it with `verify.sh skip`. For the scaffold PR this run is also its 실행 검증. Missing Docker, browser or display → say so now, because it will block automatic merges later.
+For a repo scaffolded by railcat, fill the template's tables from the rows below. In its step 4, append `templates/project/AGENTS.guides.md` (relative to the railcat-scaffold SKILL.md) to the root `AGENTS.md` instead of the single line, unless `BEGIN:railcat-guides` is already there. Remove the rows whose file does not exist and will not be created (e.g. `docs/DESIGN.md` in a server-only repo). The run of the new skill is also the scaffold PR's 실행 검증.
 
 ## Start commands (railcat stacks)
 

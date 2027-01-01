@@ -9,7 +9,7 @@ import { runInstaller } from "../install.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), "utf8");
-const VERIFY = "skills/railcat-scaffold/templates/project/.claude/skills/verify/SKILL.md";
+const VERIFY = "skills/railcat/templates/project/.claude/skills/verify/SKILL.md";
 const RESULTS = ["통과", "실패", "미실행", "해당 없음"];
 
 describe("verify skill and principle documents", () => {
@@ -21,6 +21,13 @@ describe("verify skill and principle documents", () => {
     } finally {
       fs.rmSync(dest, { recursive: true, force: true });
     }
+  });
+
+  it("keeps verification in Core, without a reference into an optional pack", () => {
+    const own = ["references/verify.md", "templates/project/.claude/skills/verify/SKILL.md", "templates/project/.claude/skills/verify/verify.sh"]
+      .map((f) => `skills/railcat/${f}`);
+    const shared = ["playbooks/verify.md", "playbooks/test.md", "playbooks/steps/verification.md"];
+    for (const rel of [...own, ...shared]) assert.doesNotMatch(read(rel), /railcat-(scaffold|migrate|deploy)/, rel);
   });
 
   it("uses the same four results in the skill, the worker report and the PR template", () => {

@@ -74,6 +74,7 @@ type Record struct {
 	Task    string `json:"task"`
 	Version string `json:"target_version"`
 	Detail  string `json:"detail,omitempty"`
+	Kind    string `json:"kind,omitempty"` // "statement": a finish text, never a passed check
 	Valid   bool   `json:"valid"`
 }
 
@@ -214,6 +215,9 @@ func (e *Engine) snapshot(tx *state.Tx, id string, r *Response) error {
 	}
 	if err := records(&r.Evidence, "SELECT task_id, target_version, result, invalidated = 0 FROM evidence WHERE run_id = ? ORDER BY rowid"); err != nil {
 		return err
+	}
+	for i := range r.Evidence {
+		r.Evidence[i].Kind = "statement"
 	}
 	return records(&r.Approvals, "SELECT task_id, target_version, action || ' ' || target, invalidated = 0 FROM approvals WHERE run_id = ? ORDER BY rowid")
 }

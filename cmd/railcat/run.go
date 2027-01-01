@@ -205,7 +205,7 @@ func print(r execution.Response, machine bool, out io.Writer) int {
 			line("action %s %s target=%s external_id=%s", a.ID, a.State, a.Target, a.ExternalID)
 		}
 		for _, v := range r.Evidence {
-			line("evidence %s valid=%t %s", v.Task, v.Valid, v.Version)
+			line("statement %s valid=%t %s (reported at finish, not a check)", v.Task, v.Valid, v.Version)
 		}
 		for _, v := range r.Approvals {
 			line("approval %s valid=%t %s", v.Task, v.Valid, v.Detail)

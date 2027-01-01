@@ -11,7 +11,7 @@ Preconditions: there is a metric and a way to measure it. If neither the request
 2. Find where the cost is by measuring, not by guessing.
 3. Follow the `railcat` skill's `references/steps/blast-radius.md` for the code you are about to change.
 4. Change one thing, measure again under the same conditions. Undo a change that does not help.
-5. Run the existing tests. Report in Korean: before, after, command, environment, repeat count, what was not measured.
+5. Run the existing tests, then follow the `railcat` skill's `references/steps/verification.md`. Report in Korean: before, after, command, environment, repeat count, what was not measured.
 
 Required evidence: baseline and result from the same command, and passing tests.
 

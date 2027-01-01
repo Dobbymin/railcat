@@ -56,6 +56,11 @@ func request(in io.Reader) (policy.Request, error) {
 }
 
 func run(args []string, in io.Reader, out io.Writer) int {
+	// What follows "--" belongs to the command `verify run` executes.
+	var command []string
+	if i := slices.Index(args, "--"); i >= 0 {
+		args, command = slices.Clone(args[:i]), args[i+1:]
+	}
 	machine := slices.Contains(args, "--json")
 	if machine {
 		args = slices.DeleteFunc(args, func(a string) bool { return a == "--json" })
@@ -67,6 +72,9 @@ func run(args []string, in io.Reader, out io.Writer) int {
 		result = policy.Result{Status: "OK", Code: version}
 	case configErr != nil:
 		result.Code = "INVALID_CONFIG"
+	case len(args) > 0 && args[0] == "verify":
+		return verify(args, command, settings, machine, out)
+	case command != nil:
 	case len(args) > 0 && (args[0] == "run" || args[0] == "model"):
 		return execute(args, settings, machine, in, out)
 	case slices.Equal(args, []string{"config"}):

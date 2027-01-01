@@ -615,7 +615,7 @@ func (e *Engine) Resume(run string) Response {
 			current := now[t.Worktree]
 			// Commits made by a finished task are judged against its evidence.
 			moved := t.Status != state.TaskDone && t.inputVersion != "" && t.inputVersion != current
-			for _, table := range []string{"evidence", "approvals"} {
+			for _, table := range []string{"evidence", "approvals", "checks"} {
 				res, err := tx.Exec("UPDATE "+table+` SET invalidated = 1 WHERE run_id = ? AND task_id = ?
 					AND invalidated = 0 AND (target_version <> ? OR ? = '')`, run, t.ID, current, current)
 				if err != nil {
@@ -624,7 +624,8 @@ func (e *Engine) Resume(run string) Response {
 				if n, err := res.RowsAffected(); err != nil {
 					return err
 				} else if n > 0 {
-					moved = true
+					// Checks keep one row per rerun, so an old one does not mean the target moved.
+					moved = moved || table != "checks"
 					if err := tx.Event(run, "INVALIDATED_"+strings.ToUpper(table), t.ID, ""); err != nil {
 						return err
 					}

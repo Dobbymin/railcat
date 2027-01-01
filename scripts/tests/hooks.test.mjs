@@ -322,3 +322,30 @@ describe("session-start.mjs", () => {
     }
   });
 });
+
+describe("guard through `railcat verify run`", () => {
+  it("inspects the command the engine executes", async () => {
+    const { evaluateGuard } = await import("../../hooks/guard-bash.mjs");
+    const blocked = (command) => evaluateGuard({ command, cwd: REPO_ROOT }).blocked;
+    const run = "railcat verify run --check a --";
+    for (const command of [
+      `${run} git push --force`,
+      `~/.railcat/engine/railcat verify run --run r --task t --check git -- git push -f origin x`,
+      `"$engine" verify --json run --check a -- git push --force`,
+      `env A=1 railcat verify run --check git -- git push --force`,
+      `env A=1 "$engine" verify run --check git -- git push --force`,
+      `timeout 5 ${run} bash -c 'git push --force'`,
+      `env -- "$engine" verify run --check git -- git push --force`,
+      `${run} "$engine" verify run --check b -- git push --force`,
+      "env git push --force origin verify run -- x",
+      `${run} git commit --no-verify -m x`,
+      `${run} docker compose down -v`,
+      `${run} docker volume --json prune && ${run} docker volume prune`,
+    ]) {
+      assert.equal(blocked(command), true, command);
+    }
+    for (const command of [`${run} npm test`, `${run} git status`, `${run} docker compose down`, `railcat verify status --require a`]) {
+      assert.equal(blocked(command), false, command);
+    }
+  });
+});

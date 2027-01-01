@@ -207,8 +207,11 @@ class Guard {
     const name = commandName(words[0].text);
     const args = words.slice(1);
     if (WRAPPERS.has(name)) {
+      const verified = verifiedCommand(words);
+      const viaEngine = verified ? this.runWords(verified, stdin, world) : unchanged(world);
+      // the wrapped command is still checked: "verify run --" may just be its arguments
       const target = args.findIndex(({ text }) => isInspected(commandName(text)));
-      return target === -1 ? unchanged(world) : this.runWords(args.slice(target), stdin, world);
+      return target === -1 ? viaEngine : this.runWords(args.slice(target), stdin, world);
     }
     if (SHELLS.has(name)) return this.runShell(args, stdin, world);
     if (name === "eval") return this.runScript(args.map(({ text }) => text).join(" "), [world]);
@@ -217,7 +220,8 @@ class Guard {
     if (name === "git") return this.runGitCommand(args, world);
     if (name === "docker") checkDocker(args.map(({ text }) => text));
     if (name === "docker-compose") checkDocker(["compose", ...args.map(({ text }) => text)]);
-    return unchanged(world);
+    const verified = verifiedCommand(words);
+    return verified ? this.runWords(verified, stdin, world) : unchanged(world);
   }
 
   runShell(args, stdin, world) {
@@ -292,7 +296,19 @@ class Guard {
 }
 
 function isInspected(name) {
-  return WRAPPERS.has(name) || SHELLS.has(name) || ["git", "docker", "docker-compose", "eval", "ssh"].includes(name);
+  return WRAPPERS.has(name) || SHELLS.has(name) || ["git", "docker", "docker-compose", "eval", "ssh", "railcat"].includes(name);
+}
+
+// The command that `railcat verify run ... -- <command>` runs itself. The engine splits at the first `--`
+// too; one before `verify run` belongs to a wrapper. Any program name, since the path to the engine is often
+// a variable. `cd` is left out: it cannot move this shell.
+function verifiedCommand(words) {
+  const texts = words.map(({ text }) => text);
+  const verify = texts.indexOf("verify");
+  const run = verify === -1 ? -1 : texts.indexOf("run", verify + 1);
+  const dashes = run === -1 ? -1 : texts.indexOf("--", run + 1);
+  const target = dashes === -1 ? [] : words.slice(dashes + 1);
+  return target.length > 0 && commandName(target[0].text) !== "cd" ? target : null;
 }
 
 function parseScript(text) {

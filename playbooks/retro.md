@@ -25,6 +25,7 @@ Preconditions: the user asked for it, or said yes when you offered it. It ends i
    - the exact file, and the exact text before and after (for code and tests, the behavior and the files are enough)
    - who it affects: this project, or every project of the user
    - how to undo it, and how to tell later that it worked
+   - the numbers it depends on, if any: text that names a file another proposal creates is wrong without it
 6. Apply only the numbers the user approved after seeing that text:
    - Read the file again first. It changed since you showed it → show the proposal again.
    - Write exactly the approved text, then show the diff. Another wording or file is a new proposal.

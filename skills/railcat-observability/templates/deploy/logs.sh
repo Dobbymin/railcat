@@ -19,12 +19,14 @@ fi
 # The files here can only take the permission away.
 # A linked worktree has no local.yaml of its own: the one of the main checkout counts too.
 cd "$(dirname "$0")/.."
-if ! GIT_TERMINAL_PROMPT=0 git fetch -q origin HEAD; then
+export GIT_TERMINAL_PROMPT=0
+if ! head=$(git ls-remote origin HEAD | cut -f 1) || [ -z "$head" ] ||
+  ! { git cat-file -e "$head^{commit}" 2>/dev/null || git fetch -q origin HEAD; }; then
   echo "logs: not allowed: the permission on the default branch of origin cannot be read" >&2
   exit 77
 fi
 main=$(git rev-parse --git-common-dir 2>/dev/null)/.. || main=.
-committed=$(git show "FETCH_HEAD:.railcat/config.yaml" 2>/dev/null | sed 's/#.*//' || true)
+committed=$(git show "$head:.railcat/config.yaml" 2>/dev/null | sed 's/#.*//' || true)
 all=$committed$'\n'$(sed 's/#.*//' .railcat/config.yaml .railcat/local.yaml "$main/.railcat/local.yaml" 2>/dev/null || true)
 # what is left of these keys after the allowed forms are taken out is a "false", or something unreadable
 left=$(sed -E -e 's/(production_logs|observability):[[:space:]]+true([[:space:],}]|$)/\2/g' \

@@ -41,6 +41,9 @@ describe("owner of a production problem", () => {
     ["another branch passed after the deploy failed", [run(3, "success", { headBranch: "feat/x" }), run(2, "failure")], 1, /run 2/],
     ["another branch failed or still runs", [run(4, "", { headBranch: "feat/x" }), run(3, "failure", { headBranch: "feat/x" }), run(2, "success")], 0, /run 2/],
     ["a run started by hand on another branch goes on", [run(3, "", { headBranch: "feat/x", event: "workflow_dispatch" }), run(2, "success")], 75, /run 3/],
+    ["a run started by hand on another branch failed", [run(3, "failure", { headBranch: "feat/x", event: "workflow_dispatch" }), run(2, "success")], 2, /^$/],
+    ["a run started by hand on another branch passed", [run(3, "success", { headBranch: "feat/x", event: "workflow_dispatch" }), run(2, "success")], 2, /^$/],
+    ["the branch that deploys passed after a run by hand", [run(3, "success"), run(2, "failure", { headBranch: "feat/x", event: "workflow_dispatch" })], 0, /run 3/],
     ["there is no run", [], 2, /^$/],
   ];
   for (const [name, runs, status, output] of cases) {

@@ -130,7 +130,7 @@ One change at a time: MUST NOT start a deploy or a rollback while another run fo
 ## 5. Status and diagnosis
 
 1. `gh run list --workflow deploy.yml --limit 5` (if a run stays `queued` indefinitely, the self-hosted runner is offline — check section 3 step 6).
-2. Failed run → `bash <this skill dir>/scripts/failed-run.sh <id>`. It leaves out the container output that `deploy.sh` prints, which is production data. MUST NOT use `gh run view <id> --log` or `--log-failed` for a deploy run unless `railcat-observability` section 0 allows `production_logs`. Classify:
+2. Failed run → `bash <this skill dir>/scripts/failed-run.sh <id>`. It leaves out the container output that `deploy.sh` prints, which is production data. MUST NOT use `gh run view <id> --log` or `--log-failed` for a failed deploy run unless `railcat-observability` section 0 allows `production_logs`. Classify:
 
    | Log line | Cause | Fix |
    |---|---|---|

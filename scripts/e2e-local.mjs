@@ -101,7 +101,8 @@ function assertCoreBoundary(workDir, env) {
 const freePort = () =>
   new Promise((resolve, reject) => {
     const probe = net.createServer().once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
+    // every interface, as the servers listen: a port can be free on 127.0.0.1 only
+    probe.listen(0, () => {
       const { port } = probe.address();
       probe.close(() => resolve(port));
     });
@@ -154,10 +155,8 @@ async function verifyProject({ key, scaffold: [script, ...scaffoldArgs], fe, ser
   fs.mkdirSync(workDir);
   exec("git", ["init", "-q", "-b", "main"], { cwd: workDir });
   await step("scaffold", () => exec("bash", [path.join(SCAFFOLD_DIR, script), ...scaffoldArgs], { cwd: workDir, env }));
-  if (fe) {
-    await step("JS checks", () => runJsChecks(workDir, exec));
-    await step("frontend boundary", () => assertFrontendBoundary(workDir, fe));
-  }
+  if (fs.existsSync(path.join(workDir, "package.json"))) await step("JS checks", () => runJsChecks(workDir, exec));
+  if (fe) await step("frontend boundary", () => assertFrontendBoundary(workDir, fe));
   if (fs.existsSync(path.join(workDir, "Cargo.toml"))) {
     for (const task of CHECKS) await step(`Rust ${task}`, () => exec("bash", ["scripts/rust.sh", task], { cwd: workDir, env }));
     await step("crates/core boundary", () => assertCoreBoundary(workDir, env));

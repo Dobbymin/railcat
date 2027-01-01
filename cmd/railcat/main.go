@@ -80,6 +80,8 @@ func run(args []string, in io.Reader, out io.Writer) int {
 	switch {
 	case slices.Equal(args, []string{"version"}):
 		result = policy.Result{Status: "OK", Code: version}
+	case command == nil && slices.Equal(args, []string{"mcp"}): // each call reads the config again
+		return serve(in, out)
 	case configErr != nil:
 		result.Code = "INVALID_CONFIG"
 	case len(args) > 0 && args[0] == "verify":

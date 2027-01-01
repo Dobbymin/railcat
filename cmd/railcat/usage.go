@@ -27,6 +27,7 @@ var usage = []string{
 	`review cross --author <vendor> --provider anthropic|openai|google [--model <name>] [--timeout 10m] [--run <id> --task <id>]`,
 	`review status [--run <id> --task <id>]`,
 	`review gate --author <vendor> [--require <check,check>] [--base <commit>] [--risk <level>] [--run <id> --task <id>]`,
+	`mcp   optional MCP server on stdin and stdout: policy check, verify status and review gate with the same answers`,
 }
 
 // help returns the usage lines that start with the given words, or all of them.

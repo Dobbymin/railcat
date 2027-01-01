@@ -404,6 +404,32 @@ func TestFailureCancelAndGitChanges(t *testing.T) {
 	s.cli("RUN_CANCELLED", "run resume --run f1")
 }
 
+// Recovering a held task records what happened; it does not reopen a stopped run.
+func TestRecoveryDoesNotResumeAStoppedRun(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, budgetConfig)
+	s.send(longRun, "OK", "run", "start")
+	a := s.cli("OK", "run claim --run l1 --task merge --owner first --amount calls=1 --ttl 2s")
+	s.cli("OK", "run intend "+holder("l1", a.Lease)+" --op op-1 --action commit --target feat/x")
+	s.expired("l1", "merge")
+	s.cli("BUDGET_EXCEEDED", "run claim --run l1 --task other --owner second --amount calls=100")
+	// A checkout that raises the project cap mid-run does not loosen it.
+	s.write(".railcat/config.yaml", "budget: {calls: 1000}\n")
+
+	rec := s.cli("UNKNOWN_RESULT", "run claim --run l1 --task merge --owner second")
+	s.cli("RUN_EXHAUSTED", "run resolve "+holder("l1", rec.Lease)+" --op op-1 --state NOT_EXECUTED")
+	end := s.cli("RUN_EXHAUSTED", "run release "+holder("l1", rec.Lease))
+	if end.Run.State != execution.RunExhausted || len(end.Runnable) != 0 {
+		t.Fatal(end.Run, end.Runnable)
+	}
+	s.cli("RUN_EXHAUSTED", "run claim --run l1 --task other --owner second --amount calls=1")
+	s.cli("OK", "run resume --run l1")
+	s.write(".railcat/config.yaml", "budget: {calls: 1000}\n")
+	if v := s.cli("OK", "run claim --run l1 --task other --owner second --amount calls=1"); remaining(t, v, "project") != 998 {
+		t.Fatal(v.Budget) // raised by resume, the user's choice
+	}
+}
+
 func TestPolicyModelAndPlanRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "budget: {calls: 20}\nmodels: {providers: [anthropic], roles: {reviewer: anthropic/big, worker: openai/gpt}}\n")

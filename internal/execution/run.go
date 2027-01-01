@@ -127,7 +127,7 @@ func (e *Engine) Start(p Plan) Response {
 				}
 			}
 		}
-		if err := e.projectLimits(tx); err != nil {
+		if err := e.projectLimits(tx, true); err != nil {
 			return err
 		}
 		for d, limit := range p.Limits {
@@ -152,12 +152,13 @@ func (e *Engine) Start(p Plan) Response {
 	return e.respond(p.RunID, nil)
 }
 
-// projectLimits stores the configured project limits.
-func (e *Engine) projectLimits(tx *state.Tx) error {
+// projectLimits stores the configured project limits. Without raise it only
+// tightens them: a worktree edit during a run must not loosen its cap.
+func (e *Engine) projectLimits(tx *state.Tx, raise bool) error {
 	for d, limit := range e.Settings.Budget {
 		var old int64
 		err := tx.QueryRow("SELECT cap FROM budgets WHERE scope = 'project' AND scope_id = '' AND dimension = ?", d).Scan(&old)
-		if err == nil && old == limit {
+		if err == nil && (old == limit || limit > old && !raise) {
 			continue
 		}
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -233,7 +234,8 @@ func usage(tx *state.Tx, run string) ([]Budget, error) {
 	return all, nil
 }
 
-// settle derives the stop state of a run. CANCELLED and DONE are final.
+// settle derives the stop state of a run. CANCELLED and DONE are final, and a
+// stopped run only leaves that state through Resume, or by having finished.
 func settle(tx *state.Tx, run string) error {
 	status, err := runStatus(tx, run)
 	if err != nil || status == RunCancelled || status == RunDone {
@@ -260,6 +262,8 @@ func settle(tx *state.Tx, run string) error {
 	}
 	next := RunBlocked
 	switch {
+	case status != RunActive && done < len(tasks):
+		return nil
 	case done == len(tasks):
 		next = RunDone
 	case live > 0:
@@ -369,7 +373,7 @@ func (e *Engine) Claim(c Claim) Response {
 		case !t.ready:
 			return refusal("PREREQUISITE_NOT_DONE")
 		}
-		if err := e.projectLimits(tx); err != nil {
+		if err := e.projectLimits(tx, false); err != nil {
 			return err
 		}
 		if c.Model.Role == "" {
@@ -423,7 +427,8 @@ func (e *Engine) Claim(c Claim) Response {
 		r.Lease = &Lease{c.Task, got.Owner, got.Version}
 		if held != nil {
 			r.Status, r.Code, r.Action = "BLOCKED", "UNKNOWN_RESULT", held
-			r.NextAction = "check the real outcome, resolve the action, then release this lease; do not run the task"
+			r.NextAction = "check the real outcome without running the task. It happened: resolve DONE, then finish if the task is complete, " +
+				"otherwise the next owner must not repeat it. It did not: resolve NOT_EXECUTED, release, claim again. Unknown: resolve BLOCKED, release"
 		}
 	}
 	return r
@@ -629,7 +634,7 @@ func (e *Engine) Resume(run string) Response {
 		if _, err := tx.Exec("UPDATE tasks SET status = 'PENDING' WHERE run_id = ? AND status = 'BLOCKED'", run); err != nil {
 			return err
 		}
-		if err := e.projectLimits(tx); err != nil {
+		if err := e.projectLimits(tx, true); err != nil {
 			return err
 		}
 		status, err := runStatus(tx, run)

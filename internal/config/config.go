@@ -18,6 +18,9 @@ var invalid = errors.New("invalid configuration")
 var modes = []string{"guided", "auto", "autopilot"}
 var workflows = []string{"none", "local", "pr", "github"}
 
+// Roles are the agent roles a model can be set for.
+var Roles = []string{"researcher", "worker", "reviewer", "verifier", "architect", "steward"}
+
 type Settings struct {
 	Root           string          `json:"-"`
 	Mode           string          `json:"mode"`
@@ -86,8 +89,8 @@ func parse(b []byte) (layer, error) {
 				if v.Kind != yaml.MappingNode {
 					return l, invalid
 				}
-				for j := 1; j < len(v.Content); j += 2 {
-					if v.Content[j].Tag != "!!str" {
+				for j := 0; j < len(v.Content); j += 2 {
+					if !slices.Contains(Roles, v.Content[j].Value) || v.Content[j+1].Tag != "!!str" {
 						return l, invalid
 					}
 				}

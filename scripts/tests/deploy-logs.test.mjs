@@ -54,6 +54,8 @@ describe("production log access", () => {
       assert.match(read(file), /backend\|frontend\|nginx/, file);
     }
     assert.match(read("AGENTS.md"), /^# mine\n[\s\S]*BEGIN:railcat-ops/);
+    // references/logs.md tells an older script, which leaks on macOS, by this text
+    assert.ok(!read("deploy/logs-server.sh").includes("\\b"));
   });
 
   it("leaves out the frontend when there is none, and never overwrites", () => {
@@ -107,6 +109,7 @@ describe("production log access", () => {
       'password: Some("hunter2")',
       '"passwords":["hunter2","b"]',
       "Cookie: sid=hunter2; theme=hunter2",
+      "Cookie: xsid=hunter2; 7=hunter2",
       "['Cookie', 'sid=hunter2']",
       "'set-cookie': [ 'auth=Bearer abc; Path=/', 'sid=hunter2; Path=/' ]",
       '"authorization":["Bearer 12|hunter2"]',

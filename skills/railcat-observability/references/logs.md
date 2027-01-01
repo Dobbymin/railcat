@@ -23,7 +23,9 @@ bash <this skill dir>/scripts/scaffold-logs.sh .
 
 It writes `deploy/logs.sh` (runs on the user's computer), `deploy/logs-server.sh` (runs on the server) and a "Production logs" block in `AGENTS.md`. It refuses to overwrite either script.
 
-A `deploy/logs.sh` without the word `production_logs` is from an earlier version and does not check the permission: MUST NOT run it. On a branch, delete both scripts and the `railcat-ops` block in `AGENTS.md`, run the command again, bring back the project's own changes, and ask the question above. `logs-server.sh` did not change, so the server needs nothing.
+A `deploy/logs.sh` without the word `production_logs` is from an earlier version and does not check the permission: MUST NOT run it. On a branch, delete both scripts and the `railcat-ops` block in `AGENTS.md`, run the command again, bring back the project's own changes, and ask the question above.
+
+A `deploy/logs-server.sh` that contains `\b` is from v0.14.0 or earlier. On a server with BSD sed (macOS) it leaves passwords and tokens in the output; Linux servers are not affected. On a branch, delete it together with `deploy/logs.sh` and the `railcat-ops` block, run the command again, bring back the project's own changes, and tell the user to repeat section 2, step 2. Until then MUST NOT read logs from a macOS server.
 
 Then check that failures reach the logs at all. NestJS logs unhandled exceptions by itself. axum logs nothing by itself: where an unexpected error becomes a 5xx, log it once with `eprintln!` (method, route template, error; no request body, header or token).
 
@@ -38,7 +40,7 @@ The key can only run `deploy/logs-server.sh`: no shell, file copy or port forwar
 2. Install the script on the server, owned by root so that the key cannot replace it:
    ```bash
    scp deploy/logs-server.sh <user>@<서버 주소>:<app>-logs.new
-   ssh -t <user>@<서버 주소> 'sudo install -o root -g root -m 755 <app>-logs.new /usr/local/bin/<app>-logs && rm <app>-logs.new'
+   ssh -t <user>@<서버 주소> 'sudo install -o 0 -g 0 -m 755 <app>-logs.new /usr/local/bin/<app>-logs && rm <app>-logs.new'
    ```
    Repeat this step whenever `deploy/logs-server.sh` changes. Deploys do not update it.
 3. Register the key for that script only. The `restrict,command=` part is what makes it log-only; a line without it gives full access:

@@ -8,6 +8,7 @@ D="$(cd "$(dirname "$0")" && pwd)"
 T="$(cd "$D/../templates" && pwd)"
 mkdir -p "$target"; target="$(cd "$target" && pwd)"
 require_empty_target "$target"
+require_own_files "$target"
 cd "$target"
 project=$(project_name "$target")
 

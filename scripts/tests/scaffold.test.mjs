@@ -60,6 +60,32 @@ describe("scaffold scripts and existing files", () => {
     assert.notEqual(check(path.join(tmp, "link-dangling")).status, 0);
   });
 
+  for (const [script, args] of [
+    ["scaffold-frontend.sh", ["vite", "four-layer"]],
+    ["scaffold-backend.sh", []],
+    ["scaffold-monorepo.sh", ["vite", "fsd", "nestjs"]],
+    ["scaffold-axum.sh", ["none", "four-layer"]],
+  ]) {
+    it(`${script} leaves a file outside the project alone`, () => {
+      for (const name of ["AGENTS.md", ".gitignore", "CLAUDE.md"]) {
+        const outside = tree(`outside-${script}-${name}`, { "rules.md": "shared" });
+        const dir = tree(`inside-${script}-${name}`, {});
+        // a CLAUDE.md link is only written through when its target is missing
+        const file = path.join(outside, name === "CLAUDE.md" ? "missing.md" : "rules.md");
+        fs.symlinkSync(file, path.join(dir, name));
+        // stubs: a missing guard must not reach the network
+        const bin = tree("bin", { bun: "#!/bin/sh\nexit 1\n", bunx: "#!/bin/sh\nexit 1\n", npm: "#!/bin/sh\nexit 1\n" });
+        for (const tool of fs.readdirSync(bin)) fs.chmodSync(path.join(bin, tool), 0o755);
+        const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+        const res = spawnSync("bash", [path.join(DIR, script), ...args, dir], { encoding: "utf8", env });
+        assert.notEqual(res.status, 0, name);
+        assert.match(res.stderr, /is a symlink/, name);
+        assert.deepEqual(fs.readdirSync(outside), ["rules.md"], name);
+        assert.equal(fs.readFileSync(path.join(outside, "rules.md"), "utf8"), "shared", name);
+      }
+    });
+  }
+
   for (const [script, args, doc] of [
     ["scaffold-frontend.sh", ["vite", "four-layer"], "naming.md"],
     ["scaffold-frontend.sh", ["next", "fsd"], "architecture.md"],

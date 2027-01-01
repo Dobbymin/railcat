@@ -11,10 +11,10 @@ require_empty_target() { # <dir>
 
 # Stop before anything is written when the scaffold would overwrite a convention file of the user,
 # or write through a symlink into a file outside the project. A CLAUDE.md link to an existing file is never written.
-require_own_files() { # <dir> <docs/conventions file name>...
+require_own_files() { # <dir> [<docs/conventions file name>...]
   local dir=$1 name
   shift
-  for name in AGENTS.md .gitignore CLAUDE.md docs docs/conventions; do
+  for name in AGENTS.md .gitignore CLAUDE.md ${1:+docs docs/conventions}; do
     if [ -L "$dir/$name" ] && ! { [ "$name" = CLAUDE.md ] && [ -f "$dir/$name" ]; }; then
       echo "$name is a symlink that would be written through: replace it first" >&2; exit 1
     fi

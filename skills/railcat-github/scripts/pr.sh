@@ -285,6 +285,7 @@ $found" 4
     if [ -n "$parent" ]; then
       for n in $(gh pr list --head "$branch" --base "$parent" --state open --json number --jq '.[].number'); do
         gh api -X PATCH "repos/{owner}/{repo}/pulls/$n" -f base="$target" >/dev/null
+        echo "sync: PR $n goes into $target now"
       done
       git config --unset "$parent_key"
     fi

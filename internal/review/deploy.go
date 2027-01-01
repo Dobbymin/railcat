@@ -1,6 +1,7 @@
 package review
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -9,7 +10,10 @@ import (
 // The same rule as skills/railcat-github/scripts/on-merge.mjs, which also asks
 // GitHub who approves. scripts/tests/fixtures/on-merge.json binds both.
 var (
-	deploySign  = regexp.MustCompile(`(?im)deploy|environment:|(^|[^-/\w])(release|publish)|gh-release|create-release|semantic-release|release-please|changesets/action|docker push|push:\s*true|kubectl|helm |terraform apply|pulumi up|rsync |scp |ssh |wrangler|flyctl|vercel|netlify|firebase|gcloud |aws `)
+	deploySign  = regexp.MustCompile(`(?im)deploy|publish|environment:|(^|[^-/\w])release|gh-release|create-release|semantic-release|release-please|changesets/action|docker push|--push\b|push:\s*(true|\$)|self-hosted|(contents|packages|pages|id-token):\s*write|write-all|secrets:\s*inherit|uses:\s*["']?[^.\s"'][^\s]*/\.github/workflows/|kubectl|helm |terraform apply|pulumi up|rsync |scp |ssh[ -]|wrangler|flyctl|vercel|netlify|firebase|gcloud |aws `)
+	secret      = regexp.MustCompile(`\bsecrets\s*(?:\.\s*|\[\s*["'])(\w+)`)
+	harmless    = regexp.MustCompile(`(?i)^(GITHUB|CODECOV|CODECLIMATE|COVERALLS|SONAR|SNYK|TURBO|NX_CLOUD_ACCESS|CHROMATIC_PROJECT)_(TOKEN|REPO_TOKEN)$`)
+	calls       = regexp.MustCompile(`uses:\s*["']?\./(\.github/workflows/[\w.-]+)`)
 	comment     = regexp.MustCompile(`^\s*#`)
 	trailing    = regexp.MustCompile(`\s#.*`)
 	onKey       = regexp.MustCompile(`^["']?on["']?\s*:`)
@@ -48,6 +52,9 @@ func entries(push, key string) (list []string, found bool) {
 		raw = lines[:1]
 	} else {
 		for _, l := range lines[1:] {
+			if strings.TrimSpace(l) == "" {
+				continue
+			}
 			if !item.MatchString(l) {
 				break
 			}
@@ -75,13 +82,36 @@ func passes(list []string, names ...string) bool {
 	})
 }
 
-// deploysOnMerge reports whether a push of changed to branch runs this
-// workflow, and the workflow looks like a deployment.
-func deploysOnMerge(file, text, branch string, changed []string) bool {
-	lines := slices.DeleteFunc(strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n"), comment.MatchString)
-	if !deploySign.MatchString(file + "\n" + strings.Join(lines, "\n")) {
+// code drops the comment lines.
+func code(text string) []string {
+	return slices.DeleteFunc(strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n"), comment.MatchString)
+}
+
+// signs also follows the workflows of this repository that this one calls.
+func signs(file string, workflows map[string]string, seen map[string]bool) bool {
+	if seen[file] {
 		return false
 	}
+	seen[file] = true
+	text := file + "\n" + strings.Join(code(workflows[file]), "\n")
+	if deploySign.MatchString(text) {
+		return true
+	}
+	for _, m := range secret.FindAllStringSubmatch(text, -1) {
+		if !harmless.MatchString(m[1]) {
+			return true
+		}
+	}
+	return slices.ContainsFunc(calls.FindAllStringSubmatch(text, -1), func(m []string) bool { return signs(m[1], workflows, seen) })
+}
+
+// deploysOnMerge reports whether a push of changed to branch runs this
+// workflow, and it looks like a deployment.
+func deploysOnMerge(file string, workflows map[string]string, branch string, changed []string) bool {
+	if !signs(file, workflows, map[string]bool{}) {
+		return false
+	}
+	lines := code(workflows[file])
 	start := slices.IndexFunc(lines, onKey.MatchString)
 	if start < 0 {
 		return true // not readable this way
@@ -130,6 +160,7 @@ func (e *Engine) deployments(branch string, changed []string) (found []string, e
 	if err != nil {
 		return nil, err
 	}
+	workflows := map[string]string{}
 	for _, file := range strings.Split(out, "\x00") {
 		config := file == ".railcat/config.yaml"
 		if !config && !strings.HasSuffix(file, ".yml") && !strings.HasSuffix(file, ".yaml") {
@@ -139,7 +170,14 @@ func (e *Engine) deployments(branch string, changed []string) (found []string, e
 		if err != nil {
 			return nil, err
 		}
-		if config && mergeConfig.MatchString(text) || !config && deploysOnMerge(file, text, branch, changed) {
+		if !config {
+			workflows[file] = text
+		} else if mergeConfig.MatchString(text) {
+			found = append(found, file)
+		}
+	}
+	for _, file := range slices.Sorted(maps.Keys(workflows)) {
+		if deploysOnMerge(file, workflows, branch, changed) {
 			found = append(found, file)
 		}
 	}

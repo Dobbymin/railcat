@@ -118,7 +118,7 @@ const refused = (res, why, status) => {
 describe("a merge that deploys", () => {
   it("is recognized the same way as in the engine", () => {
     for (const c of JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "scripts/tests/fixtures/on-merge.json"), "utf8")))
-      assert.equal(deploysOnMerge(c.file ?? ".github/workflows/x.yml", c.text, "main", c.changed ?? ["src/a.ts"]), c.deploys, c.name);
+      assert.equal(deploysOnMerge(c.file ?? ".github/workflows/x.yml", c.text, "main", c.changed ?? ["src/a.ts"], (f) => c.workflows?.[f] ?? ""), c.deploys, c.name);
   });
 
   it("judges the workflows railcat ships", () => {
@@ -141,6 +141,8 @@ describe("a merge that deploys", () => {
       `${DEPLOY}  b:\n    runs-on: x\n`, // a second job without one
       "jobs:\n  a:\n    runs-on: x\n    steps:\n      - with:\n          environment: production\n", // an input of an action
       "jobs:\n  a:\n    runs-on: x\n    environment: ${{ inputs.env }}\n",
+      `${DEPLOY}  b: {runs-on: x}\n`,
+      `${DEPLOY}  b:\n    "runs-on": x\n`,
       `${DEPLOY}  b:\n    uses: ./.github/workflows/other.yml\n`,
     ])
       assert.equal(environments(text), null, text);

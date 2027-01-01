@@ -16,6 +16,7 @@ func TestDeploysOnMerge(t *testing.T) {
 		Name, File, Text string
 		Changed          []string
 		Deploys          bool
+		Workflows        map[string]string // others in the repository
 	}
 	if err := json.Unmarshal(b, &cases); err != nil || len(cases) == 0 {
 		t.Fatal(err, len(cases))
@@ -27,7 +28,11 @@ func TestDeploysOnMerge(t *testing.T) {
 		if c.Changed == nil {
 			c.Changed = []string{"src/a.ts"}
 		}
-		if got := deploysOnMerge(c.File, c.Text, "main", c.Changed); got != c.Deploys {
+		if c.Workflows == nil {
+			c.Workflows = map[string]string{}
+		}
+		c.Workflows[c.File] = c.Text
+		if got := deploysOnMerge(c.File, c.Workflows, "main", c.Changed); got != c.Deploys {
 			t.Errorf("%s: got %v", c.Name, got)
 		}
 	}

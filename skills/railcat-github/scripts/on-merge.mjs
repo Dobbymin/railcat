@@ -7,8 +7,24 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 
+// What a deployment looks like, or needs: a word for it, a right to write, a machine of one's own, or a secret.
 const SIGN =
-  /deploy|environment:|(^|[^-/\w])(release|publish)|gh-release|create-release|semantic-release|release-please|changesets\/action|docker push|push:\s*true|kubectl|helm |terraform apply|pulumi up|rsync |scp |ssh |wrangler|flyctl|vercel|netlify|firebase|gcloud |aws /im;
+  /deploy|publish|environment:|(^|[^-/\w])release|gh-release|create-release|semantic-release|release-please|changesets\/action|docker push|--push\b|push:\s*(true|\$)|self-hosted|(contents|packages|pages|id-token):\s*write|write-all|secrets:\s*inherit|uses:\s*["']?[^.\s"'][^\s]*\/\.github\/workflows\/|kubectl|helm |terraform apply|pulumi up|rsync |scp |ssh[ -]|wrangler|flyctl|vercel|netlify|firebase|gcloud |aws /im;
+const SECRET = /\bsecrets\s*(\.\s*|\[\s*["'])(\w+)/g;
+// secrets that reporting and caching in CI use
+const HARMLESS = /^(GITHUB|CODECOV|CODECLIMATE|COVERALLS|SONAR|SNYK|TURBO|NX_CLOUD_ACCESS|CHROMATIC_PROJECT)_(TOKEN|REPO_TOKEN)$/i;
+const signs = (text) => SIGN.test(text) || [...text.matchAll(SECRET)].some((m) => !HARMLESS.test(m[2]));
+const code = (text) => text.split(/\r?\n/).filter((l) => !/^\s*#/.test(l));
+
+// The workflows of this repo that this one calls, directly or not.
+function called(text, read, seen = new Set()) {
+  for (const [, file] of code(text).join("\n").matchAll(/uses:\s*["']?\.\/(\.github\/workflows\/[\w.-]+)/g)) {
+    if (seen.has(file)) continue;
+    seen.add(file);
+    called(read(file), read, seen);
+  }
+  return [...seen];
+}
 
 // A filter that is not a plain name or a name with * counts as a match.
 const matches = (pattern, name) => {
@@ -27,6 +43,7 @@ function entries(push, key) {
   if (rest.trimStart().startsWith("[")) list = rest.trimStart().slice(1).split("]")[0].split(",");
   else if (lines[0].trim()) list = [lines[0]];
   else for (const line of lines.slice(1)) {
+    if (!line.trim()) continue;
     if (!/^\s*-\s/.test(line)) break;
     list.push(line.replace(/^\s*-\s/, ""));
   }
@@ -34,10 +51,10 @@ function entries(push, key) {
 }
 const passes = (list, names) => !list || !list.length || list.some((p) => names.some((n) => matches(p, n)));
 
-/** Whether a push of `changed` to `branch` runs this workflow, and the workflow looks like a deployment. */
-export function deploysOnMerge(file, text, branch, changed) {
-  const lines = text.split(/\r?\n/).filter((l) => !/^\s*#/.test(l));
-  if (!SIGN.test([file, ...lines].join("\n"))) return false;
+/** Whether a push of `changed` to `branch` runs this workflow, and it looks like a deployment. `read` returns another workflow. */
+export function deploysOnMerge(file, text, branch, changed, read = () => "") {
+  const lines = code(text);
+  if (![[file, text], ...called(text, read).map((f) => [f, read(f)])].some(([f, t]) => signs([f, ...code(t)].join("\n")))) return false;
   const start = lines.findIndex((l) => /^["']?on["']?\s*:/.test(l));
   if (start < 0) return true; // not readable this way
   const block = [lines[start].replace(/^["']?on["']?\s*:/, "")];
@@ -67,9 +84,10 @@ export function deploysOnMerge(file, text, branch, changed) {
 
 /** The GitHub environments of a workflow, or null unless every job names one. */
 export function environments(text) {
-  const lines = text.split(/\r?\n/).filter((l) => !/^\s*#/.test(l));
+  const lines = code(text);
   const jobs = lines.filter((l) => /^\s*runs-on\s*:/.test(l)).map((l) => l.search(/\S/));
-  if (!jobs.length || /uses:.*\.github\/workflows\//.test(lines.join("\n"))) return null;
+  // a job written in another form is not counted above
+  if (!jobs.length || lines.join("\n").match(/\bruns-on\b/g).length !== jobs.length || /uses:.*\.github\/workflows\//.test(lines.join("\n"))) return null;
   const names = [];
   lines.forEach((l, i) => {
     const value = l.match(/^\s*environment\s*:(.*)$/);
@@ -91,7 +109,9 @@ function main(branch) {
   let workflows = 0;
   for (const file of files) {
     const text = run("git", "show", `HEAD:${file}`);
-    if (!deploysOnMerge(file, text, branch, changed)) continue;
+    // a called workflow that is missing makes the run fail, so it deploys nothing
+    const read = (other) => (files.includes(other) ? run("git", "show", `HEAD:${other}`) : "");
+    if (!deploysOnMerge(file, text, branch, changed, read)) continue;
     workflows++;
     const names = environments(text);
     if (!names) {
@@ -117,8 +137,8 @@ function main(branch) {
   // Vercel, Netlify and others deploy without a workflow file, and report it to GitHub. Workflows do too, under the name
   // of whoever started them; those were judged above.
   const mine = new Set(run("git", "rev-list", "-n", "1000", base).split("\n"));
-  const outside = run("gh", "api", "repos/{owner}/{repo}/deployments?per_page=100", "--jq",
-    '.[] | select(.performed_via_github_app.slug != "github-actions" and .creator.login != "github-actions[bot]") | [.sha, .environment, .creator.login // "unknown"] | @tsv');
+  const outside = ["", "&environment=Production"].map((only) => run("gh", "api", `repos/{owner}/{repo}/deployments?per_page=100${only}`, "--jq",
+    '.[] | select(.performed_via_github_app.slug != "github-actions" and .creator.login != "github-actions[bot]") | [.sha, .environment, .creator.login // "unknown"] | @tsv')).join("\n");
   for (const line of outside.split("\n").filter(Boolean)) {
     const [sha, environment, who] = line.split("\t");
     if (mine.has(sha) && !/preview/i.test(environment)) found.push(`${who} deployed ${branch} to ${environment}`);

@@ -42,7 +42,7 @@ Evidence with the engine (optional), when `~/.railcat/engine/railcat` has the `r
 - `railcat review status` lists open findings and their ids.
 - `railcat review gate --require <checks> --author <vendor>` says whether every condition for an automatic merge holds, and why not. It merges nothing and grants no permission: the `railcat-github` merge conditions still apply.
 - `gate` trusts the check names and the author you pass. It takes a check only when `verify status` would, and only from a run the engine observed: a reported `PASS` or `NOT_APPLICABLE` does not count.
-- A finding also applies to every other branch that changes a file its review covered, also after a merge. Closing counts only on the branch whose review closed it: a later branch that changes the file resolves it again in its own review, as `fixed` when its content handles it. It is lost when a file that is new on the branch is renamed while the work also moves to another branch name with rewritten commits: review again there from the start.
+- A finding also applies to every other branch that changes a file its review covered, also after a merge. Closing counts only on the branch whose review closed it, while that branch holds the reviewed commit: a reset, amend or rebase after the closing review opens it again, so merge the default branch instead. A later branch that changes the file resolves it again in its own review, as `fixed` when its content handles it. It is lost when a file that is new on the branch is renamed while the work also moves to another branch name with rewritten commits: review again there from the start.
 
 Required evidence: the reviewer's result with location and evidence for each finding.
 

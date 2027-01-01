@@ -242,10 +242,12 @@ func (e *Engine) load(tx *state.Tx, s scope) (h history, err error) {
 	}
 	for _, f := range findings {
 		found := h.byID[f.Review]
-		// Only a review under this branch name closes it here. Git cannot show
-		// whether a fix made elsewhere reached a copy of the code.
+		// Only a review of this branch closes it here, and only while the branch
+		// holds the commit that review accepted. Git cannot show whether a fix made
+		// elsewhere reached a copy of the code.
 		closed := slices.ContainsFunc(resolutions, func(c state.Resolution) bool {
-			return c.Finding == f.ID && h.byID[c.Review].Branch == s.branch &&
+			by := h.byID[c.Review]
+			return c.Finding == f.ID && by.Branch == s.branch && (by.Version == s.version || s.commits[by.Version]) &&
 				(c.Action != "fixed" || !e.same(found.Version, s.version)) // a fix that was undone
 		})
 		if closed || !s.direct(found) && !overlap(found.Paths, s.paths) {

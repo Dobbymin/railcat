@@ -131,14 +131,13 @@ func (e *Engine) Gate(t Target, require []string, author, base, declared string)
 	for _, r := range h.reviews {
 		authors = append(authors, r.Author)
 	}
-	independent, passed, cross := false, false, false
+	independent, cross := false, false
 	for _, r := range h.reviews {
 		// only a review of exactly this content, of at least this much of it
 		if r.Result == Blocked || r.Version != before || !e.ancestor(r.Base, from) {
 			continue
 		}
 		independent = true
-		passed = passed || r.Result == Pass
 		cross = cross || r.Source == observed && !slices.Contains(authors, r.Reviewer) && slices.Contains(e.Settings.Providers, r.Reviewer)
 	}
 	if !independent {
@@ -146,9 +145,6 @@ func (e *Engine) Gate(t Target, require []string, author, base, declared string)
 	}
 	if risk >= policy.Level("high") && !cross {
 		add("NO_CROSS_VENDOR_REVIEW")
-	}
-	if independent && !passed && !slices.ContainsFunc(h.open, blocks) {
-		add("REVIEW_NOT_PASSED") // what was found here was closed for other content
 	}
 	for _, f := range h.open {
 		if blocks(f) {

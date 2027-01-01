@@ -133,7 +133,8 @@ func (e *Engine) occupied(run, task string) error {
 			workers = append(workers, w)
 			return err
 		}, `SELECT c.pid, c.pid_start FROM claims c JOIN tasks t ON t.run_id = c.run_id AND t.task_id = c.task_id
-			WHERE c.run_id = ?1 AND (?2 = '' OR c.task_id = ?2) AND c.vouched = 0 AND t.status = 'PENDING'`, run, task)
+			WHERE c.run_id = ?1 AND (?2 = '' OR c.task_id = ?2) AND c.vouched = 0 AND t.status = 'PENDING'
+			AND NOT EXISTS (SELECT 1 FROM leases l WHERE l.resource_id = 'task:' || c.run_id || '/' || c.task_id AND l.expires_at > ?3)`, run, task, tx.Now.UnixMilli())
 	})
 	if err != nil {
 		return err

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"unicode"
 
 	"github.com/Dobbymin/railcat/internal/budget"
@@ -137,6 +138,21 @@ func execute(args []string, settings config.Settings, machine bool, in io.Reader
 	defer store.Close()
 	e := &execution.Engine{Store: store, Settings: settings, Unattended: os.Getenv(execution.UnattendedEnv) != ""}
 	run, task, owner := value("run"), value("task"), value("owner")
+	// While a scheduled command works on the run, nobody else starts or reopens work
+	// there, also when its lease ran out. Without the lock file there never was one.
+	scheduled, takes := false, name == "run claim" || name == "run resume"
+	if run != "" && !e.Unattended {
+		lock, err := lockRun(store.Dir, run, 0, syscall.LOCK_SH)
+		scheduled = errors.Is(err, syscall.EWOULDBLOCK)
+		if err == nil && takes {
+			defer lock.Close() // so that no scheduler starts in between
+		} else if err == nil {
+			lock.Close()
+		}
+	}
+	if scheduled && takes {
+		return print(execution.Response{Status: "BLOCKED", Code: "AUTOMATION_RUNNING", NextAction: "a scheduled command works on this run; wait until it ends"}, machine, out)
+	}
 	var r execution.Response
 	switch name {
 	case "run start":
@@ -165,6 +181,9 @@ func execute(args []string, settings config.Settings, machine bool, in io.Reader
 			policy.Request{Action: value("action"), Target: value("target"), Risk: value("risk")})
 	case "run resolve":
 		r = e.Resolve(run, task, owner, version, value("op"), value("state"), value("external-id"))
+	}
+	if scheduled && r.Detail == "" {
+		r.Detail = "a scheduled command works on this run now"
 	}
 	return print(r, machine, out)
 }

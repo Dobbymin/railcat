@@ -681,7 +681,7 @@ func (e *Engine) resume(run string, unattended func(*state.Tx) error) Response {
 		if unattended != nil {
 			return nil
 		}
-		if _, err := tx.Exec(`UPDATE claims SET vouched = 1 WHERE run_id = ? AND NOT EXISTS (SELECT 1 FROM leases l
+		if _, err := tx.Exec(`UPDATE claims SET vouched = 1 WHERE run_id = ? AND pid = 0 AND NOT EXISTS (SELECT 1 FROM leases l
 			WHERE l.resource_id = 'task:' || claims.run_id || '/' || claims.task_id AND l.expires_at > ?)`, run, tx.Now.UnixMilli()); err != nil {
 			return err
 		}

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/Dobbymin/railcat/internal/config"
 	"github.com/Dobbymin/railcat/internal/execution"
@@ -79,22 +80,39 @@ func automation(args, command []string, settings config.Settings, machine bool, 
 
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
+// lockRun opens and locks the automation lock of a run without waiting.
+func lockRun(dir, run string, flags, how int) (*os.File, error) {
+	if strings.Contains(run, "/") { // no run has such an id, and it names a file here
+		return nil, errors.New("invalid run id")
+	}
+	f, err := os.OpenFile(filepath.Join(dir, "automation-"+run+".lock"), flags|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), how|syscall.LOCK_NB); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
 // launch runs the registered command in the foreground. The command inherits
 // the lock: when this process is killed, it stays held until the command ends too.
 func launch(e *execution.Engine, run string) execution.Response {
-	if strings.Contains(run, "/") { // no run has such an id, and it names a file here
-		return execution.Response{Status: "BLOCKED", Code: "NOT_REGISTERED"}
+	lock, err := lockRun(e.Store.Dir, run, os.O_CREATE, syscall.LOCK_EX)
+	for range 20 { // a claim holds it for a moment only
+		if !errors.Is(err, syscall.EWOULDBLOCK) {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+		lock, err = lockRun(e.Store.Dir, run, os.O_CREATE, syscall.LOCK_EX)
 	}
-	lock, err := os.OpenFile(filepath.Join(e.Store.Dir, "automation-"+run+".lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
-	if err != nil {
-		return execution.Failure(err)
-	}
-	defer lock.Close()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); errors.Is(err, syscall.EWOULDBLOCK) {
+	if errors.Is(err, syscall.EWOULDBLOCK) {
 		return execution.Response{Status: "BLOCKED", Code: "ALREADY_RUNNING"}
 	} else if err != nil {
 		return execution.Failure(err)
 	}
+	defer lock.Close()
 	r, command, timeout := e.Continue(run)
 	if command == nil {
 		return r

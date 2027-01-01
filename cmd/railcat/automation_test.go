@@ -57,7 +57,7 @@ func TestOnlyARegisteredRunStarts(t *testing.T) {
 	s.send(threeTasks, "OK", "run", "start")
 	s.cli("NOT_REGISTERED", "automation run --run g1")
 	s.cli("UNKNOWN_RUN", "automation run --run other")
-	s.cli("NOT_REGISTERED", "automation run --run ../g1")
+	s.cli("ENGINE_ERROR", "automation run --run ../g1")
 	s.cli("INVALID_COMMAND", "automation run")
 	s.cli("INVALID_COMMAND", "automation run --run g1 --json -- sh -c true")
 	s.cli("INVALID_COMMAND", "automation add --run g1")
@@ -328,4 +328,59 @@ func TestAutomationLeavesAnUnknownWorkerAlone(t *testing.T) {
 	if s.starts() != 2 {
 		t.Fatal(s.starts())
 	}
+}
+
+// Resuming vouches for a worker nobody can look at, never for a living one.
+func TestResumeDoesNotGiveAwayALivingWorker(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, automationConfig)
+	s.send(threeTasks, "OK", "run", "start")
+	s.register("true")
+	pid, _ := sleeper(t)
+	s.cli("OK", "run claim --run g1 --task a --owner x --amount calls=1 --ttl 50ms --pid "+strconv.Itoa(pid))
+	s.expired("g1", "a")
+	s.cli("OK", "run resume --run g1")
+	s.cli("WORK_IN_PROGRESS", "automation run --run g1")
+	if s.starts() != 0 {
+		t.Fatal(s.starts())
+	}
+}
+
+// The task of a scheduled command stays its own, also after its lease ran out.
+func TestNobodyTakesTheTaskOfAScheduledCommand(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, automationConfig)
+	s.send(threeTasks, "OK", "run", "start")
+	s.register(engine() + ` run claim --run g1 --task a --owner cron --amount calls=1 --ttl 50ms
+touch "$HOME/claimed"; until [ -e "$HOME/go" ]; do sleep 0.05; done`)
+	tick := s.command("automation", "run", "--run", "g1", "--json")
+	if err := tick.Start(); err != nil {
+		t.Fatal(err)
+	}
+	s.wait("the claim", func() bool { _, err := os.Stat(filepath.Join(s.home, "claimed")); return err == nil })
+	s.expired("g1", "a")
+	if r := s.cli("OK", "run status --run g1"); r.Detail == "" {
+		t.Error("status does not tell")
+	}
+	s.cli("AUTOMATION_RUNNING", "run resume --run g1")
+	s.cli("AUTOMATION_RUNNING", "run claim --run g1 --task a --owner x --amount calls=1")
+	if err := os.WriteFile(filepath.Join(s.home, "go"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := tick.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	s.cli("OK", "run claim --run g1 --task a --owner x --amount calls=1")
+}
+
+// Watching a long run is not work on it.
+func TestASupervisorDoesNotBlockTheScheduler(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, automationConfig)
+	s.send(strings.Replace(threeTasks, `"goal"`, `"long":true,"goal"`, 1), "OK", "run", "start")
+	s.register("true")
+	s.cli("OK", "automation run --run g1")
+	s.supervise("g1", "20s")
+	time.Sleep(300 * time.Millisecond)
+	s.cli("OK", "automation run --run g1")
 }

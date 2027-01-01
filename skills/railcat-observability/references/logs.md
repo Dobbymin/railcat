@@ -40,7 +40,7 @@ The key can only run `deploy/logs-server.sh`: no shell, file copy or port forwar
 2. Install the script on the server, owned by root so that the key cannot replace it:
    ```bash
    scp deploy/logs-server.sh <user>@<서버 주소>:<app>-logs.new
-   ssh -t <user>@<서버 주소> 'sudo install -o root -g root -m 755 <app>-logs.new /usr/local/bin/<app>-logs && rm <app>-logs.new'
+   ssh -t <user>@<서버 주소> 'sudo install -o 0 -g 0 -m 755 <app>-logs.new /usr/local/bin/<app>-logs && rm <app>-logs.new'
    ```
    Repeat this step whenever `deploy/logs-server.sh` changes. Deploys do not update it.
 3. Register the key for that script only. The `restrict,command=` part is what makes it log-only; a line without it gives full access:

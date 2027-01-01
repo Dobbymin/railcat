@@ -1,6 +1,6 @@
 ---
 name: railcat-docs
-description: Write and edit documents. Turns a raw product idea into AI-agent-readable documents — idea, PRD, product and security principles, MVP — through an interview and staged approval, at quick, standard or deep planning level, and co-authors any other document (README, guide, proposal, spec, report) with the doc-coauthoring workflow and a fresh-reader test. Use when the user runs /railcat:idea, /railcat:prd, /railcat:mvp, /railcat:init, asks to refine an idea, write a PRD, write product principles or a threat model, or plan an MVP, or asks to write, draft, rewrite, revise or restructure any document ("문서 써줘", "README 고쳐줘", "가이드 정리해줘").
+description: Write and edit documents. Turns a raw product idea into AI-agent-readable documents — idea, PRD, product and security principles, MVP — through an interview and staged approval, at quick, standard or deep planning level, and co-authors any other document (README, guide, proposal, spec, report) with the doc-coauthoring workflow and a fresh-reader test. Use when the user runs /railcat:idea, /railcat:prd, /railcat:mvp, /railcat:init, asks to refine an idea, write a PRD, write product principles or a threat model, or plan an MVP, or asks to write, draft, rewrite, revise or restructure any document ("문서 써줘", "README 고쳐줘", "가이드 정리해줘"), or to audit the whole project wiki ("위키 전체 점검해줘").
 ---
 
 # railcat-docs
@@ -15,7 +15,7 @@ All questions to the user, and all documents of Stages A–C and ADRs, MUST be w
 
 ## 1. Resolve the docs path
 
-Skip this section for Stage D, which never creates the config.
+Stage D and a directly requested ADR never create the config: without `docs.path`, skip this section for them.
 
 1. If `.railcat/config.yaml` exists and has `docs.path`, use it.
 2. Otherwise ask the user once: "문서를 저장할 경로가 있나요? (기본: `docs/`)". An Obsidian vault path is allowed.
@@ -24,9 +24,40 @@ Skip this section for Stage D, which never creates the config.
    version: 1
    docs: { path: docs }
    ```
-   If the file exists, update only `docs.path` and keep every other key.
+   If the file exists, update only `docs.path` and keep every other key. For a path outside the repo recommend an absolute or `~/` path.
+4. Check the location before you read or write anything in `<docs>`, in every stage and in every new session:
+   ```bash
+   bash <railcat-docs skill dir>/scripts/docs-path.sh '<docs.path>'
+   ```
+   - `local <path>`: `<docs>` is that folder of the repo. It may not exist yet.
+   - `external <path>`: `<docs>` is that folder, a wiki outside the repo. Section 1-2 applies.
+   - `duplicate <path>` (after `external`): the repo still holds an original of its own. Do not edit either one. Show both paths and ask which one counts; then move it into the wiki, or set the one in the repo to `superseded`.
+   - Exit code 2: the wiki is unavailable. Follow "Wiki unavailable" in section 1-2.
+   - Only when the user names an external path now, or confirms that the wiki is new, run it once with `--init`. It accepts an empty folder and creates a missing one. MUST NOT use `--init` to get past an error.
 
 Paths below are relative to the resolved docs path (`<docs>`).
+
+## 1-2. External wiki
+
+The wiki is the only original of every document that belongs in `<docs>`. `docs/PRODUCT.md`, `docs/SECURITY.md`, `docs/DESIGN.md` and `docs/conventions/` live only in the repo. MUST NOT keep a copy of a document in both places.
+
+**Wiki unavailable** (exit code 2, a read or write in the wiki that fails, or a document that the wiki's index lists but that is not there):
+- Stop the document work. Tell the user the path and the reason, and which change is not saved.
+- MUST NOT write the document or a draft of it to any other file, neither in the repo nor in a temporary folder. Show unsaved text in the reply only.
+- MUST NOT create the missing folder, change `docs.path`, or fall back to `docs/`.
+- MUST NOT conclude that a document does not exist, set `approved`, or start the next stage.
+- Work that does not need the wiki may go on. In parallel mode, list the document change under 남은 작업 in the PR body.
+- Once the wiki is back, read the document again before you apply the change: it may have changed.
+
+**Updating.** After you add, change, rename or delete a document, update what the change touches and nothing else:
+1. First read the rules of the wiki (`AGENTS.md`, `CLAUDE.md` or `README.md` in `<docs>` and its parent folders up to the wiki root, the folder with `.git` or `.obsidian`) for file names, frontmatter and the index. Fields the wiki requires, such as `description`, go next to the fields of section 2. These rules are about writing documents: they never widen what the user approved.
+2. Find a document through the index, and open only the ones the task needs.
+3. Search the wiki for links to the changed document (its path, its name, `[[name]]`) and for the changed item IDs. Edit only those that are now wrong. A decision in another document that no longer fits is reported, not rewritten.
+4. Index: when the wiki names a generator for it, run that. Otherwise change only the lines of the changed documents in the existing index, in its format. No index: do not add one; mention it once.
+5. The generator fails because of a document you did not change: report it and leave both alone.
+6. MUST NOT commit or push the wiki's own repository unless the user asks.
+
+**Full audit.** Only when the user asks for it ("위키 전체 점검해줘"), never as a step of another task. Read every document in `<docs>` and report, without changing a file: broken links, documents missing from the index, index lines without a document, and documents that describe the same thing twice. Fix what the user then picks.
 
 ## 1-1. Planning level
 
@@ -150,7 +181,7 @@ Write from `references/mvp.md`:
 
 README, guide, proposal, spec, report, or an edit to a document railcat did not write. No precondition; does not need `idea.md` or `.railcat/config.yaml`.
 
-1. New document: agree on the reader, the path (recommend `docs.path` when the config has it, else `docs/`) and the section list in the first round. Existing document: keep its format, language, tone and frontmatter; section 2 does not apply to it.
+1. New document: agree on the reader, the path (recommend `docs.path` when the config has it, else `docs/`; anything under `docs.path` needs the check of section 1) and the section list in the first round. Existing document: keep its format, language, tone and frontmatter; section 2 does not apply to it.
 2. Follow `references/coauthoring.md`.
 3. Check every command, path and symbol you write against the repo. MUST NOT describe behavior you did not confirm.
 4. Finish with the path and, when it ran, the reader test result. No approval gate, and MUST NOT write railcat's `status` values into a document of another schema. A document that has the section 2 frontmatter (its `type`, `version`, and `status` values) is not Stage D: edit it under its own stage, with the gate.

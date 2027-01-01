@@ -27,7 +27,7 @@ SKILL.md section 4, with the project's own command in place of `gh workflow run 
 ## 3. When it fails
 
 1. Stop: no second deploy, no promotion to the next environment.
-2. Look at what serves users now: version, health, main behavior.
+2. Read the failed run without application output: start with the failed step (`gh run view <id>`). Its log may hold production logs: without `production_logs: true` (`railcat-observability` section 0) ask the user for the error lines instead. Look at what serves users now: version, health, main behavior.
 3. The pipeline recovered by itself → check the result as in step 5.
 4. Otherwise recover only with the command in `docs/deploy.md`, and only when the user allowed it there or says yes now. No such command, no earlier version, or a migration ran and nobody can say that the earlier version works with the data → MUST NOT recover. Report and ask.
 5. A recovery is finished when the earlier version is the one that serves, its health is good and the main behavior works. Report all three, or what could not be checked. A command that ended without an error is not enough.

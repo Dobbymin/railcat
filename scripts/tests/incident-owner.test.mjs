@@ -13,6 +13,7 @@ after(() => fs.rmSync(bin, { recursive: true, force: true }));
 fs.writeFileSync(
   path.join(bin, "gh"),
   `#!/usr/bin/env bash
+if [ "$1 $2" = "repo view" ]; then echo "\${DEFAULT-main}"; exit 0; fi
 [ "$1 $2 $3 $4" = "run list --workflow \${WANT:-deploy.yml}" ] || { echo "no such workflow" >&2; exit 1; }
 while [ "$1" != --jq ]; do shift; done
 jq -r "$2" <<< "$RUNS"
@@ -22,7 +23,7 @@ jq -r "$2" <<< "$RUNS"
 
 const at = (minute) => `2027-01-01T10:${String(minute).padStart(2, "0")}:00Z`;
 const run = (minute, conclusion, more = {}) => ({
-  databaseId: minute, status: conclusion ? "completed" : "in_progress", conclusion, startedAt: at(minute), headSha: `sha${minute}`, event: "push", ...more,
+  databaseId: minute, status: conclusion ? "completed" : "in_progress", conclusion, startedAt: at(minute), headSha: `sha${minute}`, event: "push", headBranch: "main", ...more,
 });
 const owner = (runs, args = [], env = {}) =>
   spawnSync("bash", [SCRIPT, ...args], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, RUNS: JSON.stringify(runs), ...env } });
@@ -37,6 +38,9 @@ describe("owner of a production problem", () => {
     ["an older run waits behind a finished one", [run(3, "success"), run(2, "", { status: "queued" })], 75, /run 2 is queued/],
     ["an older run was started again and failed", [run(2, "success"), run(1, "failure", { startedAt: at(9) })], 1, /run 1/],
     ["previews and skipped runs do not count", [run(4, "skipped"), run(3, "failure", { event: "pull_request" }), run(2, "success")], 0, /run 2/],
+    ["another branch passed after the deploy failed", [run(3, "success", { headBranch: "feat/x" }), run(2, "failure")], 1, /run 2/],
+    ["another branch failed or still runs", [run(4, "", { headBranch: "feat/x" }), run(3, "failure", { headBranch: "feat/x" }), run(2, "success")], 0, /run 2/],
+    ["a run started by hand on another branch goes on", [run(3, "", { headBranch: "feat/x", event: "workflow_dispatch" }), run(2, "success")], 75, /run 3/],
     ["there is no run", [], 2, /^$/],
   ];
   for (const [name, runs, status, output] of cases) {
@@ -49,6 +53,10 @@ describe("owner of a production problem", () => {
 
   it("takes another workflow, and cannot tell without one", () => {
     assert.equal(owner([run(1, "success")], ["release.yml"], { WANT: "release.yml" }).status, 0);
+    const tags = [run(2, "failure", { headBranch: "v2" }), run(1, "success", { headBranch: "v1" })];
+    assert.equal(owner(tags, ["deploy.yml", "*"]).status, 1);
+    assert.equal(owner(tags).status, 2);
+    assert.equal(owner([run(1, "success")], [], { DEFAULT: "" }).status, 2);
     const result = owner([run(1, "success")], ["missing.yml"]);
     assert.equal(result.status, 2);
     assert.match(result.stderr, /owner: unknown/);

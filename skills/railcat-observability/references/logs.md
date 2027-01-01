@@ -54,7 +54,7 @@ The key can only run `deploy/logs-server.sh`: no shell, file copy or port forwar
      IdentitiesOnly yes
    ```
    Add `Port` when the server does not use 22.
-5. Check both, after the PR of section 1 is merged and `git fetch origin` ran:
+5. Check both, after the PR of section 1 is merged:
    ```bash
    bash deploy/logs.sh status                    # MUST list the services
    ssh -F ~/.ssh/<app>-logs.conf <app>-logs id   # MUST print the "usage:" line
@@ -73,7 +73,7 @@ bash deploy/logs.sh backend 1000 2h   # up to 1000 lines (max 2000) of the last 
 
 | Result | Meaning |
 |---|---|
-| Exit 77 | The project does not allow it: the value is missing on the default branch, or turned off here. Ask the user |
+| Exit 77 | The project does not allow it: the value is missing on the default branch, turned off here, or origin cannot be reached. Ask the user |
 | Exit 78 | `~/.ssh/<app>-logs.conf` or the key is missing here. Cloud and CI agents never have it. |
 | Exit 255 | SSH failed: address, key, or host key not accepted yet (the user runs the second command of section 2 step 5 and accepts it) |
 | Exit 64 | Wrong arguments |

@@ -36,6 +36,20 @@ if [ $has_fe = fe ]; then
   if ls apps/frontend/next.config.* >/dev/null 2>&1; then fe=next port=3000; else fe=vite port=80; fi
 fi
 
+# A project may already deploy in its own way: write nothing over it.
+targets="apps/backend/Dockerfile docker-compose.prod.yml nginx/templates/default.conf.template deploy/deploy.sh .github/workflows/deploy.yml .dockerignore .env.prod.example"
+if [ $has_fe = fe ]; then targets="$targets apps/frontend/Dockerfile"; fi
+if [ $fe = vite ]; then targets="$targets apps/frontend/nginx.spa.conf"; fi
+taken=
+for f in $targets; do if [ -e "$f" ] || [ -L "$f" ]; then taken="$taken $f"; fi; done
+for d in apps apps/backend apps/frontend nginx nginx/templates deploy .github .github/workflows; do
+  if [ -L "$d" ]; then taken="$taken $d"; fi
+done
+if [ -n "$taken" ]; then
+  echo "Already there, nothing written:$taken. Keep the existing deployment, or move these files away first." >&2
+  exit 1
+fi
+
 # Template lines ending in "#@nest|#@axum|#@fe|#@nofe" stay only for that setup.
 if [ $be = nest ]; then other_be=axum; else other_be=nest; fi
 if [ $has_fe = fe ]; then other_fe=nofe; else other_fe=fe; fi

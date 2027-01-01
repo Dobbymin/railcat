@@ -92,67 +92,148 @@ describe("scaffold-deploy.sh with axum", () => {
 
   const IMAGES = ["my-app-frontend", "my-app-backend"];
 
-  // Runs deploy.sh twice against a stubbed docker: tags are files holding an image id,
-  // `build` makes a broken image and `up` always fails.
-  function failingDeploys(name, initialTags, check) {
+  // Runs the generated deploy.sh against a stubbed docker. An image is a file with its id and its migrations label,
+  // `running/<service>` holds the image id a container runs. An id that starts with "good" answers the health check.
+  function server(name) {
     const { dir, result } = repo(name, { backend: "nest", frontend: "vite" });
     assert.equal(result.status, 0, result.stderr);
     fs.writeFileSync(path.join(dir, ".nvmrc"), "24\n");
-    const bin = path.join(dir, "bin");
-    const tags = path.join(dir, "tags");
-    const calls = path.join(dir, "calls");
-    fs.mkdirSync(bin);
-    fs.mkdirSync(tags);
-    for (const image of IMAGES) {
-      for (const tag of initialTags) fs.writeFileSync(path.join(tags, `${image}:${tag}`), "good");
-    }
+    const at = (...p) => path.join(dir, ...p);
+    for (const d of ["bin", "tags", "running"]) fs.mkdirSync(at(d));
     const docker = `#!/usr/bin/env bash
-echo "$*" >> "$CALLS"
+echo "$*" >> calls
+last=\${!#}
+file() { case $1 in *:*) echo "tags/$1" ;; *) grep -lx "$1" tags/* | head -n 1 ;; esac; }
 case "$1 $2" in
-  "image inspect") [ -f "$TAGS/$3" ] ;;
-  "tag "*) cp "$TAGS/$2" "$TAGS/$3" ;;
-  "rmi "*) rm "$TAGS/$2" ;;
+  "image inspect")
+    [ -f "tags/$last" ] || exit 1
+    case "$*" in *railcat.migrations*) sed -n 2p "tags/$last" ;; *--format*) sed -n 1p "tags/$last" ;; esac ;;
+  "inspect --format") echo "$last" ;;
+  "tag "*) cp "$(file "$2")" "tags/$3" ;;
   "compose -f")
     case $4 in
-      build) for i in ${IMAGES.join(" ")}; do echo broken > "$TAGS/$i:latest"; done ;;
-      up) exit 1 ;;
+      ps) if [ -n "\${6:-}" ]; then cat "running/$6" 2>/dev/null || true; else cat running/* 2>/dev/null || true; fi ;;
+      build)
+        for i in ${IMAGES.join(" ")}; do printf '%s\\n%s\\n' "$RELEASE-$i" "$MIGRATIONS" > "tags/$i:latest"; done
+        [ "\${BUILD:-ok}" != fail ] || exit 1
+        [ "\${BUILD:-ok}" != kill ] || kill -9 $PPID ;;
+      up)
+        [ "\${UP:-ok}" = ok ] || exit 1
+        for i in ${IMAGES.join(" ")}; do [ -f "tags/$i:latest" ] || exit 1; done
+        for i in ${IMAGES.join(" ")}; do sed -n 1p "tags/$i:latest" > "running/\${i#my-app-}"; done ;;
     esac ;;
 esac
 `;
-    fs.writeFileSync(path.join(bin, "docker"), docker, { mode: 0o755 });
-    fs.writeFileSync(path.join(bin, "curl"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
-    const env = { PATH: `${bin}:/usr/bin:/bin`, TAGS: tags, CALLS: calls, APP_ENV_FILE: path.join(dir, "package.json") };
-    const read = (image, tag) => {
-      const file = path.join(tags, `${image}:${tag}`);
-      return fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : null;
+    fs.writeFileSync(at("bin", "docker"), docker, { mode: 0o755 });
+    fs.writeFileSync(at("bin", "curl"), `#!/bin/sh\ngrep -q '^good' running/backend 2>/dev/null && echo '{"status":"UP"}'\n`, { mode: 0o755 });
+    fs.writeFileSync(at("bin", "sleep"), "#!/bin/sh\n", { mode: 0o755 });
+    const first = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n")[0] : null);
+    return {
+      at,
+      migration: (id) => fs.mkdirSync(at("apps/backend/prisma/migrations", id), { recursive: true }),
+      deploy: (release, env = {}, ...args) =>
+        spawnSync("bash", [at("deploy/deploy.sh"), ...args], {
+          cwd: dir,
+          encoding: "utf8",
+          env: { PATH: `${at("bin")}:/usr/bin:/bin`, APP_ENV_FILE: at("package.json"), HEALTH_TRIES: "2", RELEASE: release, ...env },
+        }),
+      previous: () => IMAGES.map((i) => first(at("tags", `${i}:previous`))),
+      running: () => first(at("running/backend")),
     };
-    for (const run of [1, 2]) {
-      const deploy = spawnSync("bash", [path.join(dir, "deploy/deploy.sh")], { env, encoding: "utf8" });
-      assert.equal(deploy.status, 1, `run ${run}`);
-      check({ stderr: deploy.stderr, read, run, calls: fs.readFileSync(calls, "utf8") });
-    }
   }
+  const ids = (release) => IMAGES.map((i) => `${release}-${i}`);
 
-  it("keeps the good images when `up` fails twice in a row", () => {
-    failingDeploys("up-fails", ["latest"], ({ stderr, read, run }) => {
-      assert.match(stderr, /rollback: still unhealthy/, `run ${run}`);
-      for (const image of IMAGES) {
-        assert.equal(read(image, "latest"), "good", `${image} run ${run}`);
-        assert.equal(read(image, "previous"), "good", `${image} run ${run}`);
-      }
-    });
+  it("goes back to the last healthy release, twice in a row", () => {
+    const s = server("rolls-back");
+    assert.equal(s.deploy("good1").status, 0);
+    assert.deepEqual(s.previous(), ids("good1"));
+    for (const release of ["bad2", "bad3"]) {
+      const r = s.deploy(release);
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /rollback: previous version is healthy/);
+      assert.equal(s.running(), "good1-my-app-backend");
+      assert.deepEqual(s.previous(), ids("good1"));
+    }
+    assert.match(s.deploy("good4", { UP: "fail" }).stderr, /rollback: still unhealthy/);
+    assert.deepEqual(s.previous(), ids("good1"));
+  });
+
+  it("does not go back to an image that an interrupted deploy left", () => {
+    const s = server("interrupted");
+    s.deploy("good1");
+    assert.equal(s.deploy("bad2", { BUILD: "kill" }).signal, "SIGKILL");
+    assert.match(s.deploy("bad3").stderr, /rollback: previous version is healthy/);
+    assert.equal(s.running(), "good1-my-app-backend");
+  });
+
+  it("reports the running version after a failed build", () => {
+    const s = server("build-fails");
+    assert.match(s.deploy("good1", { BUILD: "fail" }).stderr, /build failed, nothing is running/);
+    s.deploy("good1");
+    const r = s.deploy("bad2", { BUILD: "fail" });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /build failed, running version is healthy/);
+    assert.equal(s.running(), "good1-my-app-backend");
   });
 
   it("never treats a failed first deploy as a previous version", () => {
-    failingDeploys("first-deploy", [], ({ stderr, read, run, calls }) => {
-      assert.match(stderr, /rollback: no previous images \(first deploy\)/, `run ${run}`);
-      assert.doesNotMatch(calls, /up -d --no-build/);
-      for (const image of IMAGES) {
-        assert.equal(read(image, "latest"), null, `${image} run ${run}`);
-        assert.equal(read(image, "previous"), null, `${image} run ${run}`);
-        assert.equal(read(image, "failed"), "broken", `${image} run ${run}`);
-      }
-    });
+    const s = server("first-deploy");
+    for (const release of ["bad1", "bad2"]) {
+      assert.match(s.deploy(release).stderr, /rollback: no previous images: my-app-frontend my-app-backend/);
+      assert.deepEqual(s.previous(), [null, null]);
+    }
+  });
+
+  it("takes the running images as the way back on a server of an older deploy.sh, and not with one missing", () => {
+    const s = server("older");
+    s.deploy("good1");
+    for (const i of IMAGES) fs.rmSync(s.at("tags", `${i}:previous`));
+    assert.match(s.deploy("bad2").stderr, /rollback: previous version is healthy/);
+    fs.rmSync(s.at("tags/my-app-frontend:previous"));
+    fs.rmSync(s.at("running/frontend"));
+    assert.match(s.deploy("bad3").stderr, /rollback: no previous images: my-app-frontend\n/);
+    assert.equal(s.running(), "bad3-my-app-backend");
+  });
+
+  it("stops before old code meets a migration nobody declared safe, and goes back when a person asks", () => {
+    const s = server("migrations");
+    s.migration("1_init");
+    s.deploy("good1");
+    assert.match(s.deploy("bad2").stderr, /rollback: previous version is healthy/); // no new migration
+    s.migration("2_drop");
+    s.migration("3_add");
+    fs.writeFileSync(s.at("deploy/rollback-safe"), "# 2_drop\n3_add only adds a nullable column\n");
+    const stopped = s.deploy("bad3");
+    assert.equal(stopped.status, 1);
+    assert.match(stopped.stderr, /rollback: stopped, .* after: 2_drop\n/);
+    assert.equal(s.running(), "bad3-my-app-backend");
+    const back = s.deploy("", {}, "rollback");
+    assert.equal(back.status, 0, back.stderr);
+    assert.equal(s.running(), "good1-my-app-backend");
+    fs.appendFileSync(s.at("deploy/rollback-safe"), "2_drop the column was unused since 1.0\n");
+    assert.match(s.deploy("bad4").stderr, /rollback: previous version is healthy/);
+    fs.rmSync(s.at("apps/backend/prisma/migrations"), { recursive: true });
+    assert.match(s.deploy("bad5").stderr, /rollback: stopped, .* nothing found in/);
+  });
+
+  it("runs the project's own check after the health check", () => {
+    const s = server("smoke");
+    fs.writeFileSync(s.at("deploy/smoke.sh"), '[ "$1" = http://localhost:80 ] && ! grep -q broken running/backend || { echo "list is empty"; exit 1; }\n');
+    assert.equal(s.deploy("good1").status, 0);
+    const r = s.deploy("good-broken");
+    assert.match(r.stderr, /deploy\/smoke\.sh: list is empty/);
+    assert.match(r.stderr, /rollback: previous version is healthy/);
+  });
+
+  it("writes nothing over an existing deployment", () => {
+    const { dir } = repo("existing");
+    fs.writeFileSync(path.join(dir, "deploy/deploy.sh"), "mine\n");
+    fs.rmSync(path.join(dir, "docker-compose.prod.yml"));
+    const again = spawnSync("bash", [SCAFFOLD, "manual", dir], { encoding: "utf8" });
+    assert.equal(again.status, 1);
+    assert.match(again.stderr, /Already there, nothing written:.* deploy\/deploy\.sh/);
+    assert.equal(fs.readFileSync(path.join(dir, "deploy/deploy.sh"), "utf8"), "mine\n");
+    assert.equal(fs.existsSync(path.join(dir, "docker-compose.prod.yml")), false);
   });
 
   it("keeps axum parts out of the NestJS output", () => {

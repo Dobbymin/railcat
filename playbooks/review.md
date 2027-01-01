@@ -41,7 +41,7 @@ Preconditions: there is a change to judge. With an empty request, take the curre
 
 Evidence with the engine (optional), when `~/.railcat/engine/railcat` has the `review` command. Without it, everything above still applies and no automatic merge judgement exists.
 
-- Order: commit, then `verify run` for each required check, then the reviews, then `gate`. A later commit or edit makes all of them stale. So does going back to an older commit: `gate` needs a passing review of this commit that is newer than every blocking finding.
+- Order: commit, then `verify run` for each required check, then the reviews, then `gate`. A later commit or edit makes all of them stale. So does going back to an older commit: `gate` needs a passing review of this commit that is newer than every blocking finding. For a `high` change that includes the other vendor, so run `cross` last.
 - A reviewer of the same runtime records its own result; you never write or edit one: `railcat review record --author <vendor> --reviewer <vendor>` with `{"findings":[{"grade":"P1","location":"a.go:3","summary":"...","evidence":"...","violates_contract":false}],"resolutions":[{"id":1,"action":"fixed","reason":"..."}]}` on stdin. `violates_contract` is required for `P2`. Vendors are `anthropic`, `openai` and `google`: the vendor of the model, not of the tool.
 - Another vendor: `railcat review cross --author <vendor> --provider <vendor> [--model <name>]` runs its CLI read only on the current change. `google` needs a Gemini model name.
 - `railcat review status` lists open findings and their ids.

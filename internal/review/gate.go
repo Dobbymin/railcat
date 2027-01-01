@@ -131,24 +131,30 @@ func (e *Engine) Gate(t Target, require []string, author, base, declared string)
 	for _, r := range h.reviews {
 		authors = append(authors, r.Author)
 	}
-	independent, accepted, cross := false, false, false
+	// has a review of this content, and one that passed it since the last blocking finding
+	var independent, accepted, cross, crossAccepted bool
 	for _, r := range h.reviews {
 		// only a review of exactly this content, of at least this much of it
 		if r.Result == Blocked || r.Version != before || !e.ancestor(r.Base, from) {
 			continue
 		}
-		independent = true
-		accepted = accepted || r.Result == Pass && r.ID >= h.last
-		cross = cross || r.Source == observed && !slices.Contains(authors, r.Reviewer) && slices.Contains(e.Settings.Providers, r.Reviewer)
+		passed := r.Result == Pass && r.ID >= h.last
+		independent, accepted = true, accepted || passed
+		if r.Source == observed && !slices.Contains(authors, r.Reviewer) && slices.Contains(e.Settings.Providers, r.Reviewer) {
+			cross, crossAccepted = true, crossAccepted || passed
+		}
 	}
 	if !independent {
 		add("NO_INDEPENDENT_REVIEW")
 	}
-	if risk >= policy.Level("high") && !cross {
+	if risk < policy.Level("high") {
+		cross, crossAccepted = true, true
+	}
+	if !cross {
 		add("NO_CROSS_VENDOR_REVIEW")
 	}
-	if independent && !accepted && !slices.ContainsFunc(h.open, blocks) {
-		add("REVIEW_OUTDATED") // nobody passed this content since the last blocking finding
+	if !slices.ContainsFunc(h.open, blocks) && (independent && !accepted || cross && !crossAccepted) {
+		add("REVIEW_OUTDATED")
 	}
 	for _, f := range h.open {
 		if blocks(f) {

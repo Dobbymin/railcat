@@ -238,6 +238,9 @@ func TestFindingsCloseOnlyThroughReview(t *testing.T) {
 	b.gate([]string{"OPEN_P0:"})
 	b.record("REASON_REQUIRED", close("dismissed", " "))
 	b.record("OK", close("dismissed", "the guard above returns first"))
+	b.gate([]string{"REVIEW_OUTDATED"}) // the other vendor looked before the P0
+	b.answer(`{"findings":[],"resolutions":[]}`)
+	b.cross("OK")
 	b.gate(nil)
 }
 
@@ -823,4 +826,31 @@ func TestUndoneFixIsNotAccepted(t *testing.T) {
 	b.check()
 	b.gate([]string{"REVIEW_OUTDATED"})
 	look() // a new review of it decides
+}
+
+// The other vendor too has to pass the content after the last blocking finding.
+func TestOldCrossReviewIsNotEnough(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, autopilot+"models: {providers: [openai]}\n")
+	b.git("switch", "-q", "main")
+	b.git("switch", "-q", "-c", "feat/a")
+	b.commit("before.go", "package src\n")
+	b.edit("package auth // bug\n")
+	b.commit("auth/login.go", "package auth // bug\n")
+	b.cross("OK")
+	b.commit("other.go", "package src\n")
+	b.answer(p1)
+	id := b.cross("OK").Open[0].ID
+	v, _ := json.Marshal(review.Input{Findings: []review.Finding{}, Resolutions: []review.Resolution{{ID: id, Action: "fixed"}}})
+	b.answer(string(v))
+	b.git("reset", "-q", "--hard", "HEAD~2")
+	b.cross("OK")
+	b.git("reset", "-q", "--hard", "feat/a@{1}")
+	b.git("reset", "-q", "--hard", "HEAD~1")
+	b.check()
+	b.record("OK", `{"findings":[]}`)
+	b.gate([]string{"REVIEW_OUTDATED"})
+	b.answer(`{"findings":[],"resolutions":[]}`)
+	b.cross("OK")
+	b.gate(nil)
 }

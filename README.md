@@ -135,7 +135,7 @@ railcat review status                                         # 열린 지적과
 railcat review gate --require unit,screen --author anthropic  # 자동 머지 조건을 모두 충족할 때만 종료 코드 0
 ```
 
-`gate`는 커밋한 현재 내용에 필수 검사, 별도 리뷰, 열린 P0/P1/계약 위반 P2 없음을 모두 요구합니다. 위험도가 high면 다른 벤더의 관측된 리뷰도 필요하고 critical은 항상 거부합니다. `execution.mode: autopilot`이 아니면 사용자 승인이 필요하다고 답합니다. 검사 이름과 `--author`는 넘긴 값을 믿으며, `record`로만 남긴 PASS는 받지 않습니다. 열린 지적은 같은 파일을 바꾸는 다른 브랜치에도 적용됩니다.
+`gate`는 커밋한 현재 내용에 필수 검사, 별도 리뷰, 열린 P0/P1/계약 위반 P2 없음을 모두 요구합니다. 위험도가 high면 다른 벤더의 관측된 리뷰도 필요하고 critical은 항상 거부합니다. `execution.mode: autopilot`이 아니면 사용자 승인이 필요하다고 답합니다. 검사 이름과 `--author`는 넘긴 값을 믿으며, `record`로만 남긴 PASS는 받지 않습니다. 열린 지적은 같은 파일을 바꾸는 다른 브랜치에도 적용될 수 있습니다. 지적을 닫아도 닫은 리뷰의 브랜치에서만 닫힙니다.
 
 서명 자산이 포함된 첫 릴리스부터 신뢰하는 배포본의 `./install.sh --engine`으로 설치합니다. 기존 v0.14.0에는 해당 자산이 없습니다. macOS/Linux의 arm64, amd64에서 GitHub CLI의 `gh attestation verify`가 필요합니다. 기본 버전은 package.json을 따릅니다. `./install.sh --engine vX.Y.Z`로 이전 버전도 같은 검증을 거쳐 설치할 수 있습니다. 설치 경로는 `~/.railcat/engine/railcat`입니다. 활성화 진단에 실패하면 기존 바이너리를 복원합니다.
 

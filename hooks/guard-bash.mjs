@@ -304,16 +304,20 @@ function isInspected(name) {
   return WRAPPERS.has(name) || SHELLS.has(name) || ["git", "docker", "docker-compose", "eval", "ssh", "railcat"].includes(name);
 }
 
-// The command that `railcat verify run ... -- <command>` runs itself. The engine splits at the first `--`
-// too; one before `verify run` belongs to a wrapper. Any program name, since the path to the engine is often
-// a variable. `cd` is left out: it cannot move this shell.
+// The command that `railcat verify run ... -- <command>` runs itself, or that `automation add` registers for a
+// scheduler, which no hook sees. The engine splits at the first `--` too; one before these words belongs to a
+// wrapper. Any program name, since the path to the engine is often a variable. `cd` is left out: it cannot move
+// this shell.
 function verifiedCommand(words) {
   const texts = words.map(({ text }) => text);
-  const verify = texts.indexOf("verify");
-  const run = verify === -1 ? -1 : texts.indexOf("run", verify + 1);
-  const dashes = run === -1 ? -1 : texts.indexOf("--", run + 1);
-  const target = dashes === -1 ? [] : words.slice(dashes + 1);
-  return target.length > 0 && commandName(target[0].text) !== "cd" ? target : null;
+  for (const [group, action] of [["verify", "run"], ["automation", "add"]]) {
+    const first = texts.indexOf(group);
+    const second = first === -1 ? -1 : texts.indexOf(action, first + 1);
+    const dashes = second === -1 ? -1 : texts.indexOf("--", second + 1);
+    const target = dashes === -1 ? [] : words.slice(dashes + 1);
+    if (target.length > 0 && commandName(target[0].text) !== "cd") return target;
+  }
+  return null;
 }
 
 function parseScript(text) {

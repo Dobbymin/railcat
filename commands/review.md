@@ -41,7 +41,7 @@ Evidence with the engine (optional), when `~/.railcat/engine/railcat` has the `r
 - Another vendor: `railcat review cross --author <vendor> --provider <vendor> [--model <name>]` runs its CLI read only on the current change. `google` needs a Gemini model name.
 - `railcat review status` lists open findings and their ids.
 - `railcat review gate --require <checks> --author <vendor>` says whether every condition for an automatic merge holds, and why not. It merges nothing and grants no permission: the `railcat-github` merge conditions still apply.
-- `gate` trusts the check names and the author you pass. It takes a check only when `verify status` would, and it also refuses a reported `PASS`.
+- `gate` trusts the check names and the author you pass. It takes a check only when `verify status` would, and only from a run the engine observed: a reported `PASS` or `NOT_APPLICABLE` does not count.
 - A finding also applies to any other branch that changes a file its review covered, until any review closes it there; on its own branch only that branch's reviews close it.
 
 Required evidence: the reviewer's result with location and evidence for each finding.

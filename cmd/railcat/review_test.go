@@ -513,6 +513,8 @@ func TestReportedPassDoesNotMerge(t *testing.T) {
 	b.cross("OK")
 	b.gate([]string{"CHECK_REPORTED:unit"})
 	b.want("OK", "record", "--check", "unit", "--result", "NOT_APPLICABLE", "--reason", "server only")
+	b.gate([]string{"CHECK_REPORTED:unit"})
+	b.check()
 	b.gate(nil)
 }
 

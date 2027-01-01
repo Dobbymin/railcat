@@ -113,7 +113,7 @@ func (e *Engine) Gate(t Target, require []string, author, base, declared string)
 			switch {
 			case c.Code != "":
 				add(c.Code + ":" + c.Name)
-			case c.Result == verification.Pass && c.Source != observed: // a claim merges nothing by itself
+			case c.Source != observed: // a claim merges nothing by itself
 				add("CHECK_REPORTED:" + c.Name)
 			}
 		}

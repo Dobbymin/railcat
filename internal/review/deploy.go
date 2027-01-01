@@ -10,26 +10,28 @@ import (
 // The same rule as skills/railcat-github/scripts/on-merge.mjs, which also asks
 // GitHub who approves. scripts/tests/fixtures/on-merge.json binds both.
 var (
-	deploySign  = regexp.MustCompile(`(?im)deploy|publish|environment:|(^|[^-/\w])release|gh-release|create-release|semantic-release|release-please|changesets/action|docker push|--push\b|push:\s*(true|\$)|self-hosted|(contents|packages|pages|id-token):\s*write|write-all|secrets:\s*inherit|uses:\s*["']?[^.\s"'][^\s]*/\.github/workflows/|kubectl|helm |terraform apply|pulumi up|rsync |scp |ssh[ -]|wrangler|flyctl|vercel|netlify|firebase|gcloud |aws `)
+	deploySign  = regexp.MustCompile(`(?im)deploy|publish|environment:|(^|[^-/\w])release|gh-release|create-release|semantic-release|release-please|changesets/action|docker push|--push\b|push:\s*["']?(true|\$)|self-hosted|(contents|packages|pages|id-token):\s*write|write-all|secrets:\s*inherit|uses:\s*["']?[^.\s"'][^\s]*/\.github/workflows/|kubectl|helm |terraform apply|pulumi up|rsync |scp |ssh[ -]|wrangler|flyctl|vercel|netlify|firebase|gcloud |aws `)
 	secret      = regexp.MustCompile(`\bsecrets\s*(?:\.\s*|\[\s*["'])(\w+)`)
 	harmless    = regexp.MustCompile(`(?i)^(GITHUB|CODECOV|CODECLIMATE|COVERALLS|SONAR|SNYK|TURBO|NX_CLOUD_ACCESS|CHROMATIC_PROJECT)_(TOKEN|REPO_TOKEN)$`)
 	calls       = regexp.MustCompile(`uses:\s*["']?\./(\.github/workflows/[\w.-]+)`)
+	plain       = regexp.MustCompile(`^[\w./@*-]+$`)
 	comment     = regexp.MustCompile(`^\s*#`)
 	trailing    = regexp.MustCompile(`\s#.*`)
 	onKey       = regexp.MustCompile(`^["']?on["']?\s*:`)
 	onBody      = regexp.MustCompile(`^([\s\-\]}]|$)`)
 	afterMerge  = regexp.MustCompile(`\b(workflow_run|closed)\b`)
 	pushWord    = regexp.MustCompile(`\bpush\b`)
-	pushKey     = regexp.MustCompile(`^\s*["']?push["']?\s*:`)
+	pushKey     = regexp.MustCompile(`^\s*["']?push["']?\s*:\s*$`)
 	item        = regexp.MustCompile(`^\s*-\s`)
 	mergeConfig = regexp.MustCompile(`(?m)^[^#\n]*\btrigger\s*:\s*["']?on-merge\b`)
 )
 
 func indent(line string) int { return len(line) - len(strings.TrimLeft(line, " \t")) }
 
-// matches treats a filter that is not a plain name or a name with * as a match.
+// matches rules out only by a plain name, or a name with *. Anything else (an
+// anchor, a class, an expression) is a match.
 func matches(pattern, name string) bool {
-	if strings.ContainsAny(pattern, `?+[\`) {
+	if !plain.MatchString(pattern) {
 		return true
 	}
 	prefix, _, star := strings.Cut(pattern, "*")
@@ -127,21 +129,19 @@ func deploysOnMerge(file string, workflows map[string]string, branch string, cha
 	if afterMerge.MatchString(all) { // after CI on the default branch, or when a PR is closed
 		return true
 	}
-	word := pushWord.FindStringIndex(all)
-	if word == nil {
+	if !pushWord.MatchString(all) {
 		return false
 	}
-	push := all[word[0]:]
-	if at := slices.IndexFunc(on, pushKey.MatchString); at >= 0 {
-		body := []string{pushKey.ReplaceAllString(on[at], "")}
-		for _, l := range on[at+1:] {
-			if strings.TrimSpace(l) != "" && indent(l) <= indent(on[at]) {
-				break
-			}
-			body = append(body, l)
-		}
-		push = strings.Join(body, "\n")
+	// a filter is only read below a line of its own: "push:"
+	at := slices.IndexFunc(on, pushKey.MatchString)
+	if at < 0 {
+		return true
 	}
+	body := on[at+1:]
+	if end := slices.IndexFunc(body, func(l string) bool { return strings.TrimSpace(l) != "" && indent(l) <= indent(on[at]) }); end >= 0 {
+		body = body[:end]
+	}
+	push := strings.Join(body, "\n")
 	branches, some := entries(push, "branches")
 	_, ignore := entries(push, "branches-ignore")
 	_, tags := entries(push, "tags")

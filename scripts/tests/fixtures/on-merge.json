@@ -2,7 +2,7 @@
   {"name": "push to the default branch", "text": "on:\n  push:\n    branches: [main]\njobs:\n  a:\n    steps:\n      - run: bash deploy/deploy.sh\n", "deploys": true},
   {"name": "short forms", "text": "on: [push, pull_request]\njobs: {a: {environment: production}}\n", "deploys": true},
   {"name": "list at the left edge", "text": "on:\n- pull_request\n- push\njobs:\n  a:\n    environment: production\n", "deploys": true},
-  {"name": "inline filter of another branch", "text": "on: {push: {branches: [dev]}}\njobs: {a: {environment: production}}\n", "deploys": false},
+  {"name": "inline filter is not evaluated", "text": "on: {push: {branches: [dev]}}\njobs: {a: {environment: production}}\n", "deploys": true},
   {"name": "quoted key, block list, CRLF", "text": "\"on\":\r\n  push:\r\n    branches:\r\n      - 'main' # live\r\njobs:\r\n  a:\r\n    environment: production\r\n", "deploys": true},
   {"name": "another branch", "text": "on:\n  push:\n    branches:\n      - release/*\n  workflow_dispatch:\njobs:\n  a:\n    environment: production\n", "deploys": false},
   {"name": "branch pattern", "text": "on:\n  push:\n    branches: ['**']\njobs:\n  a:\n    environment: production\n", "deploys": true},
@@ -30,5 +30,15 @@
   {"name": "ssh action", "text": "on:\n  push:\n    branches: [main]\njobs:\n  a:\n    steps:\n      - uses: appleboy/ssh-action@v1\n", "deploys": true},
   {"name": "own script with a secret", "text": "on:\n  push:\n    branches: [main]\njobs:\n  a:\n    steps:\n      - run: ./go.sh\n        env:\n          KEY: ${{ secrets.SERVER_KEY }}\n", "deploys": true},
   {"name": "right to write packages", "text": "permissions:\n  packages: write\non:\n  push:\n    branches: [main]\njobs:\n  a:\n    steps:\n      - run: ./go.sh\n", "deploys": true},
-  {"name": "coverage report in CI", "text": "on:\n  push:\n    branches: [main]\njobs:\n  a:\n    steps:\n      - uses: codecov/codecov-action@v5\n        with:\n          token: ${{ secrets.CODECOV_TOKEN }}\n", "deploys": false}
+  {"name": "coverage report in CI", "text": "on:\n  push:\n    branches: [main]\njobs:\n  a:\n    steps:\n      - uses: codecov/codecov-action@v5\n        with:\n          token: ${{ secrets.CODECOV_TOKEN }}\n", "deploys": false},
+  {"name": "anchor on a path list", "text": "on:\n  push:\n    paths: &paths\n      - src/**\n  pull_request:\n    paths: *paths\njobs:\n  a:\n    steps:\n      - run: bash deploy.sh\n", "deploys": true},
+  {"name": "anchor on a branch list", "text": "on:\n  push:\n    branches: &b\n      - main\njobs:\n  a:\n    steps:\n      - run: bash deploy.sh\n", "deploys": true},
+  {"name": "anchor on an inline list", "text": "on:\n  push:\n    branches: &b [main]\njobs:\n  a:\n    steps:\n      - run: bash deploy.sh\n", "deploys": true},
+  {"name": "anchor on one entry", "text": "on:\n  push:\n    branches:\n      - &m main\njobs:\n  a:\n    steps:\n      - run: bash deploy.sh\n", "deploys": true},
+  {"name": "alias", "text": "on:\n  pull_request:\n    branches: &b [main]\n  push:\n    branches: *b\njobs:\n  a:\n    steps:\n      - run: bash deploy.sh\n", "deploys": true},
+  {"name": "filter of another trigger in one line", "text": "on: {push: {}, pull_request: {branches: [dev]}}\njobs:\n  a:\n    steps:\n      - run: bash deploy.sh\n", "deploys": true},
+  {"name": "empty push filter", "text": "on:\n  push: null\n  pull_request:\n    branches: [dev]\njobs:\n  a:\n    steps:\n      - run: bash deploy.sh\n", "deploys": true},
+  {"name": "inline list over several lines", "text": "on:\n  push:\n    branches: [\n      dev,\n      main\n    ]\njobs:\n  a:\n    steps:\n      - run: bash deploy.sh\n", "deploys": true},
+  {"name": "inline list without the branch", "text": "on:\n  push:\n    branches: [\n      dev,\n      \"next\"\n    ]\njobs:\n  a:\n    steps:\n      - run: bash deploy.sh\n", "deploys": false},
+  {"name": "quoted push input", "text": "on:\n  push:\njobs:\n  a:\n    steps:\n      - uses: docker/build-push-action@v6\n        with:\n          push: \"true\"\n", "deploys": true}
 ]

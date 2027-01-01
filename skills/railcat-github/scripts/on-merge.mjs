@@ -9,7 +9,7 @@ import fs from "node:fs";
 
 // What a deployment looks like, or needs: a word for it, a right to write, a machine of one's own, or a secret.
 const SIGN =
-  /deploy|publish|environment:|(^|[^-/\w])release|gh-release|create-release|semantic-release|release-please|changesets\/action|docker push|--push\b|push:\s*(true|\$)|self-hosted|(contents|packages|pages|id-token):\s*write|write-all|secrets:\s*inherit|uses:\s*["']?[^.\s"'][^\s]*\/\.github\/workflows\/|kubectl|helm |terraform apply|pulumi up|rsync |scp |ssh[ -]|wrangler|flyctl|vercel|netlify|firebase|gcloud |aws /im;
+  /deploy|publish|environment:|(^|[^-/\w])release|gh-release|create-release|semantic-release|release-please|changesets\/action|docker push|--push\b|push:\s*["']?(true|\$)|self-hosted|(contents|packages|pages|id-token):\s*write|write-all|secrets:\s*inherit|uses:\s*["']?[^.\s"'][^\s]*\/\.github\/workflows\/|kubectl|helm |terraform apply|pulumi up|rsync |scp |ssh[ -]|wrangler|flyctl|vercel|netlify|firebase|gcloud |aws /im;
 const SECRET = /\bsecrets\s*(\.\s*|\[\s*["'])(\w+)/g;
 // secrets that reporting and caching in CI use
 const HARMLESS = /^(GITHUB|CODECOV|CODECLIMATE|COVERALLS|SONAR|SNYK|TURBO|NX_CLOUD_ACCESS|CHROMATIC_PROJECT)_(TOKEN|REPO_TOKEN)$/i;
@@ -26,9 +26,9 @@ function called(text, read, seen = new Set()) {
   return [...seen];
 }
 
-// A filter that is not a plain name or a name with * counts as a match.
+// Only a plain name, or a name with *, can rule a push out. Anything else (an anchor, a class, an expression) is a match.
 const matches = (pattern, name) => {
-  if (/[?+[\\]/.test(pattern)) return true;
+  if (!/^[\w.\/@*-]+$/.test(pattern)) return true;
   const star = pattern.indexOf("*");
   return star < 0 ? pattern === name : name.startsWith(pattern.slice(0, star));
 };
@@ -66,17 +66,11 @@ export function deploysOnMerge(file, text, branch, changed, read = () => "") {
   const all = on.join("\n");
   if (/\b(workflow_run|closed)\b/.test(all)) return true; // after CI on the default branch, or when a PR is closed
   if (!/\bpush\b/.test(all)) return false;
-  let push = all.slice(Math.max(all.search(/\bpush\b/), 0));
-  const at = on.findIndex((l) => /^\s*["']?push["']?\s*:/.test(l));
-  if (at >= 0) {
-    const indent = on[at].search(/\S/);
-    const body = [on[at].replace(/^\s*["']?push["']?\s*:/, "")];
-    for (const l of on.slice(at + 1)) {
-      if (l.trim() && l.search(/\S/) <= indent) break;
-      body.push(l);
-    }
-    push = body.join("\n");
-  }
+  // a filter is only read below a line of its own: "push:"
+  const at = on.findIndex((l) => /^\s*["']?push["']?\s*:\s*$/.test(l));
+  if (at < 0) return true;
+  const end = on.findIndex((l, i) => i > at && l.trim() && l.search(/\S/) <= on[at].search(/\S/));
+  const push = on.slice(at + 1, end < 0 ? undefined : end).join("\n");
   const branches = entries(push, "branches");
   if (!branches && !entries(push, "branches-ignore") && (entries(push, "tags") || entries(push, "tags-ignore"))) return false;
   return passes(branches, [branch]) && passes(entries(push, "paths"), changed);

@@ -52,6 +52,7 @@ When the user asks to pursue a goal over several tasks, resume or hand over a ru
   - still unknown: `--state BLOCKED`, `release`. The task stays held.
 - `railcat run status` only reports. Use `resume` only when the user chooses to; `cancel` stops a run.
 - To work on independent tasks at the same time ("병렬로 나눠서 해줘", "swarm으로 해줘", "동시에 진행해줘"), follow `references/strategies/swarm.md`: one worktree per writing task, and a task is done only after its merged result passed the checks again. Issues in parallel stay with `railcat-github` section 6.
+- To compare several solutions of the same problem ("여러 안을 비교해줘", "arena로 해줘", "후보를 만들어서 골라줘"), follow `references/strategies/arena.md`, also without the engine: fixed conditions and budget first, candidates that break a must condition are out, a blind judge compares the rest, and the chosen one is measured again after every addition. Swarm divides different tasks; arena repeats one. Without such a request, start it only as section 1 of that file allows.
 - For a run started with `long`, pass `--pid <worker process>` to `claim` and keep `railcat run supervise --run <id>` running in the background. Without a background process, heartbeat yourself.
 
 ## Full pipeline (`init` flow)

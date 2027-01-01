@@ -191,6 +191,12 @@ func print(r execution.Response, machine bool, out io.Writer) int {
 		}
 		if r.Run != nil {
 			line("goal: %s", r.Run.Goal)
+			if in := r.Run.Integration; in != nil {
+				line("integration %s checks=%s", in.Worktree, strings.Join(in.Checks, ","))
+			}
+		}
+		if r.Parallel != nil {
+			line("parallel limit=%d running=%d (whole project)", r.Parallel.Limit, r.Parallel.Running)
 		}
 		for _, v := range r.Runs {
 			line("run %s state=%s interrupted=%t goal: %s", v.ID, v.State, v.Interrupted, v.Goal)

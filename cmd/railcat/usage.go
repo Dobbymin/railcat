@@ -7,7 +7,7 @@ var usage = []string{
 	`version`,
 	`doctor | config | setup [--dry-run]`,
 	`policy check < {"action":"edit","target":"src/a.go","risk":"low"}   action: read test edit commit push merge deploy delete-data change-permissions irreversible-migration force-push skip-checks delete-volume; risk: low medium high critical`,
-	`run start < {"run_id":"r1","goal":"...","criteria":["..."],"long":false,"limits":{"calls":10},"tasks":[{"id":"a","playbook":"fix","depends_on":[],"role":"worker","difficulty":"medium"}]}   limits names every dimension under budget: in the config`,
+	`run start < {"run_id":"r1","goal":"...","criteria":["..."],"long":false,"limits":{"calls":10},"tasks":[{"id":"a","playbook":"fix","depends_on":[],"role":"worker","difficulty":"medium"}]}   limits names every dimension under budget: in the config; for parallel writers add "worktree" to each task and "integration":{"worktree":"<path>","checks":["test"]}`,
 	`run next --run <id>`,
 	`run status [--run <id>]`,
 	`run resume --run <id>`,

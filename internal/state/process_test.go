@@ -319,9 +319,9 @@ func TestNewerSchemaIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.WriteAt([]byte{0, 0, 0, 5}, 60)
+	f.WriteAt([]byte{0, 0, 0, 99}, 60)
 	f.Close()
-	if _, err := state.Open(main); err == nil || !strings.Contains(err.Error(), "schema version 5") {
+	if _, err := state.Open(main); err == nil || !strings.Contains(err.Error(), "schema version 99") {
 		t.Fatal(err)
 	}
 }

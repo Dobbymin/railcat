@@ -21,7 +21,7 @@ import (
 // and this one cannot be proven to be a move of it.
 var ErrAmbiguousProject = errors.New("project id belongs to another directory: move the project back, or delete its project-id file to start a new project")
 
-const schemaVersion = 4
+const schemaVersion = 5
 
 // schema is version 1. It is frozen: later changes are migrations.
 const schema = `
@@ -92,7 +92,14 @@ CREATE TABLE resolutions (finding_id INTEGER NOT NULL REFERENCES findings, revie
 	PRIMARY KEY (finding_id, review_id));
 `
 
-var migrations = [schemaVersion]string{schema, schema2, schema3, schema4}
+// parallel is the cap on concurrent tasks a run was started with, 0 for a run
+// of an older schema. integration is JSON, empty for a run without one.
+const schema5 = `
+ALTER TABLE runs ADD COLUMN parallel INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE runs ADD COLUMN integration TEXT NOT NULL DEFAULT '';
+`
+
+var migrations = [schemaVersion]string{schema, schema2, schema3, schema4, schema5}
 
 type Store struct {
 	ProjectID string

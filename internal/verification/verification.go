@@ -6,10 +6,8 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -19,7 +17,6 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
-	"unicode"
 
 	"github.com/Dobbymin/railcat/internal/execution"
 	"github.com/Dobbymin/railcat/internal/state"
@@ -75,28 +72,6 @@ func failure(err error) Response {
 	return Response{Status: Blocked, Code: "ENGINE_ERROR", Detail: err.Error()}
 }
 
-func validName(name string) bool {
-	return name != "" && len(name) <= 100 && name == strings.TrimSpace(name) &&
-		!strings.ContainsFunc(name, func(r rune) bool { return r == ',' || unicode.IsControl(r) })
-}
-
-// toplevel is the worktree root of dir, or dir itself without Git.
-func toplevel(dir string) string {
-	if dir, err := filepath.Abs(dir); err == nil {
-		for p := dir; p != filepath.Dir(p); p = filepath.Dir(p) {
-			if _, err := os.Lstat(filepath.Join(p, ".git")); !errors.Is(err, fs.ErrNotExist) {
-				dir = p
-				break
-			}
-		}
-		if real, err := filepath.EvalSymlinks(dir); err == nil {
-			return real
-		}
-		return dir
-	}
-	return ""
-}
-
 // Target refuses an unknown task, and a task of another worktree: its evidence
 // is judged against that worktree.
 func (e *Engine) Target(t Target) (code string, err error) {
@@ -121,7 +96,7 @@ func (e *Engine) Target(t Target) (code string, err error) {
 		return "", err
 	case worktree == "":
 		return "UNKNOWN_TASK", nil
-	case toplevel(worktree) != toplevel(e.Dir):
+	case execution.Toplevel(worktree) != execution.Toplevel(e.Dir):
 		return "WRONG_WORKTREE", nil
 	}
 	return "", nil
@@ -130,7 +105,7 @@ func (e *Engine) Target(t Target) (code string, err error) {
 // Run executes the command with the caller's own rights and records what it
 // saw. No transaction is open while the command runs.
 func (e *Engine) Run(t Target, name string, args []string) Response {
-	if !validName(name) || len(args) == 0 {
+	if !execution.ValidCheck(name) || len(args) == 0 {
 		return refuse("INVALID_REQUEST")
 	}
 	if code, err := e.Target(t); err != nil {
@@ -177,7 +152,7 @@ func (e *Engine) Run(t Target, name string, args []string) Response {
 // Record stores a result nothing observed. It cannot override a command that
 // did not pass on the same content.
 func (e *Engine) Record(t Target, name, result, reason string) Response {
-	if !validName(name) || !slices.Contains([]string{Pass, Fail, Blocked, Skipped, NotApplicable}, result) {
+	if !execution.ValidCheck(name) || !slices.Contains([]string{Pass, Fail, Blocked, Skipped, NotApplicable}, result) {
 		return refuse("INVALID_REQUEST")
 	}
 	if result != Pass && strings.TrimSpace(reason) == "" {
@@ -223,7 +198,7 @@ func (e *Engine) add(c state.Check) Response {
 // no required checks it only lists them.
 func (e *Engine) Status(t Target, require []string) Response {
 	for _, name := range require {
-		if !validName(name) {
+		if !execution.ValidCheck(name) {
 			return refuse("INVALID_REQUEST")
 		}
 	}

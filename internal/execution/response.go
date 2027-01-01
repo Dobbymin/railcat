@@ -20,6 +20,7 @@ type Response struct {
 	Tasks      []Task          `json:"tasks,omitempty"`
 	Runnable   []string        `json:"runnable,omitempty"`
 	Changed    []string        `json:"changed,omitempty"` // set by resume: tasks whose target changed
+	Parallel   *Parallel       `json:"parallel,omitempty"`
 	Budget     []Budget        `json:"budget,omitempty"`
 	Actions    []state.Action  `json:"actions,omitempty"`
 	Evidence   []Record        `json:"evidence,omitempty"`
@@ -31,15 +32,16 @@ type Response struct {
 }
 
 type Run struct {
-	ID          string   `json:"run_id"`
-	Goal        string   `json:"goal"`
-	Criteria    []string `json:"criteria"`
-	Mode        string   `json:"mode"`
-	Workflow    string   `json:"workflow,omitempty"`
-	State       string   `json:"state"`
-	BaseCommit  string   `json:"base_commit,omitempty"`
-	Long        bool     `json:"long"`
-	Interrupted bool     `json:"interrupted,omitempty"`
+	ID          string       `json:"run_id"`
+	Goal        string       `json:"goal"`
+	Criteria    []string     `json:"criteria"`
+	Mode        string       `json:"mode"`
+	Workflow    string       `json:"workflow,omitempty"`
+	State       string       `json:"state"`
+	BaseCommit  string       `json:"base_commit,omitempty"`
+	Long        bool         `json:"long"`
+	Interrupted bool         `json:"interrupted,omitempty"`
+	Integration *Integration `json:"integration,omitempty"`
 }
 
 type Task struct {
@@ -182,7 +184,15 @@ func (e *Engine) snapshot(tx *state.Tx, id string, r *Response) error {
 		return err
 	}
 	run.Workflow = e.Settings.Workflow
+	if run.Integration, err = readIntegration(tx, id); err != nil {
+		return err
+	}
 	r.RunID, r.Run = id, &run
+	p, _, err := e.parallel(tx, id)
+	if err != nil {
+		return err
+	}
+	r.Parallel = &p
 	if r.Tasks, err = graph(tx, id); err != nil {
 		return err
 	}

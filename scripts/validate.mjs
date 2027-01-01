@@ -99,6 +99,7 @@ const scriptFiles = [
   "skills/railcat-scaffold/scripts/scaffold-tauri.sh",
   "skills/railcat-scaffold/scripts/scaffold-gpui.sh",
   "skills/railcat-migrate/scripts/migrate-check.sh",
+  "skills/railcat-migrate/scripts/migrate-gate.mjs",
   "skills/railcat-docs/scripts/docs-path.sh",
   "skills/railcat-github/scripts/pr.sh",
   "skills/railcat-github/scripts/review.sh",

@@ -140,7 +140,7 @@
     },
     {
       "id": "migrate",
-      "description": "기존 백엔드 서버(NestJS 등 Node/TS)를 원본 동작과 비교하며 Rust axum으로 전환한다",
+      "description": "기존 서버, DB, 인프라를 원본과 비교하며 다른 기술로 옮긴다 (Node/TS 서버는 Rust axum 전용 가이드 제공)",
       "aliases": [],
       "principles": [],
       "roles": [],

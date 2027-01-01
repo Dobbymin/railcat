@@ -1,17 +1,10 @@
----
-name: railcat-migrate
-description: Migrate an existing backend server (NestJS or other Node/TypeScript HTTP server; other languages best-effort) to the railcat Rust axum structure, checked against the original's recorded behavior with the rust-anything CLI. Use when the user runs /railcat:migrate or asks to port, rewrite, or convert an existing server or project to Rust.
----
+# Node/TypeScript server → Rust axum
 
-# railcat-migrate
+Guide of the `railcat-migrate` skill. Its `SKILL.md` has the rules for every migration; they apply here too. Paths such as `templates/` and `scripts/` are relative to the skill's folder.
 
 Moves a whole backend server to axum + `sqlx` with [rust-anything](https://github.com/erkamyaman/rust-anything): record the original, port it piece by piece, remove the original from the path, then move the result into `apps/backend` + `crates/core`. The frontend stays as it is. A new project uses `railcat-scaffold`; a single slow function needs only `rust-anything go`, not this skill.
 
 `<app>` below is the folder of the original server (`.` in a single-app repo, e.g. `apps/backend` in a monorepo).
-
-## Output language
-
-Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-is.
 
 ## 0. Rules
 
@@ -66,9 +59,9 @@ Show the list first and create it only on yes (`railcat-github` section 2 rules;
 | railcat 구조로 재배치 | section 7 | lift |
 | 컷오버 | section 8 | 재배치 |
 
-Every child body MUST contain these lines under 작업 범위, because `/railcat:work` and its workers read the issue, not this skill:
+Every child body MUST contain these lines under 작업 범위, because `/railcat:work` and its workers read the issue, not this guide:
 
-- `railcat-migrate` 스킬의 섹션 0과 섹션 `<N>`을 따른다. `<app>` = `<path>`
+- `railcat-migrate` 스킬의 `references/axum.md`에서 섹션 0과 섹션 `<N>`을 따른다. `<app>` = `<path>`
 - lift, 재배치, 컷오버 only: `사용자 승인 필요: 병렬 실행 제외`
 
 This chain lets `/railcat:work all` port units in parallel and wire routes one at a time. GitHub issues are the only status; `<app>/rust/MAP.md` lists unit → issue number and nothing else.
@@ -77,7 +70,7 @@ lift, 재배치, and 컷오버 need the user, so `railcat-github` section 6 skip
 
 ## 4. Prepare
 
-1. Copy `templates/db/` (relative to this SKILL.md) to `<app>/rust/db/`. Write `<app>/rust/db/seed.sql`: a few rows per table without explicit serial ids, fixed timestamps **in 2001**, non-ASCII text, and one row per state the code branches on. `pg` MUST resolve from `<app>`; otherwise add it as a dev dependency.
+1. Copy `templates/db/` to `<app>/rust/db/`. Write `<app>/rust/db/seed.sql`: a few rows per table without explicit serial ids, fixed timestamps **in 2001**, non-ASCII text, and one row per state the code branches on. `pg` MUST resolve from `<app>`; otherwise add it as a dev dependency.
 2. Start the test database and apply the original's schema:
 
    ```bash
@@ -104,7 +97,7 @@ lift, 재배치, and 컷오버 need the user, so `railcat-github` section 6 skip
 
    The replay MUST pass 100%. The `now` normalizer hides only times generated during the run; the 2001 seed times are compared exactly, which catches a wrong time format. MUST NOT use `--normalize timestamps`: it hides both. Outbound HTTP or mail: add `--effects` (`rust-anything app record --help`); it does not catch a client that ignores the proxy variables. Malformed JSON answers contain V8's parser message, which Rust cannot reproduce in general. Ask the user whether any client reads error text; if none does, add `--error-bodies status-only`, and say that it stops comparing the body of **every** 4xx/5xx answer.
 6. `rust-anything app front-door .` → 100% passed at 100% fallback.
-7. CI: follow [references/ci.md](references/ci.md).
+7. CI: follow [ci.md](ci.md).
 
 ## 5. Port
 
@@ -147,7 +140,7 @@ Requires: every unit passes `gate`, replay 100%, fallback 0.
 2. Scaffold into a temporary empty folder with `railcat-scaffold/scripts/scaffold-axum.sh none four-layer <tmp>` and copy in what the repo does not have: `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `clippy.toml`, `.cargo/`, `scripts/rust.sh`, `.sqlx/`, `apps/backend`, `crates/core`, `docs/conventions/rust.md`. Merge `.gitignore` (it MUST ignore `/target`), `lefthook.yml`, and `AGENTS.md`; MUST NOT overwrite them.
 3. `port.rs` logic → `crates/core/src/`. Glue → `apps/backend/src/modules/<feature>/{routes,service,repository}.rs`. The template's `health` route has no `ETag`; add it for all JSON answers in one `map_response` layer.
 4. Migrations: add a baseline of the current schema after `0001_init.sql`, with `IF NOT EXISTS` on everything, so it is a no-op on the existing database. Check it on the existing schema and on an empty database.
-5. Delete `<app>/rust/app` and the unit crates; keep `<app>/rust/{app-cases,db}` and the decision files. Point the CI check to the new binary ([references/ci.md](references/ci.md)).
+5. Delete `<app>/rust/app` and the unit crates; keep `<app>/rust/{app-cases,db}` and the decision files. Point the CI check to the new binary ([ci.md](ci.md)).
 6. Verify: `bash scripts/rust.sh lint`, `typecheck`, `test`, `build`, and `rust-anything app replay <app> --build "$PWD/target/release/backend"` at 100%.
 7. Set `backend: { stack: axum, structure: feature-module, db: postgres-sqlx }` in `.railcat/config.yaml`.
 8. `.claude/skills/verify/SKILL.md` still starts the original: replace its server rows with the axum rows of `railcat-scaffold` `references/verify.md` and run it once.
@@ -156,8 +149,9 @@ Requires: every unit passes `gate`, replay 100%, fallback 0.
 
 1. Rollback check on a copy of realistic data: write with the Rust server, read and write with the original, and the reverse, for every route that writes.
 2. Deploy setup or changes: `railcat-deploy`. The database is unchanged, so its rollback to the previous image returns to the original. That needs the original's image to be running before the first Rust deploy.
-3. Show the user the replay result, accepted items, and what no case covers. Deploy to staging first, then production, each only on yes. Tell the user to back up the database before the first production write.
-4. After the user confirms production is stable, ask: "원본 서버 코드를 삭제할까요?" On yes, a separate PR turns the cases worth keeping into Rust tests, then removes the original, `<app>/rust`, `scripts/migrate-check.sh`, and its CI steps. Schema changes are allowed from here, with `sqlx` migrations.
+3. Show the user the replay result, accepted items, and what no case covers. Deploy to staging first, then production, each only on yes. The first start against a real database runs the baseline migration and the first write, so each environment first passes the recovery gate (next item).
+4. Recovery gate: `SKILL.md` section C, with `kind: data` and the folder `<app>/rust/cutover/`. On a disposable `*_test` copy, `migrate` starts the relocated Rust server and sends one write, `verify` reads that row through the original, `restore` loads the backup, and `state` is `<app>/rust/db/dump.mjs` plus the schema. Run `migrate-gate.mjs check` with a fresh backup of staging, then of production, before each first deploy.
+5. After the user confirms production is stable, ask: "원본 서버 코드를 삭제할까요?" On yes, a separate PR turns the cases worth keeping into Rust tests, then removes the original, `<app>/rust`, `scripts/migrate-check.sh`, and its CI steps. Schema changes are allowed from here, with `sqlx` migrations; one that rewrites or drops existing data goes through `SKILL.md` section C.
 
 ## Done
 

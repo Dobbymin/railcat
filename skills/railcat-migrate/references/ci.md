@@ -1,6 +1,6 @@
 # CI check for a migration
 
-Copy `scripts/migrate-check.sh` (relative to the skill folder) to the repo's `scripts/migrate-check.sh`. It runs `gate` on every unit (until `lift`), builds the Rust server, and replays every recorded case. It exits 1 on any difference.
+Part of [axum.md](axum.md); section numbers below are its sections. Copy `scripts/migrate-check.sh` (relative to the skill folder) to the repo's `scripts/migrate-check.sh`. It runs `gate` on every unit (until `lift`), builds the Rust server, and replays every recorded case. It exits 1 on any difference.
 
 Add these steps to the end of the `check` job in `.github/workflows/ci.yml`. They belong to the existing required check `test`, so branch protection does not change.
 

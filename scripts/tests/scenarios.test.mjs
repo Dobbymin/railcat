@@ -363,6 +363,7 @@ describe("S4: Multi-runtime installer & command/template consistency", () => {
       "pr.md",
       "prd.md",
       "refactor.md",
+      "retro.md",
       "review.md",
       "scaffold.md",
       "test.md",

@@ -23,6 +23,7 @@ var usage = []string{
 	`automation list`,
 	`automation remove --run <id>`,
 	`automation run --run <id>   for the scheduler: starts the registered command, or refuses and starts nothing`,
+	`failures   read only: failed checks, review findings, stopped tasks and failed scheduled commands of this project, grouped by subject, the most frequent first`,
 	`model --role <role> [--difficulty <level>] [--model <provider/model>] [--provider <vendor>] [--available <provider/model,...>]`,
 	`verify run --check <name> [--run <id> --task <id>] -- <command> [args]`,
 	`verify record --check <name> --result PASS|FAIL|BLOCKED|SKIPPED|NOT_APPLICABLE --reason <text> [--run <id> --task <id>]`,

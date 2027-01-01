@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const read = (...parts) => fs.readFileSync(path.join(...parts), "utf8");
 const body = (text) => text.replace(/^---\n[\s\S]*?\n---\n/, "");
 
-const DEVELOPMENT = ["feature", "fix", "interrogate", "investigate", "optimize", "refactor", "review", "test", "verify"];
+const DEVELOPMENT = ["feature", "fix", "interrogate", "investigate", "optimize", "refactor", "retro", "review", "test", "verify"];
 const CORE = ["goal-first", "simplicity-first", "think-before-coding", "fix-root-causes", "prove-it-works", "risk-aware-execution", "respect-budgets", "learn-from-failure"];
 const CONDITIONAL = ["experience-first", "first-principles", "explore-alternatives", "model-the-domain", "boundary-discipline", "type-safety", "idempotency", "subtract-before-adding", "migrate-then-delete", "test-behavior", "independent-verification", "explain-the-number", "isolate-shared-state", "protect-context", "reversible-first", "encode-lessons"];
 
@@ -82,6 +82,15 @@ describe("playbook routing", () => {
     for (const id of DEVELOPMENT.filter((d) => d !== "investigate")) {
       assert.match(read(ROOT, "commands", `${id}.md`), /^- Commit, push, open an issue or a PR unless the request asks for it\.$/m, id);
     }
+  });
+
+  it("keeps a retro at proposals until the user approves the exact text", () => {
+    const text = read(ROOT, "commands/retro.md");
+    assert.match(text, /A file changes only in step 6\./);
+    assert.match(text, /^6\. Apply only the numbers the user approved after seeing that text:$/m);
+    assert.match(text, /^- Before approval, write a proposal or a lesson to any file, also not to a runtime's memory\./m);
+    assert.match(text, /^- Apply anything when `RAILCAT_AUTOMATION` is set/m);
+    assert.match(skill, /^9\. MUST NOT change a global rule .* in any playbook, unless the user saw the exact change/m);
   });
 
   it("keeps the router description loadable", () => {

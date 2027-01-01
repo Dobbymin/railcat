@@ -1,6 +1,6 @@
 ---
 name: railcat
-description: End-to-end railcat orchestrator connecting a raw product idea to PRD, MVP, GitHub issues, project scaffolding, parallel/sequential issue implementation, PRs, and deployment. Use when the user invokes /railcat:init, asks to start a project with railcat ("railcat 시작해줘", "아이디어부터 배포까지"), or wants to route any railcat stage on Claude Code, Antigravity, Codex, Hermes Agent, Cursor, or Gemini CLI. Also use it to route a code task to a railcat playbook, when the user asks to investigate how or why something works, add a feature, fix a bug, refactor, optimize, test, verify, review or interrogate ("리뷰해줘", "반례 찾아줘", "조사해줘", "원인 알려줘", "기능 추가해줘", "버그 고쳐줘", "리팩토링해줘", "성능 개선해줘", "테스트 작성해줘", "검증해줘").
+description: End-to-end railcat orchestrator connecting a raw product idea to PRD, MVP, GitHub issues, project scaffolding, parallel/sequential issue implementation, PRs, and deployment. Use when the user invokes /railcat:init, asks to start a project with railcat ("railcat 시작해줘", "아이디어부터 배포까지"), or wants to route any railcat stage on Claude Code, Antigravity, Codex, Hermes Agent, Cursor, or Gemini CLI. Also use it to route a code task to a railcat playbook, when the user asks to investigate how or why something works, add a feature, fix a bug, refactor, optimize, test, verify, review, interrogate or look back on repeated failures ("회고해줘", "리뷰해줘", "반례 찾아줘", "조사해줘", "원인 알려줘", "기능 추가해줘", "버그 고쳐줘", "리팩토링해줘", "성능 개선해줘", "테스트 작성해줘", "검증해줘").
 ---
 
 # railcat
@@ -27,7 +27,7 @@ When nothing matches, work normally without a playbook.
 
 ## Playbook rules
 
-These apply to `investigate`, `feature`, `fix`, `refactor`, `optimize`, `test`, `verify`, `review` and `interrogate`, from a command or from natural language. The pipeline playbooks keep their own skill rules.
+These apply to `investigate`, `feature`, `fix`, `refactor`, `optimize`, `test`, `verify`, `review`, `interrogate` and `retro`, from a command or from natural language. The pipeline playbooks keep their own skill rules.
 
 Two steps are never skipped, however small the task: read the playbook itself before you edit (the index is not the playbook), and after the last edit have the change checked by someone else (rule 6).
 
@@ -38,6 +38,8 @@ Two steps are never skipped, however small the task: read the playbook itself be
 5. A playbook never widens what the user approved. Approval, safety and `MUST NOT` rules of the other railcat skills still apply.
 6. After your last edit in `feature`, `fix`, `refactor` or `optimize`, read `references/steps/verification.md` and start one sub-agent as the `verifier`, with `references/roles/verifier.md`. These playbooks require that sub-agent, so the user's request covers it. Your own test run does not replace it. Report only after its result, and say in the report that a separate agent checked the change, or that none could be started.
 7. In `review`, and in `interrogate` of something you or this conversation wrote, you do not judge. Start a new sub-agent as the `reviewer`, with `references/roles/reviewer.md`, before you report. These playbooks require that sub-agent, so the user's request covers it. Your own reading does not replace it. Report only after its result, and say that a separate agent reviewed it, or that none could be started.
+8. The same failure came back (a check failed again after its fix, review rounds ran out, a scheduled run answered `NO_PROGRESS`) → finish or report the task, then offer a retro in one line ("같은 실패가 반복됐습니다. 회고할까요?"). MUST NOT start one unasked.
+9. MUST NOT change a global rule (a runtime's settings or instruction file outside the project) or an installed skill in any playbook, unless the user saw the exact change and said yes to it. `references/playbooks/retro.md` says what counts as a yes.
 
 ## Goal runs (engine)
 

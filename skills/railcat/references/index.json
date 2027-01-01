@@ -234,6 +234,28 @@
       ]
     },
     {
+      "id": "retro",
+      "description": "반복된 실패를 근거와 함께 돌아보고 재발 방지안과 규칙 변경안을 제안한다 (승인한 것만 적용)",
+      "aliases": [
+        "lessons learned",
+        "recurring failures",
+        "retrospective",
+        "반복 실패",
+        "재발 방지",
+        "회고"
+      ],
+      "principles": [
+        "encode-lessons",
+        "reversible-first"
+      ],
+      "roles": [
+        "researcher"
+      ],
+      "adapters": [
+        "claude"
+      ]
+    },
+    {
       "id": "review",
       "description": "구현자와 분리된 에이전트가 변경을 검토해 P0부터 P3까지 등급을 매기고 머지를 막을 지적을 판정한다",
       "aliases": [

@@ -229,10 +229,10 @@ func load(tx *state.Tx, s scope) (h history, err error) {
 	}
 	for _, f := range findings {
 		found := h.byID[f.Review]
-		first, closed := int64(0), false // the first review that closed it, anywhere
+		first, closed := int64(0), false // the first review that closed it on the branch it was found on
 		for _, c := range resolutions {
 			if c.Finding == f.ID {
-				if first == 0 || c.Review < first {
+				if h.byID[c.Review].Branch == found.Branch && (first == 0 || c.Review < first) {
 					first = c.Review
 				}
 				closed = closed || h.byID[c.Review].Branch == s.branch // only a decision made here closes it here
@@ -242,7 +242,7 @@ func load(tx *state.Tx, s scope) (h history, err error) {
 			continue
 		}
 		if !s.direct(found) {
-			// Once somebody closed it, a branch still has it with the code it was
+			// Once its own branch closed it, another one still has it with the code it was
 			// found in: the same base, a review here at that base, or a review here
 			// while it was open. One started after that work was merged does not.
 			here := first == 0 || found.Base == s.base || slices.ContainsFunc(h.reviews, func(r state.Review) bool {

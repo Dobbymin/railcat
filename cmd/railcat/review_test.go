@@ -520,8 +520,10 @@ func TestReportedPassDoesNotMerge(t *testing.T) {
 	b.gate(nil)
 }
 
-// Work that moved, was fixed there and merged does not bring its finding back.
-func TestFindingClosedAfterAMoveStaysClosed(t *testing.T) {
+// A finding closed on its own branch does not come back after the merge. One
+// closed where the work moved to does, once per branch: nothing proves that the
+// branch which closed it had that work.
+func TestClosedFindingAfterAMerge(t *testing.T) {
 	t.Parallel()
 	for name, move := range map[string]func(reviewBox){
 		"from main": func(b reviewBox) {
@@ -531,6 +533,7 @@ func TestFindingClosedAfterAMoveStaysClosed(t *testing.T) {
 			b.git("switch", "-q", "-c", "feat/moved")
 			b.commit("auth/login.go", "package auth\n// wip\n")
 		},
+		"not moved": func(b reviewBox) { b.record("OK", p1) },
 		"renamed and amended": func(b reviewBox) {
 			b.record("OK", p1)
 			b.git("branch", "-m", "feat/moved")
@@ -546,10 +549,16 @@ func TestFindingClosedAfterAMoveStaysClosed(t *testing.T) {
 			v, _ := json.Marshal(review.Input{Findings: []review.Finding{}, Resolutions: []review.Resolution{{ID: id, Action: "fixed"}}})
 			b.record("OK", string(v))
 			b.git("switch", "-q", "main")
-			b.git("merge", "-q", "--squash", "feat/moved")
+			b.git("merge", "-q", "--squash", "@{-1}")
 			b.git("commit", "-q", "-m", "squashed")
 			b.git("switch", "-q", "-c", "feat/later")
 			b.commit("auth/login.go", "package auth\n// later\n")
+			if name == "not moved" {
+				b.open()
+				return
+			}
+			b.open("OPEN_P1:")
+			b.record("OK", string(v))
 			b.open()
 		})
 	}
@@ -646,4 +655,48 @@ func TestClosingElsewhereDoesNotReachAReviewedBranch(t *testing.T) {
 	look("OPEN_P1:")
 	b.git("merge", "-q", "-X", "ours", "feat/y")
 	look("OPEN_P1:")
+}
+
+// Work that moved onto a newer base and has no review there yet keeps its
+// finding when another branch closes it for itself.
+func TestClosingElsewhereDoesNotReachUnreviewedWork(t *testing.T) {
+	t.Parallel()
+	for name, move := range map[string]func(reviewBox){
+		"from main": func(b reviewBox) {
+			b.write("form.go", "package src // moved\n")
+			b.record("OK", p1)
+			b.git("stash", "-q", "-u")
+			b.commit("other.go", "package src\n")
+			b.git("switch", "-q", "-c", "feat/moved")
+			b.git("stash", "pop", "-q")
+			b.commit("form.go", "package src // moved\n")
+		},
+		"renamed and rebased": func(b reviewBox) {
+			b.git("switch", "-q", "-c", "feat/a")
+			b.commit("form.go", "package src // moved\n")
+			b.record("OK", p1)
+			b.git("switch", "-q", "main")
+			b.commit("other.go", "package src\n")
+			b.git("switch", "-q", "feat/a")
+			b.git("branch", "-m", "feat/moved")
+			b.git("rebase", "-q", "main")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newReviewBox(t, autopilot)
+			b.git("switch", "-q", "main")
+			move(b)
+			b.git("switch", "-q", "main")
+			b.git("switch", "-q", "-c", "feat/y")
+			b.commit("form.go", "package src // y\n")
+			id := b.run("", "LISTED", "status").Open[0].ID
+			v, _ := json.Marshal(review.Input{Findings: []review.Finding{}, Resolutions: []review.Resolution{{ID: id, Action: "dismissed", Reason: "not here"}}})
+			b.record("OK", string(v))
+			b.git("switch", "-q", "feat/moved")
+			b.check()
+			b.record("OK", `{"findings":[]}`)
+			b.gate([]string{"OPEN_P1:"})
+		})
+	}
 }

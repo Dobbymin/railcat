@@ -54,6 +54,14 @@ func Toplevel(dir string) string {
 	return ""
 }
 
+// sameWorktree also matches two spellings that the file system treats as one.
+func sameWorktree(a, b string) bool {
+	a, b = Toplevel(a), Toplevel(b)
+	one, err := os.Stat(a)
+	two, err2 := os.Stat(b)
+	return a == b || err == nil && err2 == nil && os.SameFile(one, two)
+}
+
 // separate refuses a plan whose writers would see each other's unfinished work.
 func (e *Engine) separate(p *Plan) error {
 	in := p.Integration
@@ -69,16 +77,17 @@ func (e *Engine) separate(p *Plan) error {
 	if Fingerprint(in.Worktree) == "" {
 		return fmt.Errorf("%w: %s is not a Git worktree with a commit", refusal("WORKTREE_MISSING"), in.Worktree)
 	}
-	used := map[string]string{Toplevel(in.Worktree): "the integration"}
+	used := []PlanTask{{ID: "the integration", Worktree: in.Worktree}}
 	for _, t := range p.Tasks {
 		if !writes(t.Role) {
 			continue
 		}
-		top := Toplevel(t.Worktree)
-		if other, ok := used[top]; ok {
-			return fmt.Errorf("%w: %s and %s both use %s", refusal("WORKTREE_SHARED"), t.ID, other, top)
+		for _, u := range used {
+			if sameWorktree(t.Worktree, u.Worktree) {
+				return fmt.Errorf("%w: %s and %s both use %s", refusal("WORKTREE_SHARED"), t.ID, u.ID, t.Worktree)
+			}
 		}
-		used[top] = t.ID
+		used = append(used, t)
 	}
 	return nil
 }
@@ -138,10 +147,9 @@ func (e *Engine) admit(tx *state.Tx, run string, t Task) error {
 	if !writes(t.Role) {
 		return nil
 	}
-	top := Toplevel(t.Worktree)
 	for _, r := range all {
-		if writes(r.role) && Toplevel(r.worktree) == top {
-			return fmt.Errorf("%w: %s/%s is writing in %s", refusal("WORKTREE_BUSY"), r.run, r.task, top)
+		if writes(r.role) && sameWorktree(r.worktree, t.Worktree) {
+			return fmt.Errorf("%w: %s/%s is writing in %s", refusal("WORKTREE_BUSY"), r.run, r.task, r.worktree)
 		}
 	}
 	return nil
@@ -190,7 +198,7 @@ func (e *Engine) integrated(run, task, target string) error {
 	}
 	head := Fingerprint(in.Worktree)
 	if head == "" || strings.Contains(head, "+") {
-		return fmt.Errorf("%w: %s has an unfinished merge or uncommitted files", refusal("INTEGRATION_DIRTY"), in.Worktree)
+		return fmt.Errorf("%w: %s is missing, or has an unfinished merge or uncommitted files", refusal("INTEGRATION_DIRTY"), in.Worktree)
 	}
 	if !ancestor(in.Worktree, target, head) {
 		return fmt.Errorf("%w: merge %s in %s; on a conflict abort the merge and finish this task BLOCKED", refusal("NOT_INTEGRATED"), target, in.Worktree)

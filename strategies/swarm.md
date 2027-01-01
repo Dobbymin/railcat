@@ -36,7 +36,7 @@ In the integration worktree, for each finished task:
 
 ## 4. End
 
-1. Blocked tasks: report the files and the reason. Retry only when the user chooses to: `run resume`, claim the task, merge the integration branch into its worktree, resolve there, check, then section 3.
+1. Blocked tasks: finish the other tasks, report the files and the reason, and stop there. MUST NOT call `run resume` on your own, in any execution mode and even when the conflict looks trivial: the run stays `BLOCKED` until the user, after reading the report, chooses to retry. Then `run resume`, claim the task, merge the integration branch into its worktree, resolve there, check, then section 3.
 2. Have a separate agent check the integration branch as `references/steps/verification.md` says. Checks that pass on each part do not replace it.
 3. Report the integration branch and commit, each task's state, the checks, and what was not verified. Merging into the user's branch, pushing and opening a PR need the user's request.
-4. Remove only the clean worktrees you created, and only for tasks that are done. Keep the integration branch and the blocked ones.
+4. When the run has ended (`DONE` or cancelled), remove only the clean worktrees you created. Release the claims you no longer work on: they count against the limit until they expire. Keep the integration branch and the blocked ones.

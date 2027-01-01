@@ -143,6 +143,9 @@ func TestLostIntegrationAndPlanRefusals(t *testing.T) {
 	plan("WORKTREE_MISSING", `{"worktree":"../none","checks":["test"]}`, "../a", "../b", "worker")
 	plan("WORKTREE_SHARED", good, "../a", "../a/sub", "worker")
 	plan("WORKTREE_SHARED", good, "../a", "../integration", "worker")
+	if _, err := os.Stat(filepath.Join(filepath.Dir(s.dir), "A")); err == nil { // macOS: one folder, two spellings
+		plan("WORKTREE_SHARED", good, "../a", "../A", "worker")
+	}
 	plan("OK", good, "../a", "../b", "worker")
 	heldA, heldB := s.claim("OK", "s", "a"), s.claim("OK", "s", "b")
 	a.commit("a.txt", "a")

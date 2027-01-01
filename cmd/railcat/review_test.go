@@ -199,7 +199,7 @@ func TestMergeGate(t *testing.T) {
 
 func TestFindingsCloseOnlyThroughReview(t *testing.T) {
 	t.Parallel()
-	b := newReviewBox(t, autopilot+"models: {providers: [openai]}\n")
+	b := newReviewBox(t, autopilot+"models: {providers: [openai, anthropic]}\n")
 	b.answer(p1)
 	id := b.cross("OK").Open[0].ID
 	b.check()
@@ -210,6 +210,13 @@ func TestFindingsCloseOnlyThroughReview(t *testing.T) {
 	b.record("OBSERVED_FINDING", close("dismissed", "not real"))
 	b.answer(close("fixed", ""))
 	b.cross("NOT_CHANGED") // the same content cannot have been fixed
+	if sent := b.read("stdin"); !strings.Contains(sent, `"id":1,`) || !strings.Contains(sent, "empty password accepted") {
+		t.Fatal("the next reviewer did not get the open finding: ", sent)
+	}
+	// the author's vendor cannot dismiss what was found in its own work
+	b.answer(close("dismissed", "not real"))
+	b.run("", "SAME_VENDOR", "cross", "--author", "google", "--provider", "anthropic")
+	b.answer(close("fixed", ""))
 	b.gate([]string{"OPEN_P1:"})
 	b.commit("auth/login.go", "package auth\n// fixed\n")
 	b.check()
@@ -243,6 +250,7 @@ func TestCrossReviewFailuresAreBlocked(t *testing.T) {
 		t.Helper()
 		return b.run("", code, append([]string{"cross", "--author", author, "--provider", provider}, more...)...)
 	}
+	other := newReviewBox(t, autopilot+"models: {providers: [anthropic]}\n") // written by openai
 	for _, garbage := range []string{"", "looks good", `{"findings":[]}`, `{"findings":[],"resolutions":[],"verdict":"PASS"}`} {
 		b.answer(garbage)
 		if r := b.cross("OUTPUT_INVALID"); r.Review == nil || r.Review.Result != "BLOCKED" {
@@ -250,8 +258,8 @@ func TestCrossReviewFailuresAreBlocked(t *testing.T) {
 		}
 	}
 	// claude and agy wrap the answer, and an error envelope is not a review
-	b.answer(`{"type":"result","subtype":"success","is_error":true,"structured_output":{"findings":[],"resolutions":[]}}`)
-	from("OUTPUT_INVALID", "openai", "anthropic")
+	other.answer(`{"type":"result","subtype":"success","is_error":true,"structured_output":{"findings":[],"resolutions":[]}}`)
+	other.run("", "OUTPUT_INVALID", "cross", "--author", "openai", "--provider", "anthropic")
 	b.answer(`{"event":"result","result":{"status":"ERROR","structured_output":{"findings":[],"resolutions":[]}}}`)
 	from("OUTPUT_INVALID", "anthropic", "google", "--model", "gemini-x")
 	// agy also serves Claude: that would be no cross check
@@ -267,8 +275,8 @@ func TestCrossReviewFailuresAreBlocked(t *testing.T) {
 	b.cross("CLI_MISSING")
 	b.gate(blocked)
 
-	b.answer(`{"type":"result","subtype":"success","is_error":false,"structured_output":{"findings":[],"resolutions":[]}}`)
-	from("OK", "openai", "anthropic")
+	other.answer(`{"type":"result","subtype":"success","is_error":false,"structured_output":{"findings":[],"resolutions":[]}}`)
+	other.run("", "OK", "cross", "--author", "openai", "--provider", "anthropic")
 	b.answer("{\"event\":\"init\"}\n" + `{"event":"result","result":{"status":"SUCCESS","structured_output":{"findings":[],"resolutions":[]}}}`)
 	from("OK", "anthropic", "google", "--model", "gemini-x")
 
@@ -277,11 +285,14 @@ func TestCrossReviewFailuresAreBlocked(t *testing.T) {
 	b.cross("DIFF_TOO_LARGE")
 	b.git("reset", "-q", "--hard", "HEAD~1")
 	b.write(".env", "TOKEN=x\n")
-	from("SECRET_FILE", "openai", "anthropic")
+	from("SECRET_FILE", "anthropic", "google", "--model", "gemini-x")
 	os.Remove(filepath.Join(b.dir, ".env"))
+	b.write("notes.txt", "-----BEGIN RSA PRIVATE KEY-----\nabc\n")
+	from("SECRET_CONTENT", "anthropic", "google", "--model", "gemini-x")
+	os.Remove(filepath.Join(b.dir, "notes.txt"))
 	// the rules under review cannot approve themselves
 	b.write(".railcat/config.yaml", autopilot+"models: {providers: [openai, anthropic, google]}\nreview: {max_rounds: 99}\n")
-	from("CONFIG_CHANGED", "openai", "anthropic")
+	from("CONFIG_CHANGED", "anthropic", "openai")
 	b.gate([]string{"CONFIG_CHANGED", "UNCOMMITTED_CHANGES", "CHECK_STALE:unit", "NO_INDEPENDENT_REVIEW", "NO_CROSS_VENDOR_REVIEW"})
 	if started := b.read("started"); started != "" {
 		t.Fatal("sent: ", started)
@@ -301,4 +312,37 @@ func TestUnstatedApprovalAndModes(t *testing.T) {
 	b.gate([]string{"USER_APPROVAL_REQUIRED", "NO_CROSS_VENDOR_REVIEW"})
 	b.git("switch", "-q", "--detach")
 	b.run("", "NOT_ELIGIBLE", "gate", "--author", "anthropic", "--require", "unit")
+}
+
+// Deleted and renamed files count for risk, and a role setting is never replaced.
+func TestRiskFollowsDeletionsAndRenames(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, autopilot+"models: {providers: [openai], roles: {reviewer: anthropic/claude-opus}}\n")
+	if r := b.cross("PROVIDER_NOT_ALLOWED"); !strings.Contains(r.Detail, "anthropic/claude-opus") {
+		t.Fatalf("%+v", r)
+	}
+	// an ordinary change needs a separate agent only
+	change := func(command ...string) {
+		t.Helper()
+		b.git("switch", "-q", "main")
+		b.git("switch", "-q", "-C", "feat/y")
+		b.git(command...)
+		b.git("commit", "-q", "-m", "change")
+		b.check()
+		b.record("OK", `{"findings":[]}`)
+	}
+	b.git("switch", "-q", "main")
+	b.commit("plain.go", "package main\n")
+	change("rm", "-q", "plain.go")
+	if r := b.gate(nil); r.Risk != "medium" {
+		t.Fatal(r.Risk)
+	}
+	b.git("switch", "-q", "main")
+	b.git("merge", "-q", "feat/x")
+	for _, command := range [][]string{{"mv", "auth/login.go", "login.go"}, {"rm", "-q", "auth/login.go"}} {
+		change(command...)
+		if r := b.gate([]string{"NO_CROSS_VENDOR_REVIEW"}); r.Risk != "high" {
+			t.Fatal(command, r.Risk)
+		}
+	}
 }

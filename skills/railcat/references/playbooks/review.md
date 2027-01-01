@@ -16,7 +16,7 @@ Preconditions: there is a change to judge. With an empty request, take the curre
    | medium | one, with the angles the change touches |
    | high, critical | one per touched angle, at most three, and one of another vendor |
 
-3. **You do not judge.** Start each reviewer as a new sub-agent with `references/roles/reviewer.md` and `references/playbooks/interrogate.md`. Give it the goal, the criteria, the base commit and the open findings, not your conclusion. This playbook requires that sub-agent, so the user's request covers it. Reading your own change again is not a review. When none can be started, the result is `미실행`.
+3. **You do not judge.** Start each reviewer as a new sub-agent with `references/roles/reviewer.md` and `references/playbooks/interrogate.md`. Give it the goal, the criteria, the base commit and the open findings, not your conclusion. This playbook requires that sub-agent, so the user's request covers it. Reading your own change again is not a review. When none can be started, the result is `미실행`. Do not edit or commit from the moment a reviewer starts until its result is recorded. When the content changed anyway, start a new review.
 4. Another vendor, only for a provider the user approved (`models.providers` in the railcat config, or the user said so in this conversation). Never send code to one otherwise, and never add the approval yourself. A stronger or weaker model of the same vendor is not another vendor. A requested model or tool that is not available is reported, not swapped. Without this review a `high` change is not eligible for automatic merge: say so.
 5. Grade every finding with its location (`file:line`) and evidence (input or sequence, and the wrong result).
 

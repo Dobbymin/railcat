@@ -127,7 +127,7 @@ railcat verify status --require unit,screen   # 모두 충족할 때만 종료 �
 
 증거는 당시 커밋과 미커밋 내용에 묶여 있어 이후 수정하면 무효가 됩니다. `run finish`의 결과 문구는 검사 통과로 세지 않습니다. 로그는 `~/.railcat/state/<uuid>/evidence/`에 비밀값을 가려 저장하며(완전하지 않습니다) 자동 삭제하거나 업로드하지 않습니다. 상태 DB 스키마가 올라가므로 이전 버전 엔진은 같은 DB를 열 수 없습니다.
 
-리뷰와 머지 판정은 `review` 명령으로 남깁니다. `record`는 별도 에이전트가 낸 결과를 "보고됨"으로, `cross`는 엔진이 다른 벤더의 CLI를 읽기 전용으로 직접 실행한 결과를 "관측됨"으로 기록합니다. `cross`는 `models.providers`에 적힌 제공자에게만 코드를 보냅니다. 적혀 있지 않으면 거부합니다. `gate`는 판정만 하고 아무것도 머지하지 않습니다.
+리뷰와 머지 판정은 `review` 명령으로 남깁니다. `record`는 별도 에이전트가 낸 결과를 "보고됨"으로, `cross`는 엔진이 다른 벤더의 CLI를 읽기 전용으로 직접 실행한 결과를 "관측됨"으로 기록합니다. `cross`는 `models.providers`에 적힌 제공자에게만 코드를 보냅니다. 적혀 있지 않으면 거부합니다. `models.roles.reviewer`가 다른 제공자의 모델이면 바꿔 쓰지 않고 거부하니 `--model`로 지정하세요. `gate`는 판정만 하고 아무것도 머지하지 않습니다.
 
 ```bash
 railcat review cross --author anthropic --provider openai

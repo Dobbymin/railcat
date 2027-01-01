@@ -329,7 +329,10 @@ func TestKilledLongRunIsTakenOver(t *testing.T) {
 	s.cli("STALE_LEASE", "run finish "+holder("l1", first.Lease)+" --status DONE")
 	// Checked outside: it happened. The record is recovered, not re-run.
 	s.cli("OK", "run resolve "+holder("l1", rec.Lease)+" --op op-1 --state DONE --external-id abc123")
-	end := s.cli("OK", "run finish "+holder("l1", rec.Lease)+" --status DONE --result recovered")
+	end := s.cli("OK", "run finish "+holder("l1", rec.Lease)+" --status DONE --result recovered --used calls=2")
+	if remaining(t, end, "run") != 7 { // the use settles the 3 the dead owner reserved
+		t.Fatal(end.Budget)
+	}
 	if task(t, end, "merge").Status != "DONE" || end.Actions[0].ExternalID != "abc123" || !slices.Contains(end.Runnable, "next") {
 		t.Fatal(end.Tasks, end.Actions)
 	}

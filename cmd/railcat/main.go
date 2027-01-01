@@ -67,6 +67,8 @@ func run(args []string, in io.Reader, out io.Writer) int {
 		result = policy.Result{Status: "OK", Code: version}
 	case configErr != nil:
 		result.Code = "INVALID_CONFIG"
+	case len(args) > 0 && (args[0] == "run" || args[0] == "model"):
+		return execute(args, settings, machine, in, out)
 	case slices.Equal(args, []string{"config"}):
 		if json.NewEncoder(out).Encode(settings) != nil {
 			return 1

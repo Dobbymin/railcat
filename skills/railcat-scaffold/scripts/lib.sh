@@ -9,6 +9,41 @@ require_empty_target() { # <dir>
   fi
 }
 
+# Stop before anything is written when the scaffold would overwrite a convention file of the user,
+# or write through a symlink into a file outside the project. A CLAUDE.md link to an existing file is never written.
+require_own_files() { # <dir> [<docs/conventions file name>...]
+  local dir=$1 name
+  shift
+  for name in AGENTS.md .gitignore CLAUDE.md ${1:+docs docs/conventions}; do
+    if [ -L "$dir/$name" ] && ! { [ "$name" = CLAUDE.md ] && [ -f "$dir/$name" ]; }; then
+      echo "$name is a symlink that would be written through: replace it first" >&2; exit 1
+    fi
+  done
+  for name in "$@"; do
+    if [ -e "$dir/docs/conventions/$name" ] || [ -L "$dir/docs/conventions/$name" ]; then
+      echo "docs/conventions/$name already exists: move it first" >&2; exit 1
+    fi
+  done
+}
+
+# Copies what an official generator made. Files the target already has win:
+# AGENTS.md and .gitignore get the generated lines appended, any other root file stays as it is.
+copy_generated() { # <generated-dir> <target>
+  local name
+  for name in AGENTS.md .gitignore; do
+    if [ -f "$2/$name" ] && [ -f "$1/$name" ]; then { echo; cat "$1/$name"; } >> "$2/$name"; fi
+  done
+  for name in AGENTS.md .gitignore CLAUDE.md README.md LICENSE; do
+    if [ -e "$2/$name" ] || [ -L "$2/$name" ]; then rm -f "$1/$name"; fi
+  done
+  cp -R "$1/." "$2/"
+}
+
+# Formats the generated project, not the files the user may have brought.
+format_generated() {
+  bunx --no-install prettier --write . '!docs/**' '!.github/**' '!.railcat/**' '!*.md' >/dev/null
+}
+
 # Project name from the directory name: lowercase, other characters become "-".
 project_name() { # <dir>
   basename "$1" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9-\n' '-'

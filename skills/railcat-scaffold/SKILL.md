@@ -7,7 +7,7 @@ description: Scaffold a new railcat project — frontend (React + Vite or Next.j
 
 Frontend (sections 2–7), backend (section 8), Turborepo monorepo with both (section 9), axum backend ([references/axum.md](references/axum.md); read it only when `backend.stack` is `axum`), Tauri desktop app ([references/tauri.md](references/tauri.md)), Rust desktop app with GPUI ([references/gpui.md](references/gpui.md)), Rust workspace base ([references/rust.md](references/rust.md); read it only when the user asks for Rust without an app). Frontend: official CLI first (`shadcn init` creates the Vite/Next app with Tailwind v4 and shadcn/ui), then the railcat overlay from `templates/frontend/` (relative to this SKILL.md) via `scripts/scaffold-frontend.sh`.
 
-Every scaffold, Tier 2 included, runs section 10 before its commit.
+Every path, Tier 2 included, ends with section 10: a scaffold is finished only when the project was built and really run.
 
 ## Output language
 
@@ -15,7 +15,8 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 
 ## 1. Preconditions
 
-1. The repo MUST be empty except `.git`, `.github`, `.railcat`, `docs`, `README.md`, `LICENSE`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`. Otherwise stop: scaffolding runs only on a new repo. Existing projects get docs, GitHub flow, and agent rules only; to move an existing server to Rust, use the `railcat-migrate` skill.
+0. This skill is the optional `scaffold` pack. When `packs.scaffold` is `false` in `.railcat/config.yaml`, or in `.railcat/local.yaml` which wins over it, stop and ask whether to turn it on; MUST NOT scaffold or change the value without a yes. A missing value does not block.
+1. The repo MUST be empty except `.git`, `.github`, `.railcat`, `docs`, `README.md`, `LICENSE`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`. Otherwise stop: scaffolding runs only on a new repo. Existing projects get docs, GitHub flow, and agent rules only; to move an existing server to Rust, use the `railcat-migrate` skill. The scripts also stop when a `docs/conventions/` file they write already exists, or a file they would write through is a symlink: ask before moving it.
 2. Work through the railcat GitHub flow (`railcat-github` skill): create an issue `[scaffold] FE 프로젝트 생성` or `[scaffold] BE 프로젝트 생성` (type `chore`, ask first), branch, scaffold, commit, PR. MUST NOT scaffold on the default branch.
 3. `bun` (`bun -v`) and Node.js (`node -v`) MUST be available. bun is only the package manager; apps run on Node. If bun is missing, point the user to https://bun.sh/docs/installation and stop. A standalone axum backend (no frontend) and a `gpui` desktop app need neither.
 4. Run scripts with `bun run <script>`. `bun test` and `bun build` are bun built-ins, not the package scripts.
@@ -93,7 +94,7 @@ MUST NOT change global git config.
 1. In `.github/workflows/ci.yml`, add `e2e` to the matrix `task` list (template already installs Chromium when `task == 'e2e'`).
 2. Add `e2e` to `github.requiredChecks` in `.railcat/config.yaml`.
 3. If branch protection exists, offer to add `e2e` as a required check (same `gh api` command as `railcat-github` section 1, with every required check listed). Run only on yes.
-4. Section 10, then commit with `chore: FE 프로젝트 생성 (#N)` and continue with `/railcat:pr`.
+4. Finish with section 10. Commit message: `chore: FE 프로젝트 생성 (#N)`.
 
 ## 6. Design
 
@@ -109,13 +110,16 @@ UI quality filter (all values): recommend antislop in During mode — `npx antis
 
 A `DESIGN.md` already at the repo root: see "Design file location" in [references/verify.md](references/verify.md).
 
-## 7. Tier 2 (best-effort)
+## 7. Tier 2 (adaptive, best-effort)
 
-For choices outside Tier 1:
-1. Run the official CLI for the choice (e.g. `bun create vite@latest . --template react-ts`, `bunx create-next-app@latest .`, `npm create vite@latest`) without shadcn.
-2. Apply only the common layer: copy `templates/frontend/agents/` rules (`AGENTS.md` append, `docs/conventions/`), `lefthook.yml`, `.env.example`, `.gitignore` entries.
-3. `conventional` structure: `src/{routes,pages,components,hooks,apis,libs,utils,providers}`; skip `oxlint.boundaries.js`.
-4. Tell the user which railcat checks are missing compared with Tier 1.
+For choices outside Tier 1, frontend or backend:
+1. Find the stack's official generator and read its current docs or `--help` before using it; flags and defaults change. No official generator → follow the official getting-started guide. Check that its required runtime version is installed. Missing → tell the user what to install and stop.
+2. Generate into a new temp dir, never into the repo: `.` as a target can overwrite or refuse the files that are already there. Leave out the generator's `.git` and dependency folders when copying. Files the repo already has win: append the generated lines to `AGENTS.md` and `.gitignore`, and keep every other existing file.
+3. Apply only the common layer: `AGENTS.md` rules and `docs/conventions/` adapted to the stack (frontend: from `templates/frontend/agents/`), `lefthook.yml` with the stack's own lint and format commands, `.env.example`, `.gitignore` entries. Without shadcn.
+4. `conventional` frontend structure: `src/{routes,pages,components,hooks,apis,libs,utils,providers}`; skip `oxlint.boundaries.js`.
+5. Run the stack's own lint, test and build commands. The build MUST pass: on a version conflict, use the versions the official docs pair together, never a skipped check.
+6. Finish with section 10. Commit message as in section 5 or 8.
+7. Tell the user which railcat checks are missing compared with Tier 1.
 
 ## 8. Backend (NestJS, Tier 1)
 
@@ -135,11 +139,11 @@ Then:
 1. Handle the git hook warning as in section 3.
 2. Verify: `bun run lint && bun run typecheck && bun run test && bun run build && bun run e2e`. Unit and e2e tests need no database (`PrismaService` is mocked; Vitest sets a dummy `DATABASE_URL`).
 3. Boundary check: create `src/common/__boundary-check.ts` importing `../modules/health/health.service.js`, run `bun run lint`, confirm `no-restricted-imports` fails, delete it.
-4. Optional live check (ask first; needs Docker): `docker run -d --name app-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17`, copy `.env.example` to `.env.local`, `bun run build && bun run start:prod`, `curl localhost:3000/api/health` → `{"status":"UP"}`.
+4. The mocked checks above do not start the server: section 10 does, with a real database.
 5. CI: add `e2e` to the matrix and `github.requiredChecks` (section 5). The template skips Playwright install when `playwright.config.ts` is absent.
-6. Section 10, then commit `chore: BE 프로젝트 생성 (#N)` and continue with `/railcat:pr`.
+6. Finish with section 10. Commit message: `chore: BE 프로젝트 생성 (#N)`.
 
-Tier 2 backends (best-effort): run the official generator (`nest new` + `@nestjs/platform-fastify`, `uv init` for FastAPI, `django-admin startproject`, Spring Initializr), add `lefthook.yml`, `.env.example`, `AGENTS.md` rules adapted to the stack, and tell the user which railcat checks are missing.
+Tier 2 backends: follow section 7 with the official generator (`nest new` + `@nestjs/platform-fastify`, `uv init` for FastAPI, `django-admin startproject`, Spring Initializr).
 
 ## 9. Monorepo (Turborepo, Tier 1)
 
@@ -158,10 +162,28 @@ Then:
 1. Handle the git hook warning as in section 3.
 2. Verify at the root: `bun run lint && bun run typecheck && bun run test && bun run build && bun run e2e`.
 3. CI as in section 5 (`e2e` in matrix and `requiredChecks`). The template runs `bun run --if-present e2e:install`, which the root forwards to the frontend.
-4. Section 10, then commit `chore: 모노레포 생성 (#N)` and continue with `/railcat:pr`.
+4. Finish with section 10. Commit message: `chore: 모노레포 생성 (#N)`.
 
 Tier 2 layouts: `bun-workspace` = the same without turbo (root scripts become `bun run --filter '*' <task>`); `nx` and separate repos: tell the user they are best-effort and run the single-app scripts per app.
 
-## 10. Verify skill and guide files
+## 10. Build, run and record
 
-After the checks pass and before the commit, follow the `railcat` skill's `references/verify.md` with the tables in [references/verify.md](references/verify.md): create `.claude/skills/verify/SKILL.md`, add the guide table to the root `AGENTS.md`, and run the new skill once. The same steps cover existing repos.
+Mocked tests, a passing build, or a process that only starts do not show that the project works. For every path, in this order:
+
+1. The checks of the chosen path passed, the build included.
+2. Follow the `railcat` skill's `references/verify.md` with the tables in [references/verify.md](references/verify.md): create `.claude/skills/verify/` and add the guide table to the root `AGENTS.md`.
+3. Commit on the issue branch. The run accepts only committed files.
+4. Run the new skill once. Ask before starting Docker or downloading an image. Look at each part that was generated:
+   - Frontend: the home page in a browser, without console errors.
+   - Server: `GET /api/health` → 200 `{"status":"UP"}` with a real database; `DOWN` is a failure. Tier 2: one real request to the generated app.
+   - Desktop: the real window.
+   - Rust base alone: it has no app. Record it with `verify.sh skip "실행할 앱 없음"`.
+5. Report, and put the same lines in the PR body:
+
+   ```
+   생성 경로: <스택과 구조, Tier 1 | Tier 2>
+   빌드: <명령 → 결과>
+   실행: 통과 | 실패 | 미실행 | 해당 없음 (<본 것 또는 이유>)
+   미확인: <확인하지 못한 것>
+   ```
+6. `실패` → fix, commit, run again. A part that could not run is `미실행`, never `통과`: say that the scaffold is not finished and what is needed, and do not merge. Otherwise continue with `/railcat:pr`.

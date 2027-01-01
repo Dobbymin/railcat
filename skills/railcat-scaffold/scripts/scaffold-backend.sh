@@ -9,14 +9,14 @@ mono=${RAILCAT_MONOREPO:-}
 T="$(cd "$(dirname "$0")/../templates" && pwd)"
 mkdir -p "$target"; target="$(cd "$target" && pwd)"
 require_empty_target "$target"
+require_own_files "$target" nestjs.md
 
 # 1. official CLI into a temp dir (ESM + Vitest defaults), copy without .git / node_modules
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 (cd "$tmp" && bunx @nestjs/cli@latest new app --package-manager bun --skip-git --skip-install \
   --no-observe --skip-skills --no-interactive)
 rm -rf "$tmp/app/node_modules"
-[ -f "$target/README.md" ] && rm -f "$tmp/app/README.md"
-cp -R "$tmp/app/." "$target/"
+copy_generated "$tmp/app" "$target"
 cd "$target"
 
 # 2. replace the sample app with the railcat structure; .oxlintrc.json → oxlint.config.ts (boundaries)
@@ -46,6 +46,6 @@ printf 'node_modules/\ndist/\ncoverage/\n.env\n.env.local\nsrc/core/database/gen
 
 [ -z "$mono" ] && bun install
 bunx --no-install prisma generate  # postinstall is skipped when install is a no-op
-bunx --no-install prettier --write . >/dev/null
+format_generated
 [ -z "$mono" ] && install_git_hook
 echo "scaffold-backend: nest done in $target"

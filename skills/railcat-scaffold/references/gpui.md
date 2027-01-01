@@ -47,10 +47,10 @@ Then write `docs/DESIGN.md` (SKILL.md section 6) and map it to the theme.
 
 1. `(for t in lint typecheck test build; do bash scripts/rust.sh "$t" || exit 1; done)`
 2. Boundary check: `cargo add gpui-kit@=<version in Cargo.toml> -p app-core`, run `bash scripts/rust.sh lint`, confirm it fails with `crates/core must not depend on`, then restore `crates/core/Cargo.toml` and `Cargo.lock`.
-3. `cargo run -p desktop`: a window shows `Health` and an `UP` tag. With `axum` it shows `Server health` and `DOWN` until the server runs: follow the live check in [axum.md](axum.md), and the tag turns `UP`.
+3. `cargo run -p desktop`: a window shows `Health` and an `UP` tag. With `axum` it shows `Server health` and `DOWN` until the server runs: run the server as in [axum.md](axum.md) step 3, and the tag turns `UP`.
 4. MUST NOT weaken lints to pass.
 
-Then run SKILL.md section 10 and commit `chore: 데스크톱 앱 생성 (#N)`, including `Cargo.lock`, and continue with `/railcat:pr`.
+Finish with SKILL.md section 10. Commit message: `chore: 데스크톱 앱 생성 (#N)`, including `Cargo.lock`.
 
 ## Theme
 

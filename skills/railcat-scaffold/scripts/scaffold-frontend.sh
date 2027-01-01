@@ -12,14 +12,13 @@ case $structure in four-layer|fsd) ;; *) echo "structure must be four-layer|fsd"
 T="$(cd "$(dirname "$0")/../templates/frontend" && pwd)"
 mkdir -p "$target"; target="$(cd "$target" && pwd)"
 require_empty_target "$target"
+require_own_files "$target" $(ls "$T/agents/docs/conventions")
 
 # 1. official CLI into a temp dir, then copy without its .git / node_modules
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 (cd "$tmp" && CI=1 bunx shadcn@latest init -t "$stack" -n app -b radix -p nova --no-monorepo -y)
 rm -rf "$tmp/app/.git" "$tmp/app/node_modules"
-[ -f "$target/README.md" ] && rm -f "$tmp/app/README.md"
-if [ -f "$target/.gitignore" ]; then cat "$tmp/app/.gitignore" >> "$target/.gitignore"; rm "$tmp/app/.gitignore"; fi
-cp -R "$tmp/app/." "$target/"
+copy_generated "$tmp/app" "$target"
 cd "$target"
 [ -n "$mono" ] && rm -f bun.lock
 
@@ -77,6 +76,6 @@ if [ "$stack" = vite ]; then npm pkg set scripts.typecheck="tsc -b"; else npm pk
 printf '\n# railcat\n.env.local\nplaywright-report/\ntest-results/\n' >> .gitignore
 
 [ -z "$mono" ] && bun install
-bunx --no-install prettier --write . >/dev/null
+format_generated
 [ -z "$mono" ] && install_git_hook
 echo "scaffold-frontend: $stack $structure done in $target"

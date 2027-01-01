@@ -255,7 +255,7 @@ GitHub에는 에픽(`[E-01]`)과 태스크(`[T-001]`) 이슈가 생깁니다.
 | `/railcat:prd [수준] [바꿀 내용]` | "PRD 써줘" | `docs/prd.md`, `docs/PRODUCT.md`, `docs/SECURITY.md` 작성 |
 | `/railcat:mvp` | "MVP 범위 잡아줘" | `docs/mvp.md` 작성 |
 | `/railcat:issues` | "MVP로 이슈 만들어줘" | MVP 기준 부모-자식 GitHub 이슈 생성 |
-| `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | 앱 뼈대, lint, 테스트, `verify` 스킬 생성 |
+| `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | 앱 뼈대, lint, 테스트, `verify` 스킬 생성 후 빌드와 실행 확인 |
 | `/railcat:migrate [대상]` | "이 서버 Rust로 전환해줘", "DB 이전해줘" | 서버, DB, 인프라를 원본과 비교하며 이전. Node/TS 서버는 axum 전용 가이드 사용 |
 | `/railcat:work #N` | "#N 작업 시작해줘" | 브랜치 생성, 구현, diff 검토, 커밋 |
 | `/railcat:work all` | "모든 이슈 병렬로 진행해줘" | 열린 이슈를 병렬로 구현하고 머지 |
@@ -295,6 +295,8 @@ GitHub에는 에픽(`[E-01]`)과 태스크(`[T-001]`) 이슈가 생깁니다.
 | 프론트엔드 + 백엔드 | Turborepo 모노레포. 타입은 NestJS면 `packages/shared`로 공유하고, axum이면 OpenAPI에서 생성 |
 | 데스크톱 앱 | Tauri v2 또는 GPUI(Rust). 둘 다 axum 서버를 함께 만들 수 있음 |
 | 서버 전환 | NestJS 등 Node/TS + PostgreSQL 서버를 axum + sqlx로 전환. [rust-anything](https://github.com/erkamyaman/rust-anything)으로 기록한 원본의 응답, DB 상태와 비교 |
+
+표에 없는 스택은 공식 생성 도구로 만들고 공통 규칙만 더합니다. 어떤 스택이든 빌드하고 실제로 실행한 결과를 PR에 남기며, 실행하지 못하면 `미실행`으로 적고 완료로 보지 않습니다. 레포에 있던 `AGENTS.md`, `CLAUDE.md`, `README.md`, `.gitignore`는 덮어쓰지 않습니다. 이 기능을 끄려면 `.railcat/config.yaml`에 `packs: { scaffold: false }`를 적습니다.
 
 배포 방식은 두 가지입니다.
 
@@ -372,7 +374,7 @@ npm run test:local -- --list            # 스캐폴드 조합 목록 (NestJS, ax
 npm run test:local -- --only axum,gpui  # 생략하면 전체 실행
 ```
 
-스캐폴드를 바꿨다면 `test:local`로 프로젝트를 실제로 만들고 빌드해 봅니다. GitHub 저장소와 서버는 쓰지 않지만 패키지는 내려받습니다.
+스캐폴드를 바꿨다면 `test:local`로 프로젝트를 실제로 만들고 빌드하고 실행해 봅니다. GitHub 저장소와 배포 서버는 쓰지 않지만 패키지와 Playwright 브라우저는 내려받습니다. 서버가 있는 조합은 비어 있는 임시 PostgreSQL 주소를 `E2E_DATABASE_URL`로 넘겨야 합니다. 데스크톱 창은 자동으로 확인하지 않으므로 출력된 실행 파일을 직접 열어 봅니다.
 
 ## License
 

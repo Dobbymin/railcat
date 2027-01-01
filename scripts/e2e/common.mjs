@@ -47,7 +47,8 @@ export function runJsChecks(workDir, exec = run) {
 
 /** An import from shared into the page layer MUST fail oxlint. */
 export function assertFrontendBoundary(workDir, fe) {
-  const frontend = path.join(workDir, "apps", "frontend");
+  const app = path.join(workDir, "apps", "frontend");
+  const frontend = fs.existsSync(app) ? app : workDir; // a single-app repo has no apps/
   const file = path.join(frontend, "src", "shared", "lib", "__boundary-check.ts");
   fs.writeFileSync(file, `export { HomePage } from "@/${fe === "next" ? "views" : "pages"}/home";\n`);
   const res = runRaw("bun", ["run", "lint"], { cwd: frontend });

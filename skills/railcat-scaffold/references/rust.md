@@ -24,6 +24,7 @@ There is no Node, so lefthook is a system binary. On `WARN: lefthook not found`,
 1. `(for t in lint typecheck test build; do bash scripts/rust.sh "$t" || exit 1; done)`
 2. Boundary check: `cargo add axum -p app-core`, run `bash scripts/rust.sh lint`, confirm it fails with `crates/core must not depend on`, then restore `crates/core/Cargo.toml` and `Cargo.lock`.
 3. MUST NOT weaken lints to pass.
+4. Finish with SKILL.md section 10.
 
 ## CI
 

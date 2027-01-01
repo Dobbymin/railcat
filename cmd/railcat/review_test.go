@@ -807,4 +807,20 @@ func TestUndoneFixIsNotAccepted(t *testing.T) {
 	b.git("reset", "-q", "--hard", "HEAD~1")
 	b.check()
 	b.gate([]string{"OPEN_P1:"})
+
+	// closed on a commit before the code, then forward to one that passed earlier
+	b.git("switch", "-q", "-c", "feat/d", "main")
+	b.commit("before.go", "package src\n")
+	b.commit("e.go", "package src // bug\n")
+	look()
+	b.commit("f.go", "package src\n")
+	id = b.record("OK", p1).Open[0].ID
+	v, _ = json.Marshal(review.Input{Findings: []review.Finding{}, Resolutions: []review.Resolution{{ID: id, Action: "fixed"}}})
+	b.git("reset", "-q", "--hard", "HEAD~2")
+	b.record("OK", string(v))
+	b.git("reset", "-q", "--hard", "feat/d@{1}")
+	b.git("reset", "-q", "--hard", "HEAD~1")
+	b.check()
+	b.gate([]string{"REVIEW_OUTDATED"})
+	look() // a new review of it decides
 }

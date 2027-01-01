@@ -218,6 +218,7 @@ type history struct {
 	reviews []state.Review
 	byID    map[int64]state.Review // every review
 	open    []state.Finding
+	last    int64 // the newest review with a blocking finding that applies, closed or not
 }
 
 func (e *Engine) load(tx *state.Tx, s scope) (h history, err error) {
@@ -250,7 +251,13 @@ func (e *Engine) load(tx *state.Tx, s scope) (h history, err error) {
 			return c.Finding == f.ID && by.Branch == s.branch && (by.Version == s.version || s.commits[by.Version]) &&
 				(c.Action != "fixed" || !e.same(found.Version, s.version)) // a fix that was undone
 		})
-		if closed || !s.direct(found) && !overlap(found.Paths, s.paths) {
+		if !s.direct(found) && !overlap(found.Paths, s.paths) {
+			continue
+		}
+		if blocks(f) {
+			h.last = max(h.last, f.Review)
+		}
+		if closed {
 			continue
 		}
 		h.open = append(h.open, f)

@@ -430,13 +430,15 @@ func TestFindingsOfOtherBranches(t *testing.T) {
 	b.gate([]string{"NO_CROSS_VENDOR_REVIEW"})
 	b.git("switch", "-q", "feat/x")
 	b.open("OPEN_P1:")
-	// closed where it was found, it does not come back after a squash merge
+	// closed where it was found and merged, a later branch still decides once
 	b.commit("auth/login.go", "package auth\n// fixed\n")
 	resolve("fixed")
 	b.git("switch", "-q", "main")
 	b.git("merge", "-q", "--squash", "feat/x")
 	b.git("commit", "-q", "-m", "squashed")
 	branch("feat/later")
+	b.open("OPEN_P1:")
+	resolve("dismissed")
 	b.open()
 }
 
@@ -520,9 +522,8 @@ func TestReportedPassDoesNotMerge(t *testing.T) {
 	b.gate(nil)
 }
 
-// A finding closed on its own branch does not come back after the merge. One
-// closed where the work moved to does, once per branch: nothing proves that the
-// branch which closed it had that work.
+// After a merge, a branch that changes the same file sees a closed finding again
+// and closes it once in its own review, wherever it was closed before.
 func TestClosedFindingAfterAMerge(t *testing.T) {
 	t.Parallel()
 	for name, move := range map[string]func(reviewBox){
@@ -553,10 +554,6 @@ func TestClosedFindingAfterAMerge(t *testing.T) {
 			b.git("commit", "-q", "-m", "squashed")
 			b.git("switch", "-q", "-c", "feat/later")
 			b.commit("auth/login.go", "package auth\n// later\n")
-			if name == "not moved" {
-				b.open()
-				return
-			}
 			b.open("OPEN_P1:")
 			b.record("OK", string(v))
 			b.open()
@@ -718,9 +715,13 @@ func TestFixDoesNotClearACopy(t *testing.T) {
 	id := b.record("OK", p1).Open[0].ID
 	b.git("switch", "-q", "main")
 	b.commit("other.go", "package src\n")
-	for _, name := range []string{"feat/copy", "feat/late"} {
+	for _, name := range []string{"feat/copy", "feat/late", "feat/edited"} {
 		b.git("switch", "-q", "-c", name, "main")
 		b.git("checkout", "-q", "feat/a", "--", "form.go")
+		if name == "feat/edited" {
+			b.write("form.go", "package src // bug, and a word\n")
+			b.git("add", "-A")
+		}
 		b.git("commit", "-q", "-m", "copy")
 	}
 	b.git("switch", "-q", "feat/a")
@@ -735,7 +736,7 @@ func TestFixDoesNotClearACopy(t *testing.T) {
 	b.git("switch", "-q", "main")
 	b.git("merge", "-q", "--squash", "feat/a")
 	b.git("commit", "-q", "-m", "squashed")
-	for _, name := range []string{"feat/copy", "feat/late"} { // the second has no review yet
+	for _, name := range []string{"feat/copy", "feat/late", "feat/edited"} { // only the first has a review
 		b.git("switch", "-q", name)
 		b.git("rebase", "-q", "-X", "theirs", "main")
 		look("OPEN_P1:")
@@ -743,5 +744,7 @@ func TestFixDoesNotClearACopy(t *testing.T) {
 	b.git("switch", "-q", "main")
 	b.git("switch", "-q", "-c", "feat/next")
 	b.commit("form.go", "package src // next\n")
-	look()
+	look("OPEN_P1:")
+	b.record("OK", string(v))
+	b.gate(nil)
 }

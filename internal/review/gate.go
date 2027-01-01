@@ -123,10 +123,8 @@ func (e *Engine) Gate(t Target, require []string, author, base, declared string)
 	}
 
 	var h history
-	if s.paths, err = e.contents(paths); err != nil { // a wider --base also widens which findings apply
-		return stop(err)
-	}
-	if err := e.Store.Update(func(tx *state.Tx) (err error) { h, err = e.load(tx, s); return }); err != nil {
+	s.paths = paths // a wider --base also widens which findings apply
+	if err := e.Store.Update(func(tx *state.Tx) (err error) { h, err = load(tx, s); return }); err != nil {
 		return stop(err)
 	}
 	authors := []string{author}

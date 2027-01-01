@@ -1,0 +1,304 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Dobbymin/railcat/internal/review"
+)
+
+const autopilot = "schema_version: 2\nexecution: {mode: autopilot}\n"
+
+// reviewBox is a sandbox on a branch with a high risk change. Its PATH holds only
+// git, cat, sleep and the fake vendor CLIs, so no real one can ever start.
+type reviewBox struct {
+	sandbox
+	fake string
+}
+
+func newReviewBox(t *testing.T, config string) reviewBox {
+	t.Helper()
+	s := newSandbox(t, config)
+	fake := t.TempDir()
+	for _, tool := range []string{"git", "cat", "sleep", "true", "false"} {
+		path, err := exec.LookPath(tool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(path, filepath.Join(fake, tool)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.env = append(slices.DeleteFunc(s.env, func(v string) bool { return strings.HasPrefix(v, "PATH=") }), "PATH="+fake, "FAKE="+fake)
+	b := reviewBox{s, fake}
+	// each writes its answer the way that vendor's CLI does
+	b.cli("claude", `cat "$FAKE/answer"`)
+	b.cli("codex", `while [ $# -gt 0 ]; do [ "$1" = --output-last-message ] && out=$2; shift; done; cat "$FAKE/answer" > "$out"`)
+	b.cli("agy", `cat "$FAKE/answer"`)
+	b.answer(`{"findings":[],"resolutions":[]}`)
+	s.git("switch", "-q", "-c", "feat/x")
+	if err := os.Mkdir(filepath.Join(s.dir, "auth"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	b.commit("auth/login.go", "package auth\n")
+	return b
+}
+
+func (b reviewBox) cli(name, body string) {
+	b.t.Helper()
+	script := "#!/bin/sh\necho " + name + " >> \"$FAKE/started\"\nprintf '%s\\n' \"$@\" > \"$FAKE/args\"\ncat > \"$FAKE/stdin\"\n" + body + "\n"
+	if err := os.WriteFile(filepath.Join(b.fake, name), []byte(script), 0700); err != nil {
+		b.t.Fatal(err)
+	}
+}
+
+func (b reviewBox) answer(content string) {
+	b.t.Helper()
+	if err := os.WriteFile(filepath.Join(b.fake, "answer"), []byte(content), 0600); err != nil {
+		b.t.Fatal(err)
+	}
+}
+
+func (b reviewBox) read(name string) string {
+	content, _ := os.ReadFile(filepath.Join(b.fake, name))
+	return string(content)
+}
+
+func (b reviewBox) commit(name, content string) {
+	b.t.Helper()
+	b.write(name, content)
+	b.git("add", "-A")
+	b.git("commit", "-q", "-m", name)
+}
+
+// run checks the reason code. Only "OK" and "ELIGIBLE" may exit 0.
+func (b reviewBox) run(stdin, code string, args ...string) review.Response {
+	b.t.Helper()
+	cmd := b.command(append([]string{"review", args[0], "--json"}, args[1:]...)...)
+	cmd.Stdin = strings.NewReader(stdin)
+	out, _ := cmd.Output()
+	var r review.Response
+	if err := json.Unmarshal(out, &r); err != nil {
+		b.t.Fatal(err, args, string(out))
+	}
+	ok := code == "OK" || code == "ELIGIBLE" || code == "LISTED"
+	if r.Code != code || (cmd.ProcessState.ExitCode() == 0) != ok {
+		b.t.Fatalf("%v: got %s exit %d, want %s (%+v)", args, r.Code, cmd.ProcessState.ExitCode(), code, r)
+	}
+	return r
+}
+
+func (b reviewBox) check() {
+	b.t.Helper()
+	b.want("OK", "run", "--check", "unit", "--", "true")
+}
+
+func (b reviewBox) cross(code string, more ...string) review.Response {
+	b.t.Helper()
+	return b.run("", code, append([]string{"cross", "--author", "anthropic", "--provider", "openai"}, more...)...)
+}
+
+func (b reviewBox) record(code, input string) review.Response {
+	b.t.Helper()
+	return b.run(input, code, "record", "--author", "anthropic", "--reviewer", "anthropic")
+}
+
+// gate wants exactly these reasons, each matched by its prefix.
+func (b reviewBox) gate(reasons []string, more ...string) review.Response {
+	b.t.Helper()
+	code := "ELIGIBLE"
+	if len(reasons) > 0 {
+		code = "NOT_ELIGIBLE"
+	}
+	r := b.run("", code, append([]string{"gate", "--author", "anthropic", "--require", "unit"}, more...)...)
+	ok := len(r.Reasons) == len(reasons)
+	for _, want := range reasons {
+		ok = ok && slices.ContainsFunc(r.Reasons, func(got string) bool { return strings.HasPrefix(got, want) })
+	}
+	if !ok {
+		b.t.Fatalf("reasons %v, want %v", r.Reasons, reasons)
+	}
+	return r
+}
+
+const p1 = `{"findings":[{"grade":"P1","location":"auth/login.go:1","summary":"empty password accepted","evidence":"login(\"\") returns ok","violates_contract":false}],"resolutions":[]}`
+
+// T07: a missing cross check, a skipped check and an open P1 never pass, and
+// neither does evidence about older content.
+func TestMergeGate(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, autopilot+"models: {providers: [openai]}\n")
+
+	// nothing yet
+	b.gate([]string{"CHECK_MISSING:unit", "NO_INDEPENDENT_REVIEW", "NO_CROSS_VENDOR_REVIEW"})
+	b.run("", "NOT_ELIGIBLE", "gate", "--author", "anthropic")
+	b.run("", "NOT_ELIGIBLE", "gate", "--author", "anthropic", "--require", "")
+
+	// a separate agent of the same vendor is not enough for a high risk change
+	b.check()
+	b.record("OK", `{"findings":[]}`)
+	if r := b.gate([]string{"NO_CROSS_VENDOR_REVIEW"}); r.Risk != "high" {
+		t.Fatal(r.Risk)
+	}
+	b.run("", "SAME_VENDOR", "cross", "--author", "anthropic", "--provider", "anthropic", "--model", "claude-other")
+	b.run("", "PROVIDER_NOT_APPROVED", "cross", "--author", "anthropic", "--provider", "google", "--model", "gemini-x")
+	if started := b.read("started"); started != "" {
+		t.Fatal("started without approval: ", started)
+	}
+
+	// the fully satisfied case, so that the test can fail the other way too
+	r := b.cross("OK")
+	if r.Review.Source != "observed" || r.Review.Result != "PASS" {
+		t.Fatalf("%+v", r.Review)
+	}
+	args := b.read("args")
+	if !strings.Contains(args, "--sandbox\nread-only\n") || !strings.Contains(args, "--disable\nshell_tool\n") || strings.Contains(args, "dangerously") {
+		t.Fatal(args)
+	}
+	if !strings.Contains(b.read("stdin"), "+package auth") {
+		t.Fatal(b.read("stdin"))
+	}
+	b.gate(nil)
+	b.gate(nil, "--risk", "low") // a lower claim changes nothing
+	b.gate([]string{"DIRECT_APPROVAL_REQUIRED"}, "--risk", "critical")
+	b.gate(nil, "--base", "HEAD") // cannot narrow what is judged
+
+	b.want("OK", "record", "--check", "unit", "--result", "SKIPPED", "--reason", "no time")
+	// an observed pass cannot be replaced by a claim, but a skip holds the gate
+	b.gate([]string{"CHECK_SKIPPED:unit"})
+	b.check()
+
+	// new content: earlier evidence and reviews do not carry over
+	b.write("auth/login.go", "package auth\n// edit\n")
+	b.gate([]string{"UNCOMMITTED_CHANGES", "CHECK_STALE:unit", "NO_INDEPENDENT_REVIEW", "NO_CROSS_VENDOR_REVIEW"})
+	b.commit("auth/login.go", "package auth\n// edit\n")
+	b.gate([]string{"CHECK_STALE:unit", "NO_INDEPENDENT_REVIEW", "NO_CROSS_VENDOR_REVIEW"})
+	b.check()
+
+	// an open P1 blocks, and does not vanish with a later review or commit
+	b.answer(p1)
+	found := b.cross("OK")
+	if found.Review.Result != "CHANGES_REQUESTED" || len(found.Open) != 1 {
+		t.Fatalf("%+v", found)
+	}
+	b.gate([]string{"OPEN_P1:"})
+	b.answer(`{"findings":[],"resolutions":[]}`)
+	b.cross("OK")
+	b.commit("auth/other.go", "package auth\n")
+	b.check()
+	b.cross("ROUNDS_EXHAUSTED") // rounds 1 to 3 are used up and the P1 is open
+	b.gate([]string{"NO_INDEPENDENT_REVIEW", "NO_CROSS_VENDOR_REVIEW", "OPEN_P1:"})
+	b.git("branch", "-m", "feat/renamed")
+	b.cross("ROUNDS_EXHAUSTED")
+}
+
+func TestFindingsCloseOnlyThroughReview(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, autopilot+"models: {providers: [openai]}\n")
+	b.answer(p1)
+	id := b.cross("OK").Open[0].ID
+	b.check()
+	close := func(action, reason string) string {
+		v, _ := json.Marshal(review.Input{Findings: []review.Finding{}, Resolutions: []review.Resolution{{ID: id, Action: action, Reason: reason}}})
+		return string(v)
+	}
+	b.record("OBSERVED_FINDING", close("dismissed", "not real"))
+	b.answer(close("fixed", ""))
+	b.cross("NOT_CHANGED") // the same content cannot have been fixed
+	b.gate([]string{"OPEN_P1:"})
+	b.commit("auth/login.go", "package auth\n// fixed\n")
+	b.check()
+	b.cross("OK")
+	b.gate(nil)
+
+	b.record("INVALID_FINDINGS", `{}`)
+	b.record("INVALID_FINDINGS", `{"findings":[],"approved":true}`)
+	b.record("INVALID_FINDINGS", `{"findings":[{"grade":"P1","summary":"s","location":"","evidence":""}]}`)
+	b.record("INVALID_FINDINGS", `{"findings":[{"grade":"P2","summary":"s","location":"a","evidence":"e"}]}`)
+	// subjective P2 and P3 do not block, and stored text is masked
+	r := b.record("OK", `{"findings":[{"grade":"P2","summary":"password=hunter2secret","location":"a","evidence":"e","violates_contract":false},{"grade":"P3","summary":"naming"}]}`)
+	if r.Review.Result != "PASS" || strings.Contains(r.Open[0].Summary, "hunter2secret") {
+		t.Fatalf("%+v", r)
+	}
+	b.gate(nil)
+	own := b.record("OK", `{"findings":[{"grade":"P0","summary":"s","location":"a","evidence":"e"}]}`)
+	id = own.Open[len(own.Open)-1].ID
+	b.gate([]string{"OPEN_P0:"})
+	b.record("REASON_REQUIRED", close("dismissed", " "))
+	b.record("OK", close("dismissed", "the guard above returns first"))
+	b.gate(nil)
+}
+
+func TestCrossReviewFailuresAreBlocked(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, autopilot+"models: {providers: [openai, anthropic, google]}\n")
+	b.check()
+	blocked := []string{"NO_INDEPENDENT_REVIEW", "NO_CROSS_VENDOR_REVIEW"}
+	from := func(code, author, provider string, more ...string) review.Response {
+		t.Helper()
+		return b.run("", code, append([]string{"cross", "--author", author, "--provider", provider}, more...)...)
+	}
+	for _, garbage := range []string{"", "looks good", `{"findings":[]}`, `{"findings":[],"resolutions":[],"verdict":"PASS"}`} {
+		b.answer(garbage)
+		if r := b.cross("OUTPUT_INVALID"); r.Review == nil || r.Review.Result != "BLOCKED" {
+			t.Fatalf("%+v", r)
+		}
+	}
+	// claude and agy wrap the answer, and an error envelope is not a review
+	b.answer(`{"type":"result","subtype":"success","is_error":true,"structured_output":{"findings":[],"resolutions":[]}}`)
+	from("OUTPUT_INVALID", "openai", "anthropic")
+	b.answer(`{"event":"result","result":{"status":"ERROR","structured_output":{"findings":[],"resolutions":[]}}}`)
+	from("OUTPUT_INVALID", "anthropic", "google", "--model", "gemini-x")
+	// agy also serves Claude: that would be no cross check
+	from("MODEL_UNSUPPORTED", "anthropic", "google")
+	from("MODEL_UNSUPPORTED", "anthropic", "google", "--model", "claude-sonnet-5-5-low")
+	b.cli("codex", "false")
+	b.cross("CLI_FAILED")
+	b.cli("codex", "kill -9 $$")
+	b.cross("CLI_FAILED")
+	b.cli("codex", "sleep 30")
+	b.cross("CLI_TIMEOUT", "--timeout", "200ms")
+	os.Remove(filepath.Join(b.fake, "codex"))
+	b.cross("CLI_MISSING")
+	b.gate(blocked)
+
+	b.answer(`{"type":"result","subtype":"success","is_error":false,"structured_output":{"findings":[],"resolutions":[]}}`)
+	from("OK", "openai", "anthropic")
+	b.answer("{\"event\":\"init\"}\n" + `{"event":"result","result":{"status":"SUCCESS","structured_output":{"findings":[],"resolutions":[]}}}`)
+	from("OK", "anthropic", "google", "--model", "gemini-x")
+
+	os.Remove(filepath.Join(b.fake, "started"))
+	b.commit("big.txt", strings.Repeat("a\n", 150<<10))
+	b.cross("DIFF_TOO_LARGE")
+	b.git("reset", "-q", "--hard", "HEAD~1")
+	b.write(".env", "TOKEN=x\n")
+	from("SECRET_FILE", "openai", "anthropic")
+	os.Remove(filepath.Join(b.dir, ".env"))
+	// the rules under review cannot approve themselves
+	b.write(".railcat/config.yaml", autopilot+"models: {providers: [openai, anthropic, google]}\nreview: {max_rounds: 99}\n")
+	from("CONFIG_CHANGED", "openai", "anthropic")
+	b.gate([]string{"CONFIG_CHANGED", "UNCOMMITTED_CHANGES", "CHECK_STALE:unit", "NO_INDEPENDENT_REVIEW", "NO_CROSS_VENDOR_REVIEW"})
+	if started := b.read("started"); started != "" {
+		t.Fatal("sent: ", started)
+	}
+}
+
+// Nothing is approved that was not named, and only autopilot merges alone.
+func TestUnstatedApprovalAndModes(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, "schema_version: 2\n")
+	b.cross("PROVIDER_NOT_APPROVED")
+	if b.read("started") != "" {
+		t.Fatal("sent code without approval")
+	}
+	b.check()
+	b.record("OK", `{"findings":[]}`)
+	b.gate([]string{"USER_APPROVAL_REQUIRED", "NO_CROSS_VENDOR_REVIEW"})
+	b.git("switch", "-q", "--detach")
+	b.run("", "NOT_ELIGIBLE", "gate", "--author", "anthropic", "--require", "unit")
+}

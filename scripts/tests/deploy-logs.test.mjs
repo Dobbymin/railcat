@@ -54,6 +54,8 @@ describe("production log access", () => {
       assert.match(read(file), /backend\|frontend\|nginx/, file);
     }
     assert.match(read("AGENTS.md"), /^# mine\n[\s\S]*BEGIN:railcat-ops/);
+    // references/logs.md tells an older script, which leaks on macOS, by this text
+    assert.ok(!read("deploy/logs-server.sh").includes("\\b"));
   });
 
   it("leaves out the frontend when there is none, and never overwrites", () => {

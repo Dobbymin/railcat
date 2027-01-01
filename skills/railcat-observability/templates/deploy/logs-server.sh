@@ -32,7 +32,7 @@ args=(--timestamps --tail "$lines")
 
 # Best effort: masks common secrets and email addresses. The app itself MUST NOT log them.
 # mask runs before cut, so a secret is never cut before its closing quote.
-# Only POSIX sed syntax plus the I flag: BSD sed (macOS) reads \b and \x27 as plain letters and leaks secrets.
+# Only POSIX sed syntax plus the I flag: BSD sed (macOS) reads GNU escapes as plain letters and leaks secrets.
 mask() {
   local q=$'\x27' x1=$'\x01' x2=$'\x02' start='(^|[^[:alnum:]_])'
   local sep='(\\?["'"$q"']?[[:space:]]*[:=]|\\?["'"$q"'][[:space:]]*,)[[:space:]]*'

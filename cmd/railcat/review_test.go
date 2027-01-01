@@ -346,3 +346,172 @@ func TestRiskFollowsDeletionsAndRenames(t *testing.T) {
 		}
 	}
 }
+
+// an ordinary reported P1 on the sandbox's high risk file
+func (b reviewBox) open(want ...string) {
+	b.t.Helper()
+	b.check()
+	b.record("OK", `{"findings":[]}`)
+	b.gate(append([]string{"NO_CROSS_VENDOR_REVIEW"}, want...))
+}
+
+func (b reviewBox) edit(content string) {
+	b.t.Helper()
+	if err := os.MkdirAll(filepath.Join(b.dir, "auth"), 0700); err != nil {
+		b.t.Fatal(err)
+	}
+	b.write("auth/login.go", content)
+}
+
+func TestFindingsFollowTheWork(t *testing.T) {
+	t.Parallel()
+	for name, move := range map[string]func(reviewBox){
+		"uncommitted on main, then a branch": func(b reviewBox) {
+			b.git("switch", "-q", "main")
+			b.edit("package auth\n// wip\n")
+			b.record("OK", p1)
+			b.git("switch", "-q", "-c", "feat/moved")
+			b.commit("auth/login.go", "package auth\n// wip\n")
+		},
+		"renamed and amended": func(b reviewBox) {
+			b.record("OK", p1)
+			b.git("branch", "-m", "feat/moved")
+			b.git("commit", "-q", "--amend", "-m", "again")
+		},
+		"uncommitted on a branch, then another": func(b reviewBox) {
+			b.git("switch", "-q", "main")
+			b.git("switch", "-q", "-c", "feat/a")
+			b.edit("package auth\n// wip\n")
+			b.record("OK", p1)
+			b.git("switch", "-q", "-c", "feat/moved")
+			b.commit("auth/login.go", "package auth\n// wip\n")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newReviewBox(t, autopilot)
+			move(b)
+			b.open("OPEN_P1:")
+		})
+	}
+}
+
+func TestFindingsOfOtherBranches(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, autopilot)
+	id := b.record("OK", p1).Open[0].ID
+	branch := func(name string) {
+		t.Helper()
+		b.git("switch", "-q", "main")
+		b.git("switch", "-q", "-c", name)
+		b.edit("package auth\n// " + name + "\n")
+		b.commit("auth/login.go", "package auth\n// "+name+"\n")
+	}
+	resolve := func(action string) {
+		t.Helper()
+		v, _ := json.Marshal(review.Input{Findings: []review.Finding{}, Resolutions: []review.Resolution{{ID: id, Action: action, Reason: "not in this code"}}})
+		b.record("OK", string(v))
+	}
+	// a branch that shares no file is not blocked
+	b.git("switch", "-q", "main")
+	b.git("switch", "-q", "-c", "feat/unrelated")
+	b.commit("plain.go", "package main\n")
+	b.check()
+	b.record("OK", `{"findings":[]}`)
+	b.gate(nil)
+	// one that does is, and what it decides holds for itself only
+	branch("feat/b")
+	b.open("OPEN_P1:")
+	resolve("dismissed")
+	b.gate([]string{"NO_CROSS_VENDOR_REVIEW"})
+	branch("feat/c")
+	b.open("OPEN_P1:")
+	b.git("switch", "-q", "feat/x")
+	b.open("OPEN_P1:")
+	// closed where it was found, it does not come back after a squash merge
+	b.commit("auth/login.go", "package auth\n// fixed\n")
+	resolve("fixed")
+	b.git("switch", "-q", "main")
+	b.git("merge", "-q", "--squash", "feat/x")
+	b.git("commit", "-q", "-m", "squashed")
+	branch("feat/later")
+	b.open()
+}
+
+// Moving the work does not let the author's vendor dismiss what was found in it.
+func TestMovedFindingKeepsItsAuthor(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, autopilot+"models: {providers: [openai, anthropic]}\n")
+	b.answer(p1)
+	id := b.cross("OK").Open[0].ID
+	b.git("branch", "-m", "feat/moved")
+	b.git("commit", "-q", "--amend", "-m", "again")
+	v, _ := json.Marshal(review.Input{Findings: []review.Finding{}, Resolutions: []review.Resolution{{ID: id, Action: "dismissed", Reason: "no"}}})
+	b.answer(`{"type":"result","subtype":"success","is_error":false,"structured_output":` + string(v) + `}`)
+	b.run("", "SAME_VENDOR", "cross", "--author", "google", "--provider", "anthropic")
+}
+
+// Fake secrets are put together here, so that this file can itself be reviewed.
+func TestSecretsAreNotSent(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, autopilot+"models: {providers: [openai]}\n")
+	header := "-----BEGIN " + "PRIVATE KEY-----"
+	pgp := "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----"
+	body := "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIB"
+	for _, content := range []string{
+		`{"private_key": "` + header + `\n` + body + `\n"}`,
+		`key := "` + header + `\n" +` + "\n\t\"" + body + `"`,
+		`KEY='` + pgp + `\n\nlQOY` + body + `'`,
+		`KEY="` + header + `\r\nProc-Type: 4,ENCRYPTED\r\n\r\n` + body + `"`,
+		pgp + "\nVersion: 1\n\n" + body,
+		"id: " + "AKIA" + "ABCDEFGHIJKLMNOP",
+		"t = " + "ghp_" + strings.Repeat("a1", 18),
+		"xox" + "b-1234567890-abcdefghij",
+		"AIza" + strings.Repeat("b2", 17),
+		"sk-" + "ant-api03-" + strings.Repeat("c3", 12),
+	} {
+		b.write("notes.txt", content+"\n")
+		b.cross("SECRET_CONTENT")
+	}
+	os.Remove(filepath.Join(b.dir, "notes.txt"))
+	for _, name := range []string{"service-account.json", "my-service_account.json", "app-firebase-adminsdk-x.json"} {
+		b.write(name, "{}\n")
+		b.cross("SECRET_FILE")
+		os.Remove(filepath.Join(b.dir, name))
+	}
+	if started := b.read("started"); started != "" {
+		t.Fatal("sent: ", started)
+	}
+	// code that only names a header or a setting is still reviewed
+	b.write("mask.go", "var re = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)\n"+
+		`printf -- '`+header+`\nkeysecret\n-----END PRIVATE KEY-----\n';`+"\n"+`x := "token=abc123" // risk-aware-execution`+"\n")
+	b.cross("OK")
+
+	// what an earlier review stored is what is sent later: masked, but for a plain location
+	token := "ghp_" + strings.Repeat("a1", 18)
+	input, _ := json.Marshal(map[string]any{"findings": []map[string]any{
+		{"grade": "P1", "location": "auth/token.go:12", "summary": "leaks " + token, "evidence": pgp + "\n" + body},
+		{"grade": "P3", "location": token + ".go:1", "summary": "s"},
+	}})
+	r := b.record("OK", string(input))
+	if r.Open[0].Location != "auth/token.go:12" || strings.Contains(r.Open[1].Location, token) {
+		t.Fatalf("%+v", r.Open)
+	}
+	b.commit("mask.go", "package main\n")
+	b.cross("OK")
+	sent := b.read("stdin")
+	if !strings.Contains(sent, "auth/token.go:12") || strings.Contains(sent, token) || strings.Contains(sent, body) {
+		t.Fatal(sent)
+	}
+}
+
+// A PASS nobody observed does not merge anything by itself.
+func TestReportedPassDoesNotMerge(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, autopilot+"models: {providers: [openai]}\n")
+	b.want("OK", "record", "--check", "unit", "--result", "PASS")
+	b.cross("OK")
+	b.gate([]string{"CHECK_REPORTED:unit"})
+	b.want("OK", "record", "--check", "unit", "--result", "NOT_APPLICABLE", "--reason", "server only")
+	b.gate(nil)
+}

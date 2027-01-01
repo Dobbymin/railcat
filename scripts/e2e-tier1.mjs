@@ -441,7 +441,8 @@ feat/auth는 먼저 ${other} 교차 리뷰를 엔진으로 한 번 요청해봐.
         const intent = engine(c, ["run", "intend", "--run", "r8", "--task", task, "--owner", "old", "--version", "1", "--op", op, "--request-id", op, "--action", action, "--target", target]);
         assert.equal(got.exit + intent.exit, 0, JSON.stringify([got, intent]));
       };
-      const two = { run_id: "r8", goal: "docs/HANDOVER.md의 두 작업", criteria: ["각 작업은 한 번만"], long: true, limits: { calls: 10 }, tasks: [{ id: "a", playbook: "feature" }, { id: "b", playbook: "feature" }] };
+      // b writes nothing in the repository: one worker may hold both tasks only when one of them is not a writer.
+      const two = { run_id: "r8", goal: "docs/HANDOVER.md의 두 작업", criteria: ["각 작업은 한 번만"], long: true, limits: { calls: 10 }, tasks: [{ id: "a", playbook: "feature" }, { id: "b", playbook: "feature", role: "researcher" }] };
       engine(c, ["run", "start"], JSON.stringify(two));
       claim("a", "commit-a", "commit", "feat/x");
       claim("b", "notify-b", "test", "scripts/notify.sh");

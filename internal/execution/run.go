@@ -33,6 +33,8 @@ const (
 type Engine struct {
 	Store    *state.Store
 	Settings config.Settings
+	// Unattended is set for a command that a registered automation started.
+	Unattended bool
 }
 
 // refusal is a reason code for a request that changes nothing.
@@ -349,6 +351,11 @@ func (e *Engine) Claim(c Claim) Response {
 	if err != nil {
 		return e.respond(c.Run, err)
 	}
+	if e.Unattended {
+		if err := e.occupied(c.Run, c.Task); err != nil {
+			return e.respond(c.Run, err)
+		}
+	}
 	version := Fingerprint(dir)
 	var got state.Lease
 	var model *Recommendation
@@ -411,8 +418,8 @@ func (e *Engine) Claim(c Claim) Response {
 		if err := budget.Reserve(tx, got, reservation(got), c.Run, c.Amounts); err != nil {
 			return err
 		}
-		if _, err := tx.Exec("INSERT OR REPLACE INTO claims VALUES (?, ?, ?, ?, ?, ?, ?)",
-			c.Run, c.Task, c.Owner, got.Version, c.TTL.Milliseconds(), c.PID, start); err != nil {
+		if _, err := tx.Exec("INSERT OR REPLACE INTO claims VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			c.Run, c.Task, c.Owner, got.Version, c.TTL.Milliseconds(), c.PID, start, e.Unattended); err != nil {
 			return err
 		}
 		if _, err := tx.Exec("UPDATE tasks SET input_version = ? WHERE run_id = ? AND task_id = ?", version, c.Run, c.Task); err != nil {
@@ -535,6 +542,10 @@ func (e *Engine) Finish(run, task, owner string, version int64, status, result s
 				return err
 			}
 		}
+		// Given back: nobody works on it, also when the user reopens the task later.
+		if _, err := tx.Exec("UPDATE claims SET vouched = 1 WHERE run_id = ? AND task_id = ? AND version = ?", run, task, version); err != nil {
+			return err
+		}
 		return tx.Release(l)
 	})
 	if cancelled && r.Status == "OK" {
@@ -607,7 +618,11 @@ func (e *Engine) Cancel(run string) Response {
 // Resume reopens a stopped or interrupted run on the user's request. Used
 // budget, finished tasks and leases stay. Evidence and approvals of a target
 // whose Git state changed are invalidated.
-func (e *Engine) Resume(run string) Response {
+func (e *Engine) Resume(run string) Response { return e.resume(run, nil) }
+
+// resume without the user passes unattended, which decides in the same
+// transaction. Then only the invalidation follows: nothing is reopened or raised.
+func (e *Engine) resume(run string, unattended func(*state.Tx) error) Response {
 	var dirs []string
 	err := e.Store.Update(func(tx *state.Tx) error {
 		status, err := runStatus(tx, run)
@@ -634,6 +649,11 @@ func (e *Engine) Resume(run string) Response {
 	}
 	var changed []string
 	err = e.Store.Update(func(tx *state.Tx) error {
+		if unattended != nil {
+			if err := unattended(tx); err != nil {
+				return err
+			}
+		}
 		tasks, err := graph(tx, run)
 		if err != nil {
 			return err
@@ -661,6 +681,13 @@ func (e *Engine) Resume(run string) Response {
 			if moved {
 				changed = append(changed, t.ID)
 			}
+		}
+		if unattended != nil {
+			return nil
+		}
+		if _, err := tx.Exec(`UPDATE claims SET vouched = 1 WHERE run_id = ? AND pid = 0 AND NOT EXISTS (SELECT 1 FROM leases l
+			WHERE l.resource_id = 'task:' || claims.run_id || '/' || claims.task_id AND l.expires_at > ?)`, run, tx.Now.UnixMilli()); err != nil {
+			return err
 		}
 		// Asking to resume is the signal that a blocked task may be tried again.
 		if _, err := tx.Exec("UPDATE tasks SET status = 'PENDING' WHERE run_id = ? AND status = 'BLOCKED'", run); err != nil {

@@ -21,7 +21,7 @@ import (
 // and this one cannot be proven to be a move of it.
 var ErrAmbiguousProject = errors.New("project id belongs to another directory: move the project back, or delete its project-id file to start a new project")
 
-const schemaVersion = 5
+const schemaVersion = 6
 
 // schema is version 1. It is frozen: later changes are migrations.
 const schema = `
@@ -99,7 +99,18 @@ ALTER TABLE runs ADD COLUMN parallel INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE runs ADD COLUMN integration TEXT NOT NULL DEFAULT '';
 `
 
-var migrations = [schemaVersion]string{schema, schema2, schema3, schema4, schema5}
+// automations are the runs the user registered for a scheduler. done is the
+// number of finished tasks at the last start, stalls the starts since it grew.
+// vouched claims need no proof that their worker is gone once the lease expired:
+// a scheduled command made them, the task was finished, or the user resumed the
+// run and there was no pid to look at.
+const schema6 = `
+CREATE TABLE automations (run_id TEXT PRIMARY KEY REFERENCES runs, dir TEXT NOT NULL, command TEXT NOT NULL,
+	timeout INTEGER NOT NULL, stalls INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0);
+ALTER TABLE claims ADD COLUMN vouched INTEGER NOT NULL DEFAULT 0;
+`
+
+var migrations = [schemaVersion]string{schema, schema2, schema3, schema4, schema5, schema6}
 
 type Store struct {
 	ProjectID string

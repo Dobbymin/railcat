@@ -6,9 +6,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"unicode"
 
 	"github.com/Dobbymin/railcat/internal/budget"
@@ -98,6 +100,11 @@ func execute(args []string, settings config.Settings, machine bool, in io.Reader
 		}
 		return ""
 	}
+	// A scheduled command works on its own run, and what the user decides stays with the user.
+	if own := os.Getenv(execution.UnattendedEnv); own != "" && name != "model" && name != "run next" && name != "run status" &&
+		(value("run") != own || name == "run resume" || name == "run cancel") {
+		return print(execution.Response{Status: "BLOCKED", Code: "UNATTENDED"}, machine, out)
+	}
 	model := execution.ModelRequest{Role: value("role"), Difficulty: value("difficulty"), Model: value("model"), Provider: value("provider")}
 	if set["available"] {
 		model.Available = strings.Split(value("available"), ",")
@@ -129,8 +136,23 @@ func execute(args []string, settings config.Settings, machine bool, in io.Reader
 		return print(execution.Failure(err), machine, out)
 	}
 	defer store.Close()
-	e := &execution.Engine{Store: store, Settings: settings}
+	e := &execution.Engine{Store: store, Settings: settings, Unattended: os.Getenv(execution.UnattendedEnv) != ""}
 	run, task, owner := value("run"), value("task"), value("owner")
+	// While a scheduled command works on the run, nobody else starts or reopens work
+	// there, also when its lease ran out. Without the lock file there never was one.
+	scheduled, takes := false, name == "run claim" || name == "run resume"
+	if run != "" && !e.Unattended {
+		lock, err := lockRun(store.Dir, run, 0, syscall.LOCK_SH)
+		scheduled = errors.Is(err, syscall.EWOULDBLOCK)
+		if err == nil && takes {
+			defer lock.Close() // so that no scheduler starts in between
+		} else if err == nil {
+			lock.Close()
+		}
+	}
+	if scheduled && takes {
+		return print(execution.Response{Status: "BLOCKED", Code: "AUTOMATION_RUNNING", NextAction: "a scheduled command works on this run; wait until it ends"}, machine, out)
+	}
 	var r execution.Response
 	switch name {
 	case "run start":
@@ -159,6 +181,9 @@ func execute(args []string, settings config.Settings, machine bool, in io.Reader
 			policy.Request{Action: value("action"), Target: value("target"), Risk: value("risk")})
 	case "run resolve":
 		r = e.Resolve(run, task, owner, version, value("op"), value("state"), value("external-id"))
+	}
+	if scheduled && r.Detail == "" {
+		r.Detail = "a scheduled command works on this run now"
 	}
 	return print(r, machine, out)
 }
@@ -200,6 +225,9 @@ func print(r execution.Response, machine bool, out io.Writer) int {
 		}
 		for _, v := range r.Runs {
 			line("run %s state=%s interrupted=%t goal: %s", v.ID, v.State, v.Interrupted, v.Goal)
+		}
+		for _, a := range r.Automations {
+			line("automation %s state=%s dir=%s timeout=%s starts_without_progress=%d command: %s", a.Run, a.State, a.Dir, a.Timeout, a.Stalls, strings.Join(a.Command, " "))
 		}
 		for _, t := range r.Tasks {
 			line("task %s %s playbook=%s runnable=%t held=%t leased_by=%s", t.ID, t.Status, t.Playbook, t.Runnable, t.Held, t.LeasedBy)

@@ -12,7 +12,7 @@ case $structure in four-layer|fsd) ;; *) echo "structure must be four-layer|fsd"
 T="$(cd "$(dirname "$0")/../templates/frontend" && pwd)"
 mkdir -p "$target"; target="$(cd "$target" && pwd)"
 require_empty_target "$target"
-require_new_docs "$target" $(ls "$T/agents/docs/conventions")
+require_own_files "$target" $(ls "$T/agents/docs/conventions")
 
 # 1. official CLI into a temp dir, then copy without its .git / node_modules
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

@@ -174,6 +174,7 @@ async function verifyProject({ key, scaffold: [script, ...scaffoldArgs], fe, ser
   if (window) {
     const binary = path.join(path.dirname(workDir), `desktop-${key}`);
     fs.copyFileSync(path.join(env.CARGO_TARGET_DIR, "release", "desktop"), binary);
+    if (server) fs.copyFileSync(path.join(env.CARGO_TARGET_DIR, "release", "backend"), path.join(path.dirname(workDir), `backend-${key}`));
     return `NOT RUN window: open ${binary} and look at it`;
   }
   return fe || server ? "run PASS" : "nothing to run";

@@ -9,7 +9,7 @@ mono=${RAILCAT_MONOREPO:-}
 T="$(cd "$(dirname "$0")/../templates" && pwd)"
 mkdir -p "$target"; target="$(cd "$target" && pwd)"
 require_empty_target "$target"
-require_new_docs "$target" nestjs.md
+require_own_files "$target" nestjs.md
 
 # 1. official CLI into a temp dir (ESM + Vitest defaults), copy without .git / node_modules
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

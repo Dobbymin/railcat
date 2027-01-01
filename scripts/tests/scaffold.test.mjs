@@ -43,6 +43,23 @@ describe("scaffold scripts and existing files", () => {
     assert.deepEqual(fs.readdirSync(path.join(tmp, "empty")).sort(), [".gitignore", "AGENTS.md", "CLAUDE.md"]);
   });
 
+  it("stops before writing through a symlink, but keeps a CLAUDE.md link to an existing file", () => {
+    const shared = tree("shared", { "rules.md": "shared" });
+    const check = (dir) => sh(`set -euo pipefail; . "$1/lib.sh"; require_own_files "$2" x.md`, DIR, dir);
+    for (const name of ["AGENTS.md", ".gitignore", "docs"]) {
+      const dir = tree(`link-${name}`, {});
+      fs.symlinkSync(name === "docs" ? shared : path.join(shared, "rules.md"), path.join(dir, name));
+      const res = check(dir);
+      assert.notEqual(res.status, 0, name);
+      assert.match(res.stderr, /is a symlink/);
+    }
+    const dir = tree("link-claude", {});
+    fs.symlinkSync(path.join(shared, "rules.md"), path.join(dir, "CLAUDE.md"));
+    assert.equal(check(dir).status, 0);
+    fs.symlinkSync(path.join(shared, "gone.md"), path.join(tree("link-dangling", {}), "CLAUDE.md"));
+    assert.notEqual(check(path.join(tmp, "link-dangling")).status, 0);
+  });
+
   for (const [script, args, doc] of [
     ["scaffold-frontend.sh", ["vite", "four-layer"], "naming.md"],
     ["scaffold-frontend.sh", ["next", "fsd"], "architecture.md"],

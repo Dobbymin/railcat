@@ -300,8 +300,10 @@ GitHub에는 에픽(`[E-01]`)과 태스크(`[T-001]`) 이슈가 생깁니다.
 
 배포 방식은 두 가지입니다.
 
-- **서버 배포**: Linux 서버 한 대에 Docker Compose + Nginx + self-hosted runner를 씁니다. NestJS 모노레포, axum 단독, Vite/Next + axum을 지원하며 헬스체크에 실패하면 이전 이미지로 되돌립니다. 프론트엔드나 NestJS만 있는 레포는 템플릿을 직접 고쳐야 합니다.
+- **서버 배포**: Linux 서버 한 대에 Docker Compose + Nginx + self-hosted runner를 씁니다. NestJS 모노레포, axum 단독, Vite/Next + axum을 지원하며 헬스체크에 실패하면 마지막 정상 이미지로 되돌리고 그 버전이 실제로 동작하는지 확인합니다. 이전 버전과 맞는지 확인하지 않은 DB migration이 있으면 자동으로 되돌리지 않고 멈춥니다. 프론트엔드나 NestJS만 있는 레포는 템플릿을 직접 고쳐야 합니다.
 - **데스크톱 앱**: `v*` 태그를 올리면 서명 없는 설치 파일을 GitHub Release 초안에 업로드합니다. 자세한 내용: [데스크톱 릴리스](skills/railcat-deploy/references/desktop-release.md)
+
+이미 배포하고 있는 프로젝트에서는 기존 CI/CD를 그대로 쓰고, 승인과 상태 확인, 복구 방법만 정리합니다. 이 기능을 끄려면 `packs: { deploy: false }`를 적습니다. 끄더라도 머지가 배포를 시작하면 먼저 묻습니다.
 
 ## Safety
 

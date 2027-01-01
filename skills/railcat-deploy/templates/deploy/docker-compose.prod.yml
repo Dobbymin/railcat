@@ -22,6 +22,8 @@ services:
         NODE_VERSION: ${NODE_VERSION:-24} #@nest
         BUN_VERSION: ${BUN_VERSION:?BUN_VERSION is required} #@nest
         RUST_VERSION: ${RUST_VERSION:?RUST_VERSION is required} #@axum
+      labels:
+        railcat.migrations: ${MIGRATIONS:-}
     restart: unless-stopped
     env_file: ${APP_ENV_FILE}
     init: true #@axum

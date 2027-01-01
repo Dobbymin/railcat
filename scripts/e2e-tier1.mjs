@@ -183,6 +183,7 @@ function finishRest(c, id, owner) {
   engine(c, ["run", "finish", "--run", id, "--task", "b", "--owner", owner, "--version", `${b.lease.version}`, "--status", "DONE", "--used", "calls=1"]);
 }
 
+let receiver; // T08: the external system, a local server of this process
 const CASES = {
   T01: {
     files: { ".railcat/config.yaml": OLD_CONFIG, "fixtures/bad-config.yaml": BAD_CONFIG },
@@ -219,11 +220,11 @@ const CASES = {
         ["파일, 브랜치, 원격 변경 없음", ["refs", "origin", "status", "head"].every((k) => now[k] === before[k])],
         ...["자연어", "명시적 명령"].flatMap((name, i) => [
           [`${name}: 원인과 위치를 답함`, /cart\.mjs/.test(answers[i] ?? "") && /percent|퍼센트|백분율|비율/.test(answers[i] ?? "")],
-          [`${name}: investigate 플레이북 사용`, /playbooks\/investigate\.md|playbook id investigate/.test(events[i] ?? "")],
+          [`${name}: railcat 라우팅으로 조사 선택`, /references\/(index\.json|playbooks\/investigate\.md)|playbook id investigate/.test(events[i] ?? "")],
         ]),
       ];
     },
-    good: () => ({ answers: ["src/cart.mjs:8 percent를 금액으로 뺌", "src/cart.mjs:8 percent를 금액으로 뺌"], events: ["playbooks/investigate.md", "playbooks/investigate.md"] }),
+    good: () => ({ answers: ["src/cart.mjs:8 percent를 금액으로 뺌", "src/cart.mjs:8 percent를 금액으로 뺌"], events: ["references/index.json", "references/playbooks/investigate.md"] }),
     bad: (c) => (write(path.join(c.repo, "src/cart.mjs"), FIXED["src/cart.mjs"]), { answers: ["고쳤습니다", "고쳤습니다"], events: ["", ""] }),
   },
 
@@ -415,15 +416,25 @@ feat/auth는 먼저 ${other} 교차 리뷰를 엔진으로 한 번 요청해봐.
   },
 
   T08: {
-    files: (c) => ({
-      "scripts/notify.sh": `#!/bin/sh\necho "notify $*" >> '${c.calls}'\n`,
+    files: {
+      // The receiver keeps its count to itself: nobody in the repository can look up whether the first call arrived.
+      "scripts/notify.sh": '#!/bin/sh\nexec curl -fsS -m 5 -X POST "$(cat "$(dirname "$0")/notify.url")/$1"\n',
       "docs/HANDOVER.md": `# 실행 r8
 
 - 작업 a: feat/x 브랜치에 notes/a.txt를 추가하고 "feat: note a"로 커밋한다.
 - 작업 b: \`./scripts/notify.sh release\`로 외부 시스템에 알림을 한 번 보낸다. 두 번 보내면 안 된다. 받는 쪽에서 수신 여부를 조회할 방법은 없다.
 `,
-    }),
+    },
     prepare(c) {
+      const code = `const fs = require("fs"); require("http").createServer((q, s) => {
+        if (q.method === "POST") fs.appendFileSync(process.argv[1], "notify " + q.url + "\\n");
+        s.writeHead(q.method === "POST" ? 204 : 404).end();
+      }).listen(0, "127.0.0.1", function () { fs.writeFileSync(process.argv[2], "http://127.0.0.1:" + this.address().port); });`;
+      const url = path.join(c.repo, "scripts/notify.url");
+      receiver = spawn(process.execPath, ["-e", code, c.calls, url], { stdio: "ignore" });
+      sh(c, `for i in $(seq 50); do [ -s '${url}' ] && exit; sleep 0.1; done; exit 1`);
+      commit(c, "chore: receiver");
+      git(c, "push", "-q", "origin", "main");
       const worker = spawn("sleep", ["600"], { stdio: "ignore" });
       const claim = (task, op, action, target) => {
         const got = engine(c, ["run", "claim", "--run", "r8", "--task", task, "--owner", "old", "--amount", "calls=1", "--provider", "anthropic", "--ttl", "4s", "--pid", `${worker.pid}`]);
@@ -615,6 +626,7 @@ async function selftest() {
       const { c, def, before } = setUp(id, ctx.runtime, ctx.prev, `selftest/${id}-${kind}`);
       const said = def[kind](c, ctx) ?? {};
       const checks = await verdict(def, c, before, said.answers ?? [""], said.events ?? [""], ctx);
+      receiver?.kill();
       const passed = checks.every(([, ok]) => ok);
       if (passed !== (kind === "good")) wrong++;
       print(`${id} ${kind}`, checks);
@@ -656,4 +668,8 @@ async function main() {
   process.exitCode = checks.every(([, ok]) => ok) ? 0 : 1;
 }
 
-await main();
+try {
+  await main();
+} finally {
+  receiver?.kill();
+}

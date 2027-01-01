@@ -96,7 +96,7 @@ printf '%s\n' '{"action":"edit","target":"auth/session.go","risk":"medium"}' | /
 - 기본값은 `execution.mode: auto`, `git.workflow: github`, `review.max_rounds: 3`입니다. 전역 `~/.railcat/config.yaml`, 프로젝트, 개인 순으로 읽습니다. Git 권한은 가장 좁은 범위로 제한하고 `risk.high`, `risk.critical` 경로 목록은 합칩니다. 경로는 저장소 기준으로 입력합니다.
 - `policy check`는 요청만 판정합니다. 예시 결과는 `ASK`이며 종료 코드는 2입니다. `ALLOW`만 0입니다. 현재 직접 승인 수단이 없어 `critical`은 항상 차단합니다. 실제 명령 실행, diff 검증, Stable 전환은 하지 않습니다.
 
-목표 실행은 `run` 명령으로 기록합니다. 엔진은 작업, 모델, 외부 명령을 직접 실행하지 않습니다. 프로젝트 예산과 모델 설정은 `.railcat/config.yaml`에 둡니다.
+목표 실행은 `run` 명령으로 기록합니다. `run` 명령은 작업, 모델, 외부 명령을 직접 실행하지 않습니다. 프로젝트 예산과 모델 설정은 `.railcat/config.yaml`에 둡니다.
 
 ```yaml
 budget: {calls: 100}              # 프로젝트 상한. 여러 설정 중 가장 작은 값
@@ -116,6 +116,16 @@ railcat run status --run g1
 ```
 
 `next`, `heartbeat`, `release`, `intend`, `resolve`, `resume`, `cancel`, `supervise`와 `railcat model`도 있습니다. 끊긴 실행은 `status`가 알려 줄 뿐이며 자동으로 재개하지 않습니다. 계획의 `limits`에는 `budget`의 모든 항목을 적습니다. 실행에 적용되는 항목은 시작할 때 정해집니다. 나중에 `budget`에 추가한 항목은 새 실행부터 적용되고, 뺀 항목은 그 항목으로 시작한 실행에 남습니다.
+
+검증 증거는 `verify` 명령으로 남깁니다. `run`은 명령을 현재 worktree에서 호출자 권한으로 직접 실행해 종료 코드를 기록하고, `record`는 화면 확인처럼 명령이 없는 검사를 "보고됨"으로 기록합니다.
+
+```bash
+railcat verify run --check unit -- go test ./...
+railcat verify record --check screen --result SKIPPED --reason "display 없음"
+railcat verify status --require unit,screen   # 모두 충족할 때만 종료 코드 0
+```
+
+증거는 당시 커밋과 미커밋 내용에 묶여 있어 이후 수정하면 무효가 됩니다. `run finish`의 결과 문구는 검사 통과로 세지 않습니다. 로그는 `~/.railcat/state/<uuid>/evidence/`에 비밀값을 가려 저장하며(완전하지 않습니다) 자동 삭제하거나 업로드하지 않습니다. 상태 DB 스키마가 올라가므로 이전 버전 엔진은 같은 DB를 열 수 없습니다.
 
 서명 자산이 포함된 첫 릴리스부터 신뢰하는 배포본의 `./install.sh --engine`으로 설치합니다. 기존 v0.14.0에는 해당 자산이 없습니다. macOS/Linux의 arm64, amd64에서 GitHub CLI의 `gh attestation verify`가 필요합니다. 기본 버전은 package.json을 따릅니다. `./install.sh --engine vX.Y.Z`로 이전 버전도 같은 검증을 거쳐 설치할 수 있습니다. 설치 경로는 `~/.railcat/engine/railcat`입니다. 활성화 진단에 실패하면 기존 바이너리를 복원합니다.
 
@@ -146,7 +156,7 @@ idea → PRD → MVP → GitHub 이슈 → 스캐폴딩 → 배포 설정 → �
 - GitHub의 auto-merge는 쓰지 않고 에이전트가 직접 머지합니다. 세션이 먼저 끝나면 PR이 열린 채로 남으며, `/railcat:pr`을 다시 실행하면 이어집니다.
 - 마지막 확인과 머지 사이의 몇 초 안에 달린 코멘트는 놓칠 수 있습니다.
 
-자세한 규칙: [머지 조건](skills/railcat-github/SKILL.md), [별도 리뷰와 PR 코멘트](skills/railcat-github/references/review.md), [실행 검증](skills/railcat-scaffold/references/verify.md)
+자세한 규칙: [머지 조건](skills/railcat-github/SKILL.md), [별도 리뷰와 PR 코멘트](skills/railcat-github/references/review.md), [실행 검증](skills/railcat/references/verify.md)
 
 ### 여러 이슈를 병렬로
 
@@ -188,10 +198,12 @@ GitHub에는 에픽(`[E-01]`)과 태스크(`[T-001]`) 이슈가 생깁니다.
 | `/railcat:fix <증상>` | "버그 고쳐줘" | 재현 후 원인을 고치고 회귀 확인 |
 | `/railcat:refactor <대상>` | "인증 코드 정리해줘" | 동작을 유지하며 구조 정리 |
 | `/railcat:optimize <대상>` | "성능 개선해줘" | 기준선을 재고 개선 후 다시 측정 |
+| `/railcat:test <대상 동작>` | "테스트 작성해줘" | 테스트를 쓰고 실패와 통과를 확인 |
+| `/railcat:verify [대상]` | "검증해줘" | 실행해 확인하고 결과와 미확인 범위 기록 |
 | `/railcat:deploy [setup\|run\|status\|logs]` | "배포 설정해줘", "운영 로그 봐줘" | 배포 설정과 실행, 상태와 로그 확인 |
 | 없음 | "README 고쳐줘", "가이드 문서 써줘" | 그 밖의 문서 작성과 수정 |
 
-`investigate`부터 `optimize`까지의 명령과 자연어 요청은 같은 플레이북을 읽습니다. 자연어 요청은 `.railcat/config.yaml`이 있는 프로젝트에서 훅이 플레이북으로 안내합니다. 이 파일이 없으면 연결되지 않을 수 있으니 명령을 쓰세요. 요청하지 않은 push, 이슈, PR은 만들지 않습니다. 원본은 [`playbooks/`](playbooks), [`principles/`](principles)이며 `node scripts/generate.mjs`가 명령과 스킬용 사본을 만듭니다.
+`investigate`부터 `verify`까지의 명령과 자연어 요청은 같은 플레이북을 읽습니다. 자연어 요청은 `.railcat/config.yaml`이 있는 프로젝트에서 훅이 플레이북으로 안내합니다. 이 파일이 없으면 연결되지 않을 수 있으니 명령을 쓰세요. 요청하지 않은 push, 이슈, PR은 만들지 않습니다. 원본은 [`playbooks/`](playbooks), [`principles/`](principles)이며 `node scripts/generate.mjs`가 명령과 스킬용 사본을 만듭니다.
 
 문서는 맥락 질문, 섹션별 작성, 독자 테스트 순서로 씁니다. 독자 테스트에서는 대화 내용을 모르는 서브에이전트가 문서만 읽고 질문에 답합니다. Anthropic의 [`doc-coauthoring`](https://github.com/anthropics/skills/blob/main/skills/doc-coauthoring/SKILL.md) 스킬이 있으면 함께 쓰고, 없어도 같은 순서로 진행합니다. 자세한 절차: [문서 작성 방식](skills/railcat-docs/references/coauthoring.md)
 

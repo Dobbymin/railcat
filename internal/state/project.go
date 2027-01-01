@@ -106,6 +106,18 @@ func createID(idDir string) error {
 	return err
 }
 
+// PrivateDir creates a directory below the state directory, one level at a time.
+func (s *Store) PrivateDir(names ...string) (string, error) {
+	dir := s.Dir
+	for _, name := range names {
+		dir = filepath.Join(dir, name)
+		if err := privateDir(dir); err != nil {
+			return "", err
+		}
+	}
+	return dir, nil
+}
+
 // privateDir creates one directory level and refuses a link in its place.
 func privateDir(dir string) error {
 	if err := os.Mkdir(dir, 0700); err != nil && !errors.Is(err, fs.ErrExist) {

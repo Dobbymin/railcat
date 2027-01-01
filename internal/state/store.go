@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -20,7 +21,7 @@ import (
 // and this one cannot be proven to be a move of it.
 var ErrAmbiguousProject = errors.New("project id belongs to another directory: move the project back, or delete its project-id file to start a new project")
 
-const schemaVersion = 2
+const schemaVersion = 3
 
 // schema is version 1. It is frozen: later changes are migrations.
 const schema = `
@@ -64,8 +65,21 @@ CREATE TABLE approvals (approval_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, task
 	FOREIGN KEY (run_id, task_id) REFERENCES tasks);
 `
 
+// checks are verification evidence. Without a run and task they belong to the
+// project.
+const schema3 = `
+CREATE TABLE checks (id INTEGER PRIMARY KEY, run_id TEXT NOT NULL DEFAULT '', task_id TEXT NOT NULL DEFAULT '',
+	name TEXT NOT NULL, result TEXT NOT NULL CHECK (result IN ('PASS', 'FAIL', 'BLOCKED', 'SKIPPED', 'NOT_APPLICABLE')),
+	source TEXT NOT NULL CHECK (source IN ('observed', 'reported')), command TEXT NOT NULL DEFAULT '',
+	reason TEXT NOT NULL DEFAULT '', target_version TEXT NOT NULL, log TEXT NOT NULL DEFAULT '',
+	at INTEGER NOT NULL, invalidated INTEGER NOT NULL DEFAULT 0);
+`
+
+var migrations = [schemaVersion]string{schema, schema2, schema3}
+
 type Store struct {
 	ProjectID string
+	Dir       string // private directory of the project's state
 	db        *sql.DB
 }
 
@@ -109,7 +123,7 @@ func Open(dir string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	s := &Store{ProjectID: id, db: db}
+	s := &Store{ProjectID: id, Dir: path, db: db}
 	if err := s.Update(func(tx *Tx) error { return tx.prepare(id, idDir) }); err != nil {
 		db.Close()
 		return nil, err
@@ -144,11 +158,7 @@ func (tx *Tx) prepare(id, idDir string) error {
 	}
 	if version < schemaVersion {
 		// Open runs this in one write transaction, so concurrent openers migrate once.
-		migration := schema2
-		if version == 0 {
-			migration = schema + schema2
-		}
-		if _, err := tx.Exec(migration + fmt.Sprintf("PRAGMA user_version = %d;", schemaVersion)); err != nil {
+		if _, err := tx.Exec(strings.Join(migrations[version:], "") + fmt.Sprintf("PRAGMA user_version = %d;", schemaVersion)); err != nil {
 			return err
 		}
 	}

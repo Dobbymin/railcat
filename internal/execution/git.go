@@ -23,6 +23,9 @@ func git(dir string, args ...string) ([]byte, error) {
 	return cmd.Output()
 }
 
+// Git runs the same read-only command for other packages.
+func Git(dir string, args ...string) ([]byte, error) { return git(dir, args...) }
+
 // Fingerprint identifies the commit and uncommitted content of a worktree. It
 // is "" when that cannot be told, which never equals a stored version.
 func Fingerprint(dir string) string {

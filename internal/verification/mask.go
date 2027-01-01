@@ -87,3 +87,6 @@ func (m *masker) command(args []string) []string {
 	}
 	return out
 }
+
+// Mask hides secrets in a value that is about to be stored.
+func Mask(s string) string { return newMasker().text(s) }

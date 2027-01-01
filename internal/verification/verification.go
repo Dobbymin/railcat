@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -96,9 +97,9 @@ func toplevel(dir string) string {
 	return ""
 }
 
-// target refuses an unknown task, and a task of another worktree: its evidence
+// Target refuses an unknown task, and a task of another worktree: its evidence
 // is judged against that worktree.
-func (e *Engine) target(t Target) (code string, err error) {
+func (e *Engine) Target(t Target) (code string, err error) {
 	if (t.Run == "") != (t.Task == "") {
 		return "INVALID_REQUEST", nil
 	}
@@ -132,7 +133,7 @@ func (e *Engine) Run(t Target, name string, args []string) Response {
 	if !validName(name) || len(args) == 0 {
 		return refuse("INVALID_REQUEST")
 	}
-	if code, err := e.target(t); err != nil {
+	if code, err := e.Target(t); err != nil {
 		return failure(err)
 	} else if code != "" {
 		return refuse(code)
@@ -147,7 +148,7 @@ func (e *Engine) Run(t Target, name string, args []string) Response {
 		return failure(err)
 	}
 	out := &tail{mask: m}
-	result, reason := execute(e.Dir, args, out)
+	result, reason := Execute(e.Dir, args, nil, out, out, 0)
 	c := state.Check{Run: t.Run, Task: t.Task, Name: name, Source: observed, Command: string(command),
 		// Its own masker: m still holds the state of the output it is reading.
 		Result: result, Reason: newMasker().text(reason), Version: before}
@@ -182,7 +183,7 @@ func (e *Engine) Record(t Target, name, result, reason string) Response {
 	if result != Pass && strings.TrimSpace(reason) == "" {
 		return refuse("REASON_REQUIRED")
 	}
-	if code, err := e.target(t); err != nil {
+	if code, err := e.Target(t); err != nil {
 		return failure(err)
 	} else if code != "" {
 		return refuse(code)
@@ -226,7 +227,7 @@ func (e *Engine) Status(t Target, require []string) Response {
 			return refuse("INVALID_REQUEST")
 		}
 	}
-	if code, err := e.target(t); err != nil {
+	if code, err := e.Target(t); err != nil {
 		return failure(err)
 	} else if code != "" {
 		return refuse(code)
@@ -294,11 +295,11 @@ func (e *Engine) view(c state.Check) Check {
 	return v
 }
 
-// execute runs the command in its own process group, without input. A signal
-// to the engine stops the group, and the check counts as not run.
-func execute(dir string, args []string, out *tail) (result, reason string) {
+// Execute runs the command in its own process group. A signal to the engine or
+// the timeout (0 is none) stops the group, and the command counts as not run.
+func Execute(dir string, args []string, stdin io.Reader, stdout, stderr io.Writer, timeout time.Duration) (result, reason string) {
 	cmd := exec.Command(args[0], args[1:]...)
-	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, out, out
+	cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Stderr = dir, stdin, stdout, stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = 5 * time.Second // a background child may keep the pipe open
 	signals := make(chan os.Signal, 1)
@@ -307,16 +308,22 @@ func execute(dir string, args []string, out *tail) (result, reason string) {
 	if err := cmd.Start(); err != nil {
 		return Blocked, "could not start: " + err.Error()
 	}
-	var interrupted atomic.Bool
+	var interrupted, expired atomic.Bool
 	done := make(chan struct{})
 	defer close(done)
+	var after <-chan time.Time
+	if timeout > 0 {
+		after = time.After(timeout)
+	}
 	go func() {
 		select {
 		case <-signals:
+			interrupted.Store(true)
+		case <-after:
+			expired.Store(true)
 		case <-done:
 			return
 		}
-		interrupted.Store(true)
 		syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
 		select {
 		case <-done:
@@ -328,6 +335,8 @@ func execute(dir string, args []string, out *tail) (result, reason string) {
 	switch {
 	case interrupted.Load():
 		return Blocked, "interrupted"
+	case expired.Load():
+		return Blocked, "timed out"
 	case cmd.ProcessState == nil:
 		return Blocked, fmt.Sprintf("no exit state: %v", err)
 	case cmd.ProcessState.ExitCode() == 0:

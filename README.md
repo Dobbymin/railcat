@@ -97,10 +97,11 @@ v0.14.0의 명령 10개는 이름이 그대로라 별칭이 필요하지 않습�
 
 - `/railcat:idea`, `/railcat:init`, `/railcat:prd`의 첫 단어가 `quick`, `standard`, `deep`이면 기획 수준으로 읽습니다. 아이디어가 이 단어로 시작하면 수준을 앞에 적으세요(`/railcat:idea standard deep learning 튜터`).
 - `/railcat:deploy logs`는 기본 브랜치의 설정에서 [허용한](#운영-장애) 저장소에서만 운영 로그를 읽습니다.
+- 머지가 배포를 시작하는 저장소에서는 승인자가 없으면 [자동으로 머지하지 않습니다](#이슈-하나를-머지하기까지).
 - 설정 파일은 바꾸지 않아도 됩니다. 엔진의 `setup`은 프로젝트의 `.railcat/config.yaml`에 `schema_version: 2` 한 줄만 더하고 나머지 내용과 파일 권한을 유지합니다. 전역 `~/.railcat/config.yaml`과 `.railcat/local.yaml`은 읽기만 합니다.
 - 엔진이 거부하는 값(예: 따옴표로 감싼 `parallel: "4"`)이 있으면 `INVALID_CONFIG`로 끝나고 파일을 바꾸지 않습니다. 값을 고친 뒤 다시 실행하세요.
 - 되돌리려면 `~/.railcat/backups/`에서 내용이 맞는 파일을 찾아 `.railcat/config.yaml`에 덮어씁니다.
-- 심볼릭 링크로 설치한 스킬은 다른 폴더의 저장소에서 덮어쓰지 않습니다. 설치했던 폴더에서 `./uninstall.sh`를 먼저 실행하세요. v0.14.0의 `uninstall.sh`는 새로 생긴 `railcat-observability`를 지우지 못하므로, 이 버전으로 설치한 스킬은 이 버전으로 제거합니다.
+- 심볼릭 링크로 설치한 스킬은 다른 폴더의 저장소에서 덮어쓰지 않습니다. 설치했던 폴더에서 설치할 때와 같은 옵션(`--target`, `--scope`, `--dest`)으로 `./uninstall.sh`를 먼저 실행하세요. v0.14.0의 `uninstall.sh`는 새로 생긴 `railcat-observability`를 지우지 못하므로, 이 버전으로 설치한 스킬은 이 버전으로 제거합니다.
 
 ### v2 실행 엔진 (M1 개발판)
 

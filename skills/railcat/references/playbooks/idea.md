@@ -1,6 +1,6 @@
 
-Use the `railcat-docs` skill, Stage A (idea).
+Use the `railcat-docs` skill: settle the planning level (section 1-1), then Stage A (idea). At the quick level write `prd.md` instead of `idea.md`.
 
 Initial idea from the user: $ARGUMENTS
 
-If `$ARGUMENTS` is empty, start the first round by asking what the user wants to build. Finish with the approval gate.
+A leading `quick`, `standard` or `deep` is the level, not part of the idea. Without an idea, ask first what the user wants to build. Finish with the approval gate.

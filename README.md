@@ -145,7 +145,7 @@ railcat review gate --require unit,screen --author anthropic  # 자동 머지 �
   <img src="assets/demo.gif" alt="/railcat:init 실행 데모: idea.md → prd.md → mvp.md 승인 흐름" width="720">
 </p>
 
-`/railcat:init`은 아래 단계를 순서대로 진행하고, 단계마다 승인을 받습니다. 필요한 단계만 따로 실행해도 됩니다.
+`/railcat:init`은 아래 단계를 순서대로 진행하고, 주요 단계에서 승인을 받습니다. 필요한 단계만 따로 실행해도 됩니다.
 
 ```text
 idea → PRD → MVP → GitHub 이슈 → 스캐폴딩 → 배포 설정 → 이슈별 구현
@@ -193,9 +193,9 @@ GitHub에는 에픽(`[E-01]`)과 태스크(`[T-001]`) 이슈가 생깁니다.
 
 | 커맨드 | 이렇게 말해도 발동 | 하는 일 |
 |---|---|---|
-| `/railcat:init [아이디어]` | "railcat 시작해줘" | 아이디어부터 구현까지 전체 단계 진행 |
-| `/railcat:idea [아이디어]` | "아이디어 정리해줘" | 인터뷰로 `docs/idea.md` 작성 |
-| `/railcat:prd` | "PRD 써줘" | `docs/prd.md`, `docs/PRODUCT.md`, `docs/SECURITY.md` 작성 |
+| `/railcat:init [수준] [아이디어]` | "railcat 시작해줘" | 아이디어부터 구현까지 전체 단계 진행 |
+| `/railcat:idea [수준] [아이디어]` | "아이디어 정리해줘" | 인터뷰로 `docs/idea.md` 작성 |
+| `/railcat:prd [수준] [바꿀 내용]` | "PRD 써줘" | `docs/prd.md`, `docs/PRODUCT.md`, `docs/SECURITY.md` 작성 |
 | `/railcat:mvp` | "MVP 범위 잡아줘" | `docs/mvp.md` 작성 |
 | `/railcat:issues` | "MVP로 이슈 만들어줘" | MVP 기준 부모-자식 GitHub 이슈 생성 |
 | `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | 앱 뼈대, lint, 테스트, `verify` 스킬 생성 |
@@ -216,6 +216,16 @@ GitHub에는 에픽(`[E-01]`)과 태스크(`[T-001]`) 이슈가 생깁니다.
 | 없음 | "README 고쳐줘", "가이드 문서 써줘" | 그 밖의 문서 작성과 수정 |
 
 `investigate`부터 `interrogate`까지의 명령과 자연어 요청은 같은 플레이북을 읽습니다. 자연어 요청은 `.railcat/config.yaml`이 있는 프로젝트에서 훅이 플레이북으로 안내합니다. 이 파일이 없으면 연결되지 않을 수 있으니 명령을 쓰세요. 요청하지 않은 push, 이슈, PR은 만들지 않습니다. 원본은 [`playbooks/`](playbooks), [`principles/`](principles)이며 `node scripts/generate.mjs`가 명령과 스킬용 사본을 만듭니다.
+
+기획 수준은 `quick`, `standard`, `deep` 중에서 고릅니다. 지정하지 않으면 규모와 위험도로 정하고 이유를 알려줍니다.
+
+| 수준 | 만드는 문서 |
+|---|---|
+| `quick` | `docs/prd.md` 하나. 목표, 범위, 성공 조건, 보안, 데이터 처리, 작업 목록을 담습니다 |
+| `standard` | 위 "레포에 남는 것"의 문서 |
+| `deep` | `standard`에 대안 비교, 단계별 목표, 확장한 위협 모델을 더하고 필요하면 ADR을 씁니다 |
+
+질문은 한 번에 하나씩 권장 답변과 함께 묻고, 구현을 시작할 수 있으면 끝냅니다. 보안과 데이터 처리는 어느 수준에서도 검토합니다. 승인한 문서를 바꾸면 영향을 받는 항목만 다시 승인받습니다. `execution.mode`가 `guided`면 문서마다, `auto`면 요구사항과 범위에서 승인을 받습니다. `autopilot`은 근거가 있는 결정을 기록하고 진행하며, 근거가 없으면 관련 작업을 보류합니다. 기획 승인은 배포나 운영 작업의 승인이 아닙니다.
 
 문서는 맥락 질문, 섹션별 작성, 독자 테스트 순서로 씁니다. 독자 테스트에서는 대화 내용을 모르는 서브에이전트가 문서만 읽고 질문에 답합니다. Anthropic의 [`doc-coauthoring`](https://github.com/anthropics/skills/blob/main/skills/doc-coauthoring/SKILL.md) 스킬이 있으면 함께 쓰고, 없어도 같은 순서로 진행합니다. 자세한 절차: [문서 작성 방식](skills/railcat-docs/references/coauthoring.md)
 

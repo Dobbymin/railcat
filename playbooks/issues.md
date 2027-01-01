@@ -1,6 +1,6 @@
 ---
 id: issues
-description: 승인된 mvp.md로 부모-자식 GitHub 이슈를 생성한다
+description: 승인된 mvp.md(quick은 prd.md)로 부모-자식 GitHub 이슈를 생성한다
 aliases: []
 principles: []
 roles: []

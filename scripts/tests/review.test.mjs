@@ -69,6 +69,27 @@ describe("separate review", () => {
       }
     }));
 
+  it("needs a review when a quick PRD, which holds the security rules, changes or stops being one", () =>
+    withRepo(({ git, commit, review }) => {
+      const pass = () => (ok(review(["begin"])), ok(review(["pass"])), ok(review(["gate"])));
+      commit("docs/prd.md", "---\ntype: prd\nlevel: quick\n---\nS-01 MUST\n");
+      refused(review(["gate"]), /미실행/);
+      pass();
+      commit("docs/prd.md", "---\ntype: prd\nlevel: quick\n---\n");
+      refused(review(["gate"]), /미실행/);
+      pass();
+      git("push", "-q", "origin", "HEAD:main");
+      git("fetch", "-q", "origin");
+      git("switch", "-qc", "feat/2-b", "origin/main");
+      commit("docs/prd.md", "---\ntype: prd\nlevel: standard\n---\n");
+      refused(review(["gate"]), /미실행/);
+      git("push", "-q", "origin", "HEAD:main");
+      git("fetch", "-q", "origin");
+      git("switch", "-qc", "feat/3-c", "origin/main");
+      commit("docs/prd.md", "---\ntype: prd\nlevel: standard\n---\ntext\n");
+      ok(review(["gate"]));
+    }));
+
   it("needs no review for a change of documents only", () =>
     withRepo(({ commit, review }) => {
       commit("README.md", "text\n");

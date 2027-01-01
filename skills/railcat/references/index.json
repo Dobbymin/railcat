@@ -64,7 +64,7 @@
     },
     {
       "id": "idea",
-      "description": "아이디어를 라운드 인터뷰로 구체화해 idea.md를 작성한다",
+      "description": "아이디어를 인터뷰로 구체화해 idea.md를 작성한다 (quick은 prd.md 하나로 통합)",
       "aliases": [],
       "principles": [],
       "roles": [],
@@ -130,7 +130,7 @@
     },
     {
       "id": "issues",
-      "description": "승인된 mvp.md로 부모-자식 GitHub 이슈를 생성한다",
+      "description": "승인된 mvp.md(quick은 prd.md)로 부모-자식 GitHub 이슈를 생성한다",
       "aliases": [],
       "principles": [],
       "roles": [],
@@ -198,7 +198,7 @@
     },
     {
       "id": "prd",
-      "description": "승인된 idea.md를 바탕으로 prd.md를 작성하고, 이어서 제품·보안 원칙 문서를 작성한다",
+      "description": "승인된 idea.md를 바탕으로 prd.md를 작성하고, 이어서 제품·보안 원칙 문서를 작성한다 (quick은 prd.md 하나로 통합)",
       "aliases": [],
       "principles": [],
       "roles": [],

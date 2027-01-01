@@ -127,6 +127,16 @@ railcat verify status --require unit,screen   # 모두 충족할 때만 종료 �
 
 증거는 당시 커밋과 미커밋 내용에 묶여 있어 이후 수정하면 무효가 됩니다. `run finish`의 결과 문구는 검사 통과로 세지 않습니다. 로그는 `~/.railcat/state/<uuid>/evidence/`에 비밀값을 가려 저장하며(완전하지 않습니다) 자동 삭제하거나 업로드하지 않습니다. 상태 DB 스키마가 올라가므로 이전 버전 엔진은 같은 DB를 열 수 없습니다.
 
+리뷰와 머지 판정은 `review` 명령으로 남깁니다. `record`는 별도 에이전트가 낸 결과를 "보고됨"으로, `cross`는 엔진이 다른 벤더의 CLI를 읽기 전용으로 직접 실행한 결과를 "관측됨"으로 기록합니다. `cross`는 `models.providers`에 적힌 제공자에게만 코드를 보냅니다. 적혀 있지 않으면 거부합니다. `gate`는 판정만 하고 아무것도 머지하지 않습니다.
+
+```bash
+railcat review cross --author anthropic --provider openai
+railcat review status                                         # 열린 지적과 id
+railcat review gate --require unit,screen --author anthropic  # 자동 머지 조건을 모두 충족할 때만 종료 코드 0
+```
+
+`gate`는 커밋한 현재 내용에 필수 검사, 별도 리뷰, 열린 P0/P1/계약 위반 P2 없음을 모두 요구합니다. 위험도가 high면 다른 벤더의 관측된 리뷰도 필요하고 critical은 항상 거부합니다. `execution.mode: autopilot`이 아니면 사용자 승인이 필요하다고 답합니다.
+
 서명 자산이 포함된 첫 릴리스부터 신뢰하는 배포본의 `./install.sh --engine`으로 설치합니다. 기존 v0.14.0에는 해당 자산이 없습니다. macOS/Linux의 arm64, amd64에서 GitHub CLI의 `gh attestation verify`가 필요합니다. 기본 버전은 package.json을 따릅니다. `./install.sh --engine vX.Y.Z`로 이전 버전도 같은 검증을 거쳐 설치할 수 있습니다. 설치 경로는 `~/.railcat/engine/railcat`입니다. 활성화 진단에 실패하면 기존 바이너리를 복원합니다.
 
 ## Workflow
@@ -200,10 +210,12 @@ GitHub에는 에픽(`[E-01]`)과 태스크(`[T-001]`) 이슈가 생깁니다.
 | `/railcat:optimize <대상>` | "성능 개선해줘" | 기준선을 재고 개선 후 다시 측정 |
 | `/railcat:test <대상 동작>` | "테스트 작성해줘" | 테스트를 쓰고 실패와 통과를 확인 |
 | `/railcat:verify [대상]` | "검증해줘" | 실행해 확인하고 결과와 미확인 범위 기록 |
+| `/railcat:review [대상]` | "리뷰해줘" | 별도 에이전트가 P0부터 P3까지 등급을 매겨 검토 |
+| `/railcat:interrogate <대상>` | "반례 찾아줘" | 가정을 공격해 반례를 찾아 보고 |
 | `/railcat:deploy [setup\|run\|status\|logs]` | "배포 설정해줘", "운영 로그 봐줘" | 배포 설정과 실행, 상태와 로그 확인 |
 | 없음 | "README 고쳐줘", "가이드 문서 써줘" | 그 밖의 문서 작성과 수정 |
 
-`investigate`부터 `verify`까지의 명령과 자연어 요청은 같은 플레이북을 읽습니다. 자연어 요청은 `.railcat/config.yaml`이 있는 프로젝트에서 훅이 플레이북으로 안내합니다. 이 파일이 없으면 연결되지 않을 수 있으니 명령을 쓰세요. 요청하지 않은 push, 이슈, PR은 만들지 않습니다. 원본은 [`playbooks/`](playbooks), [`principles/`](principles)이며 `node scripts/generate.mjs`가 명령과 스킬용 사본을 만듭니다.
+`investigate`부터 `interrogate`까지의 명령과 자연어 요청은 같은 플레이북을 읽습니다. 자연어 요청은 `.railcat/config.yaml`이 있는 프로젝트에서 훅이 플레이북으로 안내합니다. 이 파일이 없으면 연결되지 않을 수 있으니 명령을 쓰세요. 요청하지 않은 push, 이슈, PR은 만들지 않습니다. 원본은 [`playbooks/`](playbooks), [`principles/`](principles)이며 `node scripts/generate.mjs`가 명령과 스킬용 사본을 만듭니다.
 
 문서는 맥락 질문, 섹션별 작성, 독자 테스트 순서로 씁니다. 독자 테스트에서는 대화 내용을 모르는 서브에이전트가 문서만 읽고 질문에 답합니다. Anthropic의 [`doc-coauthoring`](https://github.com/anthropics/skills/blob/main/skills/doc-coauthoring/SKILL.md) 스킬이 있으면 함께 쓰고, 없어도 같은 순서로 진행합니다. 자세한 절차: [문서 작성 방식](skills/railcat-docs/references/coauthoring.md)
 

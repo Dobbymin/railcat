@@ -107,6 +107,7 @@ describe("production log access", () => {
       'password: Some("hunter2")',
       '"passwords":["hunter2","b"]',
       "Cookie: sid=hunter2; theme=hunter2",
+      "Cookie: xsid=hunter2; 7=hunter2",
       "['Cookie', 'sid=hunter2']",
       "'set-cookie': [ 'auth=Bearer abc; Path=/', 'sid=hunter2; Path=/' ]",
       '"authorization":["Bearer 12|hunter2"]',

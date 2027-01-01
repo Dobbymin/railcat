@@ -23,7 +23,7 @@ When nothing matches, work normally without a playbook.
 
 - Unclear whether the user wants an answer or a change: start with `investigate` (read only). Ask only when the two readings would differ in scope.
 - A request with several parts combines existing playbooks in the order asked, with `blast-radius` before a change. Example: "인증 구조를 조사하고 정리해 PR을 올려줘" runs `investigate`, then `refactor`, then `pr` (`railcat-github` sections 0, 4, which includes review and verification). Each playbook's limits and stop apply to its own step only; the next requested step then runs under its own playbook. A later step does not run while an earlier one has a blocking finding.
-- Never add a step the user did not ask for. Without a request for a PR there is no push, issue or PR. A natural-language request for a PR ends with the PR open: skip the merge in `railcat-github` section 4 unless the user also asked to merge.
+- Never add a step the user did not ask for. Without a request for a PR there is no push, issue or PR.
 
 ## Playbook rules
 

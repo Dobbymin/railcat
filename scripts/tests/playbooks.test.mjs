@@ -60,7 +60,7 @@ describe("playbook routing", () => {
     // other references/ paths in SKILL.md belong to other skills
     const own = /references\/(index\.json|(playbooks|steps|principles|roles|strategies)\/[\w-]+\.md)/g;
     const refs = texts.flatMap((t) => t.match(own) ?? []);
-    assert.ok(refs.includes("references/index.json") && refs.includes("references/steps/blast-radius.md") && refs.includes("references/strategies/swarm.md"));
+    assert.ok(refs.includes("references/index.json") && refs.includes("references/steps/blast-radius.md") && index.strategies.every(({ id }) => refs.includes(`references/strategies/${id}.md`)));
     for (const ref of refs) assert.ok(fs.existsSync(path.join(installed, "railcat", ref)), ref);
   });
 

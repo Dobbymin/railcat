@@ -77,6 +77,8 @@ Commit setup files via the normal flow (issue → branch → PR). MUST NOT commi
 
 Source: `<docs>/prd.md` when it has `level: quick` (its section 6), otherwise `<docs>/mvp.md`. Precondition: the source has `status: approved`. Otherwise stop and point to `/railcat:prd` or `/railcat:mvp`.
 
+Resolve `<docs>` with the check of `railcat-docs` section 1 first. Wiki unavailable → stop: create no issue, because the numbers could not be written back and the next run would create them again.
+
 1. Parse every Epic (`E-NN`) and Task (`T-NNN`). One that already has `이슈: #N` keeps its issue: do not create it again, and use `#N` for links and dependencies.
 2. Build the issue list:
    - Epic → parent issue, label `feat` + its priority.
@@ -92,7 +94,7 @@ Source: `<docs>/prd.md` when it has `level: quick` (its section 6), otherwise `<
    ```
    Node ids: `gh issue view <N> --json id --jq .id`.
    On failure, fall back: append `- [ ] #<child>` to the parent body under a `## 하위 이슈` section.
-6. Write the mapping back into the source (add `이슈: #N` to each Epic and Task table). Bump nothing; this is not a content change.
+6. Write the mapping back into the source (add `이슈: #N` to each Epic and Task table). Bump nothing; this is not a content change. When writing fails, give the user the full list of IDs and issue numbers, and write it back before any other issue is created.
 7. Report created issue numbers.
 
 ## 3. `/railcat:work #N` — branch and implement
@@ -107,7 +109,7 @@ Source: `<docs>/prd.md` when it has `level: quick` (its section 6), otherwise `<
    - **Simplicity**: Only what the issue asks. No options, interfaces, or config "for later"; no error handling for impossible cases. Extracting a function or hook that separates mixed abstraction levels in code you are writing is allowed.
    - **Surgical**: Do not reformat, rename, or refactor code the issue does not need. In an existing file, match that file's style; new files follow `docs/conventions/`. Never rewrite files only to match conventions; note the mismatch under 남은 작업. Remove only what your change made unused.
    - **Scope**: A simpler approach that changes 작업 범위 goes to 남은 작업 / 후속 이슈 후보, not into this branch.
-   - **Guides**: Where the issue is silent, decide by `docs/PRODUCT.md`, `docs/DESIGN.md`, and `docs/SECURITY.md` when they exist. With a `prd.md` of `level: quick`, its 보안 and 데이터 처리 sections are the security guide.
+   - **Guides**: Where the issue is silent, decide by `docs/PRODUCT.md`, `docs/DESIGN.md`, and `docs/SECURITY.md` when they exist. With a `prd.md` of `level: quick`, its 보안 and 데이터 처리 sections are the security guide. `prd.md` is in `<docs>` (`railcat-docs` section 1); if that is an unavailable wiki, say so in the PR body instead of assuming there is none.
    - **Documents**: When the issue changes a document (README, guide, `docs/`; not the files `railcat-docs` lists as not covered), follow `railcat-docs` "Documents changed while working on an issue".
    - **Verify**: Turn each 완료 조건 into a check you run. `bug` issues: commit a failing regression test before the fix.
 5. Commit per logical unit:

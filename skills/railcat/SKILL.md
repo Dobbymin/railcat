@@ -89,12 +89,12 @@ Rules:
 | Scaffold FE / BE / monorepo (`/railcat:scaffold`) | `railcat-scaffold` | Sections 1–10 |
 | Move an existing server, database or infrastructure to another technology (`/railcat:migrate`) | `railcat-migrate` | Guide table, then sections A–E. Node/TS server → Rust axum: `references/axum.md` sections 1–8 |
 | Deploy setup / run / status (`/railcat:deploy`) | `railcat-deploy` | Sections 0–7 |
-| Production logs and errors (`/railcat:deploy logs`) | `railcat-deploy` | `references/observability.md` |
+| Production incident after a deploy that passed ("운영에서 오류 나", "장애 원인 찾아줘"), production logs and errors (`/railcat:deploy logs`) | `railcat-observability` | Sections 0–4 |
 
 ## Runtime portability & safety
 
 - **Hooks available (Claude Code, Antigravity, Cursor)**: `PreToolUse` (`hooks/guard-bash.mjs`) deterministically blocks direct `main`/`master` commits & pushes, `--force`, `--no-verify`, and destructive `docker` volume prunes.
 - **Codex plugin**: loads the same `hooks/hooks.json`, but skips it until the user trusts it in `/hooks`, and again after each update. Until then, treat it as unavailable.
-- **Hooks unavailable (Hermes Agent, Gemini CLI, CLI-only skills)**: Enforce the `MUST NOT` tables in `railcat-github` and `railcat-deploy` strictly in agent reasoning, and rely on `lefthook` (or the existing repo's pre-commit/lint scripts) for pre-commit checks. Never commit `docs/` or `.railcat/` directly to `main`/`master` once an initial commit exists.
+- **Hooks unavailable (Hermes Agent, Gemini CLI, CLI-only skills)**: Enforce the `MUST NOT` tables in `railcat-github`, `railcat-deploy` and `railcat-observability` strictly in agent reasoning, and rely on `lefthook` (or the existing repo's pre-commit/lint scripts) for pre-commit checks. Never commit `docs/` or `.railcat/` directly to `main`/`master` once an initial commit exists.
 - **Permission prompts**: `railcat-github` `references/permissions.md` covers fewer prompts on each runtime and refused commands. Never change the user's permission settings.
 - **Interaction**: Use the host runtime's native question tool when available, or ask directly in concise Korean prose.

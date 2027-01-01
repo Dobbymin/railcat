@@ -57,7 +57,7 @@ codex plugin add railcat@railcat
 
 ### 3. Hermes Agent 및 범용 스킬 설치 (`install.sh` / `scripts/install.mjs`)
 
-`skills/` 아래 6개 스킬(`railcat`, `railcat-docs`, `railcat-github`, `railcat-scaffold`, `railcat-migrate`, `railcat-deploy`)은 템플릿을 내부에 포함해 단독 설치에서도 바로 동작합니다.
+`skills/` 아래 7개 스킬(`railcat`, `railcat-docs`, `railcat-github`, `railcat-scaffold`, `railcat-migrate`, `railcat-deploy`, `railcat-observability`)은 템플릿을 내부에 포함해 단독 설치에서도 바로 동작합니다.
 
 ```bash
 # Hermes Agent (~/.hermes/skills 로 복사 설치)
@@ -305,6 +305,23 @@ GitHub에는 에픽(`[E-01]`)과 태스크(`[T-001]`) 이슈가 생깁니다.
 
 이미 배포하고 있는 프로젝트에서는 기존 CI/CD를 그대로 쓰고, 승인과 상태 확인, 복구 방법만 정리합니다. 이 기능을 끄려면 `packs: { deploy: false }`를 적습니다. 끄더라도 머지가 배포를 시작하면 먼저 묻습니다.
 
+### 운영 장애
+
+배포가 검사를 통과한 뒤에 생긴 문제는 `railcat-observability` 스킬이 맡습니다. "운영에서 오류 나", "장애 원인 찾아줘"처럼 요청하면 증상, 최근 변경, 원인 근거, 조치를 정리합니다. 실패했거나 진행 중인 배포의 복구는 배포 쪽에서만 합니다. 복구가 겹치지 않도록 운영을 바꾸기 직전에 배포 실행 상태를 다시 확인합니다.
+
+```yaml
+# .railcat/config.yaml (main에 머지된 값만 인정)
+observability: { mode: diagnose, production_logs: true, sentry: true }
+```
+
+| 항목 | 기본 | 뜻 |
+|---|---|---|
+| `mode` | `diagnose` | `observe`는 조회와 보고, `diagnose`는 원인과 대안까지, `remediate`는 이슈와 PR까지, `recover`는 `docs/operations.md`에 적어 둔 복구 절차까지 |
+| `production_logs` | 허용 안 함 | `deploy/logs.sh`로 운영 로그 읽기 |
+| `sentry` | 허용 안 함 | Sentry 오류 읽기 |
+
+끄려면 `packs: { observability: false }`를 적습니다. 이전 버전으로 만든 `deploy/logs.sh`는 허용 여부를 확인하지 않으므로 [다시 만들어야](skills/railcat-observability/references/logs.md#1-files) 합니다.
+
 ## Safety
 
 `PreToolUse` 훅(`hooks/guard-bash.mjs`)이 다음 명령을 실행 전에 차단합니다.
@@ -318,7 +335,7 @@ Codex에서는 `/hooks`에서 railcat 훅을 신뢰해야 실행됩니다. 플�
 
 **운영 서버**: 에이전트는 서버 셸에 접속하지 않으며 운영 `.env`는 서버에만 둡니다. 레포에는 `.env.prod.example`만 커밋합니다.
 
-**운영 로그(선택)**: 로그만 읽을 수 있는 전용 SSH 키를 등록하면 에이전트가 운영 로그를 확인할 수 있습니다. **로그 내용은 사용하는 AI 모델로 전달됩니다.** 비밀번호, 토큰, 이메일은 서버에서 가리지만 완전하지 않습니다. 설정 방법과 Sentry 연결: [운영 로그](skills/railcat-deploy/references/observability.md)
+**운영 로그(선택)**: 로그만 읽을 수 있는 전용 SSH 키를 등록하고 `main`의 `.railcat/config.yaml`에서 허용하면 에이전트가 운영 로그를 확인할 수 있습니다. 허용하지 않은 저장소에서는 `deploy/logs.sh`가 서버에 접속하지 않고 끝납니다. **로그 내용은 사용하는 AI 모델로 전달됩니다.** 비밀번호, 토큰, 이메일은 서버에서 가리지만 완전하지 않습니다. 설정 방법과 Sentry 연결: [운영 로그](skills/railcat-observability/references/logs.md)
 
 ### 권한 확인 줄이기
 

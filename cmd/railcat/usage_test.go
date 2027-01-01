@@ -40,16 +40,18 @@ func TestUsage(t *testing.T) {
 		t.Error(out)
 	}
 	for args, want := range map[string]string{
-		"run resolve --action x":          "usage: railcat run resolve --run",
-		"run resume --run x --owner y":    "usage: railcat run resume --run <id>",
-		"verify run --check unit true":    "usage: railcat verify run --check",
-		"review gate --nope":              "usage: railcat review gate --author",
-		"policy check {}":                 "usage: railcat policy check <",
-		"policy check":                    "usage: railcat policy check <",
-		"run nonsense":                    "railcat help",
-		"nonsense":                        "railcat help",
-		"run resolve --action x --json":   `"next_action":"usage: railcat run resolve`,
-		"policy check extra words --json": `"next_action":"usage: railcat policy check`,
+		"run resolve --action x":           "usage: railcat run resolve --run",
+		"run resume --run x --owner y":     "usage: railcat run resume --run <id>",
+		"verify run --check unit true":     "usage: railcat verify run --check",
+		"review gate --nope":               "usage: railcat review gate --author",
+		"verify run --check unit false -h": "usage: railcat verify run --check",
+		"run claim --run -h --task a":      "usage: railcat run claim",
+		"policy check {}":                  "usage: railcat policy check <",
+		"policy check":                     "usage: railcat policy check <",
+		"run nonsense":                     "railcat help",
+		"nonsense":                         "railcat help",
+		"run resolve --action x --json":    `"next_action":"usage: railcat run resolve`,
+		"policy check extra words --json":  `"next_action":"usage: railcat policy check`,
 	} {
 		if out, code := run1(strings.Fields(args)...); code != 2 || !strings.Contains(out, want) {
 			t.Errorf("%s: %d %s", args, code, out)

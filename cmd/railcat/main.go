@@ -65,7 +65,8 @@ func run(args []string, in io.Reader, out io.Writer) int {
 	if machine {
 		args = slices.DeleteFunc(args, func(a string) bool { return a == "--json" })
 	}
-	if i := slices.IndexFunc(args, func(a string) bool { return a == "--help" || a == "-h" }); i >= 0 {
+	// Only right after the command words: behind another flag it may be a value, or belong to a check that then would not run.
+	if i := slices.IndexFunc(args, func(a string) bool { return strings.HasPrefix(a, "-") }); i >= 0 && i == len(args)-1 && (args[i] == "--help" || args[i] == "-h") {
 		args = append([]string{"help"}, args[:i]...)
 	}
 	if len(args) > 0 && args[0] == "help" {

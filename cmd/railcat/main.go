@@ -65,6 +65,16 @@ func run(args []string, in io.Reader, out io.Writer) int {
 	if machine {
 		args = slices.DeleteFunc(args, func(a string) bool { return a == "--json" })
 	}
+	// Only right after the command words: behind another flag it may be a value, or belong to a check that then would not run.
+	if i := slices.IndexFunc(args, func(a string) bool { return strings.HasPrefix(a, "-") }); i >= 0 && i == len(args)-1 && (args[i] == "--help" || args[i] == "-h") {
+		args = append([]string{"help"}, args[:i]...)
+	}
+	if len(args) > 0 && args[0] == "help" {
+		if _, err := io.WriteString(out, help(args[1:])); err != nil {
+			return 1
+		}
+		return 0
+	}
 	result := policy.Result{Status: "BLOCKED", Code: "INVALID_COMMAND"}
 	settings, configErr := config.Load()
 	switch {
@@ -106,11 +116,21 @@ func run(args []string, in io.Reader, out io.Writer) int {
 			result = policy.Check(r, settings)
 		}
 	}
+	next := ""
+	if result.Code == "INVALID_COMMAND" || result.Code == "INVALID_REQUEST" {
+		next = correct(args[:min(len(args), 2)]...)
+	}
 	var err error
 	if machine {
-		err = json.NewEncoder(out).Encode(result)
+		err = json.NewEncoder(out).Encode(struct {
+			policy.Result
+			NextAction string `json:"next_action,omitempty"`
+		}{result, next})
 	} else {
 		_, err = fmt.Fprintln(out, strings.TrimSpace(result.Status+" "+result.Code+" "+result.Risk))
+		if err == nil && next != "" {
+			_, err = fmt.Fprintln(out, "next: "+next)
+		}
 	}
 	if err != nil {
 		return 1

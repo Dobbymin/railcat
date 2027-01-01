@@ -18,7 +18,11 @@ import (
 // nil without it: requiring it lets the command guard see what will run.
 func verify(args, command []string, settings config.Settings, machine bool, out io.Writer) int {
 	fail := func(code string) int {
-		return printChecks(verification.Response{Status: "BLOCKED", Code: code}, machine, out)
+		r := verification.Response{Status: "BLOCKED", Code: code}
+		if code == "INVALID_COMMAND" {
+			r.NextAction = correct(args[:min(len(args), 2)]...)
+		}
+		return printChecks(r, machine, out)
 	}
 	if len(args) < 2 {
 		return fail("INVALID_COMMAND")

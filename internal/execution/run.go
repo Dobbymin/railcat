@@ -488,7 +488,12 @@ func (e *Engine) Finish(run, task, owner string, version int64, status, result s
 			return err
 		}
 		if len(used) > 0 {
-			if err := budget.Settle(tx, l, reservation(l), used); err != nil {
+			// a recovery lease reserved nothing: the use belongs to the last claim that did
+			id := reservation(l)
+			if err := tx.QueryRow("SELECT reservation_id FROM reservations WHERE resource_id = ? ORDER BY rowid DESC LIMIT 1", l.Resource).Scan(&id); err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			if err := budget.Settle(tx, l, id, used); err != nil {
 				return err
 			}
 		}

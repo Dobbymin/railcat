@@ -16,7 +16,11 @@ import (
 // reviews handles `review record|cross|status|gate`.
 func reviews(args []string, settings config.Settings, machine bool, in io.Reader, out io.Writer) int {
 	fail := func(code, detail string) int {
-		return printReview(review.Response{Status: "BLOCKED", Code: code, Detail: detail}, machine, out)
+		r := review.Response{Status: "BLOCKED", Code: code, Detail: detail}
+		if code == "INVALID_COMMAND" {
+			r.NextAction = correct(args[:min(len(args), 2)]...)
+		}
+		return printReview(r, machine, out)
 	}
 	if len(args) < 2 {
 		return fail("INVALID_COMMAND", "")

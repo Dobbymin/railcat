@@ -139,6 +139,15 @@ railcat review gate --require unit,screen --author anthropic  # 자동 머지 �
 
 서명 자산이 포함된 첫 릴리스부터 신뢰하는 배포본의 `./install.sh --engine`으로 설치합니다. 기존 v0.14.0에는 해당 자산이 없습니다. macOS/Linux의 arm64, amd64에서 GitHub CLI의 `gh attestation verify`가 필요합니다. 기본 버전은 package.json을 따릅니다. `./install.sh --engine vX.Y.Z`로 이전 버전도 같은 검증을 거쳐 설치할 수 있습니다. 설치 경로는 `~/.railcat/engine/railcat`입니다. 활성화 진단에 실패하면 기존 바이너리를 복원합니다.
 
+명령별 인자는 `railcat help [명령]`으로 확인합니다. 잘못된 명령에는 올바른 사용법을 함께 답합니다.
+
+Codex의 `workspace-write` 샌드박스는 홈 폴더 쓰기를 막아 엔진이 상태를 저장하지 못합니다. `~/.codex/config.toml`에 상태 폴더를 추가하세요.
+
+```toml
+[sandbox_workspace_write]
+writable_roots = ["/Users/<이름>/.railcat"]
+```
+
 ## Workflow
 
 <p align="center">

@@ -18,25 +18,27 @@ function runGit(args, cwd) {
 }
 
 export function extractPayload(rawInput) {
-  if (!rawInput) return { command: "", cwd: process.cwd() };
+  if (!rawInput) return { command: "", cwd: process.cwd(), antigravity: false };
   try {
     const data = JSON.parse(rawInput);
-    const toolInput = data?.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
+    const antigravity = Boolean(data?.toolCall);
+    const input = antigravity ? data.toolCall.args : data?.tool_input;
+    const toolInput = input && typeof input === "object" ? input : {};
     const command =
       toolInput.command ??
       toolInput.CommandLine ??
       data?.command ??
       data?.CommandLine ??
       "";
-    const candidateCwd = data?.cwd ?? toolInput.Cwd ?? toolInput.cwd ?? "";
+    const candidateCwd = (antigravity ? toolInput.Cwd || data.cwd : data?.cwd ?? toolInput.Cwd ?? toolInput.cwd) ?? "";
     const cwd =
       typeof candidateCwd === "string" && candidateCwd && fs.existsSync(candidateCwd) && fs.statSync(candidateCwd).isDirectory()
         ? candidateCwd
         : process.cwd();
-    return { command: String(command), cwd };
+    return { command: String(command), cwd, antigravity };
   } catch {
     // Fall back to the raw payload (stricter) when JSON parsing fails
-    return { command: `${splitAtQuotes(String(rawInput))}\n${rawInput}`, cwd: process.cwd() };
+    return { command: `${splitAtQuotes(String(rawInput))}\n${rawInput}`, cwd: process.cwd(), antigravity: false };
   }
 }
 
@@ -53,7 +55,7 @@ const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
 // Commands that run the command given in their arguments
 const WRAPPERS = new Set([
   "sudo", "doas", "env", "command", "builtin", "exec", "nohup", "setsid",
-  "time", "nice", "ionice", "timeout", "stdbuf", "caffeinate", "xargs",
+  "time", "nice", "ionice", "timeout", "stdbuf", "caffeinate", "xargs", "rtk",
 ]);
 const RESERVED_WORDS = new Set(["if", "then", "elif", "else", "while", "until", "do", "!", "{"]);
 
@@ -443,7 +445,18 @@ export function evaluateGuard({ command, cwd = process.cwd() }) {
 
 function main() {
   const raw = fs.readFileSync(0, "utf8");
-  const { command, cwd } = extractPayload(raw);
+  const { command, cwd, antigravity } = extractPayload(raw);
+  if (antigravity) {
+    // Antigravity ignores a hook that fails: only exit 0 with a decision blocks, also when the guard itself breaks
+    let result;
+    try {
+      result = evaluateGuard({ command, cwd });
+    } catch (error) {
+      result = { blocked: true, reason: `검사 실패 (${error.message})` };
+    }
+    process.stdout.write(JSON.stringify(result.blocked ? { decision: "deny", reason: `railcat guard: ${result.reason}` } : {}));
+    return;
+  }
   const result = evaluateGuard({ command, cwd });
   if (result.blocked) {
     process.stderr.write(`railcat guard: ${result.reason}\n`);

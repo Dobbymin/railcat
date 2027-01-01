@@ -56,7 +56,7 @@ func execute(args []string, settings config.Settings, machine bool, in io.Reader
 		name, rest = name+" "+rest[0], rest[1:]
 	}
 	fail := func(code string) int {
-		return print(execution.Response{Status: "BLOCKED", Code: code}, machine, out)
+		return print(execution.Response{Status: "BLOCKED", Code: code, NextAction: correct(name)}, machine, out)
 	}
 	spec, ok := commands[name]
 	if !ok {

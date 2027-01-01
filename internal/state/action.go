@@ -18,9 +18,25 @@ var (
 )
 
 // Action is one external call, such as creating or merging a pull request.
+// Resource is the lease resource that can resolve it.
 type Action struct {
-	ID, Run, Target, RequestID, ExternalID, State string
+	ID         string `json:"operation_id"`
+	Run        string `json:"run_id"`
+	Resource   string `json:"resource"`
+	Target     string `json:"target"`
+	RequestID  string `json:"request_id,omitempty"`
+	ExternalID string `json:"external_id,omitempty"`
+	State      string `json:"state"`
 }
+
+// UnresolvedError is ErrUnresolved naming the action that blocks.
+type UnresolvedError struct{ Action Action }
+
+func (e *UnresolvedError) Error() string {
+	return ErrUnresolved.Error() + ": " + e.Action.ID + " on " + e.Action.Resource
+}
+
+func (e *UnresolvedError) Unwrap() error { return ErrUnresolved }
 
 // Intend records an external call before it is made. The caller may make the
 // call only after this transaction has committed. Target names the external
@@ -33,17 +49,19 @@ func (tx *Tx) Intend(l Lease, a Action) error {
 	if err := tx.Guard(l); err != nil {
 		return err
 	}
+	if !LeaseCovers(l.Resource, a.Run) {
+		return errors.New("lease belongs to another run")
+	}
 	var n int
 	if err := tx.QueryRow("SELECT COUNT(*) FROM actions WHERE operation_id = ?", a.ID).Scan(&n); err != nil {
 		return err
 	} else if n > 0 {
 		return ErrRecorded
 	}
-	if err := tx.QueryRow("SELECT COUNT(*) FROM actions WHERE (resource_id = ? OR target = ?) AND state IN ('INTENT', 'BLOCKED')",
-		l.Resource, a.Target).Scan(&n); err != nil {
+	if b, found, err := tx.unresolved("resource_id = ?1 OR target = ?2", l.Resource, a.Target); err != nil {
 		return err
-	} else if n > 0 {
-		return ErrUnresolved
+	} else if found {
+		return &UnresolvedError{b}
 	}
 	if _, err := tx.Exec(`INSERT INTO actions (operation_id, run_id, resource_id, lease_version, target, request_id, state, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, a.ID, a.Run, l.Resource, l.Version, a.Target, a.RequestID, ActionIntent,
@@ -55,10 +73,14 @@ func (tx *Tx) Intend(l Lease, a Action) error {
 
 // Unresolved returns the action of a resource whose result is not known yet.
 func (tx *Tx) Unresolved(resource string) (Action, bool, error) {
+	return tx.unresolved("resource_id = ?1", resource)
+}
+
+func (tx *Tx) unresolved(where string, args ...any) (Action, bool, error) {
 	var a Action
-	err := tx.QueryRow(`SELECT operation_id, run_id, target, request_id, external_id, state FROM actions
-		WHERE resource_id = ? AND state IN ('INTENT', 'BLOCKED')`, resource).
-		Scan(&a.ID, &a.Run, &a.Target, &a.RequestID, &a.ExternalID, &a.State)
+	err := tx.QueryRow(`SELECT operation_id, run_id, resource_id, target, request_id, external_id, state FROM actions
+		WHERE state IN ('INTENT', 'BLOCKED') AND (`+where+`)`, args...).
+		Scan(&a.ID, &a.Run, &a.Resource, &a.Target, &a.RequestID, &a.ExternalID, &a.State)
 	if errors.Is(err, sql.ErrNoRows) {
 		return a, false, nil
 	}

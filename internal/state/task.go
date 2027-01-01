@@ -12,7 +12,10 @@ const (
 	TaskBlocked = "BLOCKED"
 )
 
-var ErrCycle = errors.New("dependency cycle")
+var (
+	ErrCycle = errors.New("dependency cycle")
+	ErrDone  = errors.New("task is already done")
+)
 
 type Run struct {
 	ID, Goal, Criteria, Mode, BaseCommit string
@@ -20,6 +23,7 @@ type Run struct {
 
 type Task struct {
 	ID, Playbook, Status, Worktree, InputVersion, Result string
+	Role, Difficulty                                     string // empty means worker, medium
 }
 
 // TaskResource is the lease resource of a task.
@@ -27,6 +31,14 @@ func TaskResource(run, task string) string { return "task:" + run + "/" + task }
 
 // "/" separates the two parts of a task resource.
 func validID(id string) bool { return id != "" && !strings.Contains(id, "/") }
+
+// LeaseCovers reports whether a lease on resource may record work for run: a
+// task lease belongs to one run, other resources are project-wide.
+func LeaseCovers(resource, run string) bool {
+	rest, isTask := strings.CutPrefix(resource, "task:")
+	owner, _, _ := strings.Cut(rest, "/")
+	return !isTask || owner == run
+}
 
 func (tx *Tx) AddRun(r Run) error {
 	if !validID(r.ID) {
@@ -43,8 +55,9 @@ func (tx *Tx) AddTask(run string, t Task) error {
 	if !validID(t.ID) {
 		return errors.New("invalid task id")
 	}
-	if _, err := tx.Exec("INSERT INTO tasks (run_id, task_id, playbook, worktree, input_version) VALUES (?, ?, ?, ?, ?)",
-		run, t.ID, t.Playbook, t.Worktree, t.InputVersion); err != nil {
+	if _, err := tx.Exec(`INSERT INTO tasks (run_id, task_id, playbook, worktree, input_version, role, difficulty)
+		VALUES (?, ?, ?, ?, ?, COALESCE(NULLIF(?, ''), 'worker'), COALESCE(NULLIF(?, ''), 'medium'))`,
+		run, t.ID, t.Playbook, t.Worktree, t.InputVersion, t.Role, t.Difficulty); err != nil {
 		return err
 	}
 	return tx.Event(run, "TASK_ADDED", t.ID, "")
@@ -61,12 +74,19 @@ func (tx *Tx) AddDependency(run, task, prerequisite string) error {
 	if cycle {
 		return ErrCycle
 	}
+	var done bool
+	if err := tx.QueryRow("SELECT EXISTS (SELECT 1 FROM tasks WHERE run_id = ? AND task_id = ? AND status = 'DONE')", run, task).Scan(&done); err != nil {
+		return err
+	}
+	if done {
+		return ErrDone // it finished without waiting for this prerequisite
+	}
 	_, err := tx.Exec("INSERT INTO dependencies VALUES (?, ?, ?)", run, task, prerequisite)
 	return err
 }
 
 func (tx *Tx) Tasks(run string) ([]Task, error) {
-	rows, err := tx.Query("SELECT task_id, playbook, status, worktree, input_version, result FROM tasks WHERE run_id = ? ORDER BY task_id", run)
+	rows, err := tx.Query("SELECT task_id, playbook, status, worktree, input_version, result, role, difficulty FROM tasks WHERE run_id = ? ORDER BY task_id", run)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +94,7 @@ func (tx *Tx) Tasks(run string) ([]Task, error) {
 	var tasks []Task
 	for rows.Next() {
 		var t Task
-		if err := rows.Scan(&t.ID, &t.Playbook, &t.Status, &t.Worktree, &t.InputVersion, &t.Result); err != nil {
+		if err := rows.Scan(&t.ID, &t.Playbook, &t.Status, &t.Worktree, &t.InputVersion, &t.Result, &t.Role, &t.Difficulty); err != nil {
 			return nil, err
 		}
 		tasks = append(tasks, t)

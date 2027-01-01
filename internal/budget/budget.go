@@ -66,6 +66,9 @@ func Reserve(tx *state.Tx, l state.Lease, id, run string, amounts Amounts) error
 	if err := tx.Guard(l); err != nil {
 		return err
 	}
+	if !state.LeaseCovers(l.Resource, run) {
+		return errors.New("lease belongs to another run")
+	}
 	var n int
 	if err := tx.QueryRow("SELECT COUNT(*) FROM reservations WHERE reservation_id = ?", id).Scan(&n); err != nil {
 		return err

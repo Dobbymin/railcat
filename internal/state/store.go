@@ -20,8 +20,9 @@ import (
 // and this one cannot be proven to be a move of it.
 var ErrAmbiguousProject = errors.New("project id belongs to another directory: move the project back, or delete its project-id file to start a new project")
 
-const schemaVersion = 1
+const schemaVersion = 2
 
+// schema is version 1. It is frozen: later changes are migrations.
 const schema = `
 CREATE TABLE project (one INTEGER PRIMARY KEY CHECK (one = 1), id_dir TEXT NOT NULL, dev INTEGER NOT NULL, ino INTEGER NOT NULL);
 CREATE TABLE runs (run_id TEXT PRIMARY KEY, goal TEXT NOT NULL, criteria TEXT NOT NULL, mode TEXT NOT NULL,
@@ -45,6 +46,22 @@ CREATE TABLE reservations (reservation_id TEXT NOT NULL, dimension TEXT NOT NULL
 	PRIMARY KEY (reservation_id, dimension));
 CREATE TABLE events (run_id TEXT NOT NULL, sequence INTEGER NOT NULL, kind TEXT NOT NULL, subject TEXT NOT NULL,
 	actor TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (run_id, sequence));
+`
+
+// claims describes the latest execution claim of a task: a recovery lease has
+// none. evidence and approvals are records, never permissions.
+const schema2 = `
+ALTER TABLE runs ADD COLUMN long INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN role TEXT NOT NULL DEFAULT 'worker';
+ALTER TABLE tasks ADD COLUMN difficulty TEXT NOT NULL DEFAULT 'medium';
+CREATE TABLE claims (run_id TEXT NOT NULL, task_id TEXT NOT NULL, owner TEXT NOT NULL, version INTEGER NOT NULL,
+	ttl INTEGER NOT NULL, pid INTEGER NOT NULL DEFAULT 0, pid_start TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY (run_id, task_id), FOREIGN KEY (run_id, task_id) REFERENCES tasks);
+CREATE TABLE evidence (run_id TEXT NOT NULL, task_id TEXT NOT NULL, target_version TEXT NOT NULL,
+	result TEXT NOT NULL, invalidated INTEGER NOT NULL DEFAULT 0, FOREIGN KEY (run_id, task_id) REFERENCES tasks);
+CREATE TABLE approvals (approval_id TEXT PRIMARY KEY, run_id TEXT NOT NULL, task_id TEXT NOT NULL, action TEXT NOT NULL,
+	target TEXT NOT NULL, target_version TEXT NOT NULL, invalidated INTEGER NOT NULL DEFAULT 0,
+	FOREIGN KEY (run_id, task_id) REFERENCES tasks);
 `
 
 type Store struct {
@@ -122,13 +139,18 @@ func (tx *Tx) prepare(id, idDir string) error {
 	if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	switch {
-	case version == 0:
-		if _, err := tx.Exec(schema + fmt.Sprintf("PRAGMA user_version = %d;", schemaVersion)); err != nil {
+	if version < 0 || version > schemaVersion {
+		return fmt.Errorf("unsupported state schema version %d", version)
+	}
+	if version < schemaVersion {
+		// Open runs this in one write transaction, so concurrent openers migrate once.
+		migration := schema2
+		if version == 0 {
+			migration = schema + schema2
+		}
+		if _, err := tx.Exec(migration + fmt.Sprintf("PRAGMA user_version = %d;", schemaVersion)); err != nil {
 			return err
 		}
-	case version != schemaVersion:
-		return fmt.Errorf("unsupported state schema version %d", version)
 	}
 	info, err := os.Stat(idDir)
 	if err != nil {

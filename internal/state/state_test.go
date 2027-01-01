@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Dobbymin/railcat/internal/budget"
 	"github.com/Dobbymin/railcat/internal/state"
 )
 
@@ -88,11 +89,48 @@ func TestTaskGraph(t *testing.T) {
 	if finish("a", "a", state.TaskFailed) == nil {
 		t.Fatal("a done task changed")
 	}
+	// A finished task cannot start waiting.
+	if err := s.Update(func(tx *state.Tx) error { return tx.AddDependency("r", "a", "c") }); !errors.Is(err, state.ErrCycle) {
+		t.Fatal(err)
+	}
+	update(t, s, func(tx *state.Tx) error { return tx.AddTask("r", state.Task{ID: "d"}) })
+	if err := s.Update(func(tx *state.Tx) error { return tx.AddDependency("r", "a", "d") }); !errors.Is(err, state.ErrDone) {
+		t.Fatal("prerequisite added to a done task:", err)
+	}
 	update(t, s, func(tx *state.Tx) error {
 		tasks, err := tx.Tasks("r")
-		if err != nil || len(tasks) != 3 || tasks[0].Status != state.TaskDone || tasks[2].Status != state.TaskPending {
+		if err != nil || len(tasks) != 4 || tasks[0].Status != state.TaskDone || tasks[2].Status != state.TaskPending {
 			t.Fatal(tasks, err)
 		}
 		return nil
 	})
+}
+
+// A task lease records nothing for another run, and a blocked target names the
+// resource that can resolve it.
+func TestActionAndReservationStayInTheirRun(t *testing.T) {
+	s := open(t, repo(t))
+	var a, b state.Lease
+	update(t, s, func(tx *state.Tx) (err error) {
+		for _, r := range []string{"r1", "r2"} {
+			err = errors.Join(err, tx.AddRun(state.Run{ID: r}), budget.SetLimit(tx, r, "calls", 5))
+		}
+		err = errors.Join(err, budget.SetLimit(tx, "", "calls", 5))
+		var e1, e2 error
+		a, e1 = tx.Acquire(state.TaskResource("r1", "a"), "me", time.Minute)
+		b, e2 = tx.Acquire(state.TaskResource("r2", "b"), "me", time.Minute)
+		return errors.Join(err, e1, e2)
+	})
+	if s.Update(func(tx *state.Tx) error { return tx.Intend(a, state.Action{ID: "x", Run: "r2", Target: "t"}) }) == nil {
+		t.Fatal("action recorded for another run")
+	}
+	if s.Update(func(tx *state.Tx) error { return budget.Reserve(tx, a, "x", "r2", budget.Amounts{"calls": 1}) }) == nil {
+		t.Fatal("budget reserved for another run")
+	}
+	update(t, s, func(tx *state.Tx) error { return tx.Intend(a, state.Action{ID: "d1", Run: "r1", Target: "prod"}) })
+	err := s.Update(func(tx *state.Tx) error { return tx.Intend(b, state.Action{ID: "d2", Run: "r2", Target: "prod"}) })
+	var blocked *state.UnresolvedError
+	if !errors.As(err, &blocked) || !errors.Is(err, state.ErrUnresolved) || blocked.Action.Resource != a.Resource || blocked.Action.ID != "d1" {
+		t.Fatal(err)
+	}
 }

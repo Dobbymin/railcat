@@ -613,3 +613,37 @@ func TestOtherBranchCannotCloseAMovedFinding(t *testing.T) {
 		})
 	}
 }
+
+// A finding stays where it was seen open, whatever base that was on, and with
+// work that merged the branch which closed it for itself.
+func TestClosingElsewhereDoesNotReachAReviewedBranch(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, autopilot)
+	look := func(want ...string) {
+		t.Helper()
+		b.check()
+		b.record("OK", `{"findings":[]}`)
+		b.gate(want)
+	}
+	b.git("switch", "-q", "main")
+	b.write("form.go", "package src // moved\n")
+	b.record("OK", p1)
+	b.git("stash", "-q", "-u")
+	b.commit("other.go", "package src\n") // main moves on before the work gets a branch
+	b.git("switch", "-q", "-c", "feat/moved")
+	b.git("stash", "pop", "-q")
+	b.commit("form.go", "package src // moved\n")
+	look("OPEN_P1:")
+
+	b.git("switch", "-q", "main")
+	b.git("switch", "-q", "-c", "feat/y")
+	b.commit("form.go", "package src // y\n")
+	id := b.run("", "LISTED", "status").Open[0].ID
+	v, _ := json.Marshal(review.Input{Findings: []review.Finding{}, Resolutions: []review.Resolution{{ID: id, Action: "dismissed", Reason: "not here"}}})
+	b.record("OK", string(v))
+
+	b.git("switch", "-q", "feat/moved")
+	look("OPEN_P1:")
+	b.git("merge", "-q", "-X", "ours", "feat/y")
+	look("OPEN_P1:")
+}

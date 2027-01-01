@@ -229,22 +229,24 @@ func load(tx *state.Tx, s scope) (h history, err error) {
 	}
 	for _, f := range findings {
 		found := h.byID[f.Review]
-		resolved, closed := false, false
+		first, closed := int64(0), false // the first review that closed it, anywhere
 		for _, c := range resolutions {
 			if c.Finding == f.ID {
-				resolved = true
-				closed = closed || s.direct(h.byID[c.Review]) // only a decision made here closes it here
+				if first == 0 || c.Review < first {
+					first = c.Review
+				}
+				closed = closed || h.byID[c.Review].Branch == s.branch // only a decision made here closes it here
 			}
 		}
 		if closed {
 			continue
 		}
 		if !s.direct(found) {
-			// Once somebody closed it, a branch has it only with the code it was
-			// found in: the same base, or a review here from before a rebase. One
-			// started after that work was merged does not.
-			here := !resolved || found.Base == s.base || slices.ContainsFunc(h.reviews, func(r state.Review) bool {
-				return r.Base == found.Base && overlap(r.Paths, found.Paths)
+			// Once somebody closed it, a branch still has it with the code it was
+			// found in: the same base, a review here at that base, or a review here
+			// while it was open. One started after that work was merged does not.
+			here := first == 0 || found.Base == s.base || slices.ContainsFunc(h.reviews, func(r state.Review) bool {
+				return (r.Base == found.Base || r.ID > found.ID && r.ID < first) && overlap(r.Paths, found.Paths)
 			})
 			if !here || !overlap(found.Paths, s.paths) {
 				continue

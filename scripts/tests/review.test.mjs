@@ -205,6 +205,9 @@ case "$*" in
   "api repos/{owner}/{repo}/collaborators/reader/permission"*) echo read;;
   "api repos/{owner}/{repo}/collaborators/down/permission"*) echo "HTTP 500" >&2; exit 1;;
   "api repos/{owner}/{repo}/collaborators/"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1;;
+  "repo view "*) echo main;;
+  "pr view "*baseRefName*) echo main;;
+  "pr list "*|"api repos/{owner}/{repo}/deployments"*) ;;
   "pr view "*mergeStateStatus*) cat "${root}/state" 2>/dev/null || echo CLEAN;;
   "pr view "*headRefName*) cat "${root}/pr" 2>/dev/null || echo "OPEN $(git branch --show-current)";;
   "pr view "*state*) if [ -f "${root}/merged" ]; then echo MERGED; else echo OPEN; fi;;

@@ -1,0 +1,23 @@
+[
+  { "name": "push to the default branch", "text": "on:\n  push:\n    branches: [main]\njobs:\n  a:\n    steps:\n      - run: bash deploy/deploy.sh\n", "deploys": true },
+  { "name": "short forms", "text": "on: [push, pull_request]\njobs: {a: {environment: production}}\n", "deploys": true },
+  { "name": "list at the left edge", "text": "on:\n- pull_request\n- push\njobs:\n  a:\n    environment: production\n", "deploys": true },
+  { "name": "inline filter of another branch", "text": "on: {push: {branches: [dev]}}\njobs: {a: {environment: production}}\n", "deploys": false },
+  { "name": "quoted key, block list, CRLF", "text": "\"on\":\r\n  push:\r\n    branches:\r\n      - 'main' # live\r\njobs:\r\n  a:\r\n    environment: production\r\n", "deploys": true },
+  { "name": "another branch", "text": "on:\n  push:\n    branches:\n      - release/*\n  workflow_dispatch:\njobs:\n  a:\n    environment: production\n", "deploys": false },
+  { "name": "branch pattern", "text": "on:\n  push:\n    branches: ['**']\njobs:\n  a:\n    environment: production\n", "deploys": true },
+  { "name": "branches-ignore is not evaluated", "text": "on:\n  push:\n    branches-ignore: [dev]\njobs:\n  a:\n    environment: production\n", "deploys": true },
+  { "name": "tags only", "text": "on:\n  push:\n    tags: ['v*']\njobs:\n  a:\n    steps:\n      - run: gh release create\n", "deploys": false },
+  { "name": "tags and branches", "text": "on:\n  push:\n    tags: ['v*']\n    branches: [main]\njobs:\n  a:\n    environment: production\n", "deploys": true },
+  { "name": "by hand", "text": "on:\n  workflow_dispatch:\njobs:\n  a:\n    steps:\n      - uses: docker/build-push-action@v6\n        with:\n          push: true\n", "deploys": false },
+  { "name": "pull request only", "text": "on:\n  pull_request:\njobs:\n  a:\n    environment: preview\n", "deploys": false },
+  { "name": "after CI", "text": "on:\n  workflow_run:\n    workflows: [CI]\n    types: [completed]\njobs:\n  a:\n    steps:\n      - run: kubectl apply -f k8s\n", "deploys": true },
+  { "name": "closed pull request", "text": "on:\n  pull_request:\n    types: [closed]\njobs:\n  a:\n    steps:\n      - run: npx vercel --prod\n", "deploys": true },
+  { "name": "CI on push does not deploy", "text": "on:\n  pull_request:\n  push:\n    branches: [main]\njobs:\n  a:\n    steps:\n      # deploy comes later\n      - run: cargo build --release\n      - run: ls target/release\n", "deploys": false },
+  { "name": "paths that did not change", "text": "on:\n  push:\n    branches: [main]\n    paths: [package.json]\njobs:\n  release:\n    steps:\n      - run: gh release create\n", "changed": ["src/a.ts"], "deploys": false },
+  { "name": "paths that changed", "text": "on:\n  push:\n    branches: [main]\n    paths:\n      - 'docs/**'\n      - package.json\njobs:\n  release:\n    steps:\n      - run: gh release create\n", "changed": ["src/a.ts", "package.json"], "deploys": true },
+  { "name": "path pattern", "text": "on:\n  push:\n    paths:\n      - 'apps/web/**'\n      - '!apps/web/README.md'\njobs:\n  a:\n    environment: production\n", "changed": ["apps/web/x.ts"], "deploys": true },
+  { "name": "pattern that is not evaluated", "text": "on:\n  push:\n    paths: ['[ab].txt']\njobs:\n  a:\n    environment: production\n", "changed": ["z"], "deploys": true },
+  { "name": "file name says it", "file": ".github/workflows/deploy.yml", "text": "on: push\njobs:\n  a:\n    steps:\n      - run: ./ship.sh\n", "deploys": true },
+  { "name": "no trigger that can be read", "text": "{on: push, jobs: {a: {environment: production}}}\n", "deploys": true }
+]

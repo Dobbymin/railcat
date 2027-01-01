@@ -143,6 +143,9 @@ echo "$pushed $*" >> "${calls}"
 case "$*" in
   "api graphql "*isMergeQueueEnabled*) echo false;;
   "api graphql "*) ;; # no comments
+  "repo view "*) echo main;;
+  "pr view "*baseRefName*) echo main;;
+  "pr list --base "*|"api repos/{owner}/{repo}/deployments"*) ;;
   "pr list "*) [ -f "${armed}" ] && echo 7; exit 0;;
   "pr view "*mergeStateStatus*) echo CLEAN;;
   "pr view "*state*) [ -f "${mergedFile}" ] && echo MERGED; exit 0;;

@@ -120,6 +120,7 @@ func (e *Engine) ancestor(a, b string) bool {
 // branch, and the paths it changes.
 type scope struct {
 	branch, base, top string
+	target            string // the default branch
 	version           string
 	commits           map[string]bool
 	paths             []string
@@ -140,6 +141,7 @@ func (e *Engine) scope() (s scope, err error) {
 	for _, ref := range refs {
 		if base, err := e.git("merge-base", ref, "HEAD"); err == nil && base != "" {
 			s.base = base
+			s.target = strings.TrimPrefix(strings.TrimPrefix(ref, "refs/remotes/origin/"), "refs/heads/")
 			break
 		}
 	}

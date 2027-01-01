@@ -2,9 +2,14 @@
 # The only way railcat pushes to and merges an issue branch. Run it on that branch.
 #   pr.sh push                              turn off auto-merge of the open PR, then push HEAD
 #   pr.sh merge <PR> [--not-runnable <reason>] <required check>...
-#                                           wait for the checks, then merge if HEAD is the PR head, passed the review
-#                                           and verify gates, and no comment is open. Exit 75: no answer yet,
+#                                           wait for the checks, then merge if HEAD is the PR head, holds the newest
+#                                           default branch, passed the review and verify gates, no comment is open, and
+#                                           the merge deploys nothing without an approver. Exit 75: no answer yet,
 #                                           run it again
+#   pr.sh deploys                           exit 1 and say why when merging this branch deploys without an approver
+#   pr.sh stack <branch>                    this branch builds on <branch>, whose PR is merged first
+#   pr.sh sync                              merge the newest base into this branch: the branch below it while that is
+#                                           open, the default branch once it is merged. Exit 3: conflict, nothing changed
 #   pr.sh comments <PR>                     list open comments of people with write access: id, author, kind, url
 #   pr.sh answer <PR> <id> <file>           reply with the file; resolves a review thread
 #   pr.sh seen <PR> <id>                    the comment asks for nothing (kept in this clone only)
@@ -82,6 +87,50 @@ open_comments() { # <PR>
   done <<< "$items"
 }
 
+# The branch this one is stacked on. gh reads the same setting as the base of a new PR.
+parent_key="branch.$branch.gh-merge-base"
+read_target() {
+  target=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)
+  [ -n "$target" ] || die "could not read the default branch"
+  parent=$(git config --get "$parent_key" || true)
+  [ "$parent" != "$target" ] || parent=
+}
+fetch_branch() { git fetch --quiet origin "+refs/heads/$1:refs/remotes/origin/$1" || die "could not fetch $1"; }
+
+on_current_base() { # <PR>
+  local base
+  base=$(gh pr view "$1" --json baseRefName --jq .baseRefName)
+  [ "$base" = "$target" ] || die "PR $1 goes into $base, not $target: merge the PR of $base first, then run sync"
+  # branch protection asks for this only when it is strict, and some plans have none
+  fetch_branch "$target"
+  git merge-base --is-ancestor "origin/$target" HEAD || die "the branch does not hold the newest $target: run sync, then review and verify again"
+  [ -z "$parent" ] || die "still stacked on $parent: run sync, then review and verify again"
+}
+
+deploys() {
+  command -v node >/dev/null || { echo "node is missing: could not tell whether the merge deploys"; return 1; }
+  node "$here/on-merge.mjs" "$target"
+}
+
+# PRs stacked on this branch: GitHub closes them when their base branch is deleted by a push
+retarget_children() {
+  local children n
+  children=$(gh pr list --base "$branch" --state open --limit 100 --json number --jq '.[].number') || return 1
+  for n in $children; do gh api -X PATCH "repos/{owner}/{repo}/pulls/$n" -f base="$target" >/dev/null || return 1; done
+}
+
+take() { # <commit> <name> [merge option]...: all of sync or nothing
+  local commit=$1 name=$2 files issue; shift 2
+  issue=${branch#*/}; issue=${issue%%-*}
+  case $issue in ""|*[!0-9]*) issue=;; *) issue=" (#$issue)";; esac
+  git merge --quiet --no-edit -m "chore: $name 병합$issue" "$@" "$commit" >&2 && return 0
+  files=$(git diff --name-only --diff-filter=U)
+  git merge --abort 2>/dev/null || true
+  git reset --quiet --hard "$head" # the working tree was clean at the start
+  die "could not merge $name ($commit); the branch is unchanged. Conflicts:
+${files:-none, see the message above}" 3
+}
+
 pr_head_is_ours() { # <PR>
   local remote pushed open i
   for i in 1 2 3 4 5 6; do
@@ -149,11 +198,13 @@ case ${1:-} in
     usage="usage: merge <PR> [--not-runnable <reason>] <required check>..."
     [ $# -ge 3 ] || die "$usage"
     pr=$2; shift 2
+    read_target
     not_runnable=
     if [ "$1" = --not-runnable ]; then not_runnable=${2:-}; [ -n "$not_runnable" ] && [ $# -ge 3 ] || die "$usage"; shift 2; fi
     case $1 in -*|auto|now) die "$usage";; esac
     gates() {
       pr_head_is_ours "$pr"
+      on_current_base "$pr"
       bash "$here/review.sh" gate
       if [ -f "$top/.claude/skills/verify/verify.sh" ]; then
         bash "$top/.claude/skills/verify/verify.sh" gate "$head"
@@ -177,11 +228,68 @@ $left"
         -f query='query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){isMergeQueueEnabled}}}')
       [ "$queue" = false ] || die "the default branch uses a merge queue: PR $pr stays open, ask the user"
       mergeable_now "$pr"
+      # last, so that a user who approves the deployment knows that nothing else is missing
+      found=$(deploys) || die "merging PR $pr deploys, and no approver is confirmed: PR $pr stays open, ask the user
+$found" 4
       # not --delete-branch: in a worktree gh then fails after the merge, because it cannot switch to the default branch.
       gh pr merge "$pr" --squash --match-head-commit "$head"
       merged || die "PR $pr is not merged yet: look at it on GitHub, its branch is kept"
     fi
+    if ! retarget_children; then
+      echo "merged; remote branch $branch is kept: a PR stacked on it could not be moved to $target" >&2
+      exit 0
+    fi
     git push --quiet origin --delete "$branch" 2>/dev/null || echo "merged; remote branch $branch is already gone or could not be deleted" >&2 ;;
+  deploys)
+    read_target
+    fetch_branch "$target"
+    deploys ;;
+  stack)
+    [ $# -eq 2 ] || die "usage: stack <branch>"
+    read_target
+    [ "$2" != "$target" ] && [ "$2" != "$branch" ] || die "a branch is stacked on another issue branch"
+    fetch_branch "$2"
+    git merge-base --is-ancestor "origin/$2" HEAD || die "this branch does not start from origin/$2"
+    git config "$parent_key" "$2" ;;
+  sync)
+    read_target
+    [ -z "$(git status --porcelain --untracked-files=all)" ] || die "uncommitted or untracked files: commit, ignore or remove them first"
+    fetch_branch "$target"
+    if [ -n "$parent" ]; then
+      row=$(gh pr list --head "$parent" --state all --limit 100 --json number,state,headRefOid,mergeCommit,baseRefName,isCrossRepository --jq '
+        map(select(.isCrossRepository | not)) | (map(select(.state == "OPEN")) + .)[0] // empty
+        | [.number, .state, .headRefOid, .mergeCommit.oid // "-", .baseRefName] | @tsv')
+      IFS=$'\t' read -r n state old squash base <<< "$row"
+      case $state in
+        OPEN)
+          fetch_branch "$parent"
+          take "origin/$parent" "$parent"
+          echo "sync: holds the newest $parent (PR $n is still open)"
+          exit 0;;
+        MERGED) [ "$base" = "$target" ] || die "PR $n of $parent was merged into $base, not $target: ask the user";;
+        *) die "$parent has no open or merged PR: ask the user what this branch should build on";;
+      esac
+      git fetch --quiet origin "refs/pull/$n/head" || die "could not fetch PR $n"
+      [ "$(git rev-parse FETCH_HEAD)" = "$old" ] || die "PR $n changed after its merge: ask the user"
+      # A squash shares no history with the commits below this branch, so merging it conflicts wherever both changed the
+      # same lines. Merge what it was made of instead, and when that is exactly its content, record it as merged.
+      if ! git merge-base --is-ancestor "$old" "origin/$target"; then
+        take "$old" "$parent"
+        take "$squash^1" "$target"
+        if [ "$(git merge-tree --write-tree "$squash^1" "$old" 2>/dev/null)" = "$(git rev-parse "$squash^{tree}")" ]; then
+          take "$squash" "$parent" -s ours
+        fi
+      fi
+    fi
+    take "origin/$target" "$target"
+    if [ -n "$parent" ]; then
+      for n in $(gh pr list --head "$branch" --base "$parent" --state open --json number --jq '.[].number'); do
+        gh api -X PATCH "repos/{owner}/{repo}/pulls/$n" -f base="$target" >/dev/null
+      done
+      git config --unset "$parent_key"
+    fi
+    echo "sync: holds the newest $target. What this branch changes now:"
+    git --no-pager diff --stat "origin/$target...HEAD" ;;
   comments)
     [ $# -eq 2 ] || die "usage: comments <PR>"
     open_comments "$2" ;;
@@ -200,5 +308,5 @@ $left"
     versioned "$3"
     case $3 in PRRT_*) die "a review thread is closed with answer, not seen";; esac
     echo "$3" >> "$seen" ;;
-  *) die "usage: push | merge <PR> <required check>... | comments <PR> | answer <PR> <id> <file> | seen <PR> <id>" ;;
+  *) die "usage: push | merge <PR> <required check>... | deploys | stack <branch> | sync | comments <PR> | answer <PR> <id> <file> | seen <PR> <id>" ;;
 esac

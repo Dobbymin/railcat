@@ -9,7 +9,7 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 const REFS = "skills/railcat/references";
 const INDEX_FILE = `${REFS}/index.json`;
 // 설치하면 skills/만 남으므로 본문 사본을 둔다. steps는 여러 플레이북이 함께 읽는 절차다
-const REF_DIRS = ["playbooks", "steps", "principles"];
+const REF_DIRS = ["playbooks", "steps", "principles", "roles"];
 const ADAPTERS = {
   claude: {
     dir: "commands",
@@ -122,9 +122,9 @@ export function build(root = REPO_ROOT) {
       if (!Object.hasOwn(ADAPTERS, adapter)) errors.push(`${p.file}: 없는 어댑터 대상: ${adapter}`);
     }
   }
-  const refs = { playbooks, steps, principles };
-  for (const { file, body } of [...playbooks, ...steps, ...principles]) {
-    for (const [ref, dir, id] of body.matchAll(/references\/(playbooks|steps|principles)\/([a-z0-9-]+)\.md/g)) {
+  const refs = { playbooks, steps, principles, roles };
+  for (const { file, body } of [...playbooks, ...steps, ...principles, ...roles]) {
+    for (const [ref, dir, id] of body.matchAll(/references\/(playbooks|steps|principles|roles)\/([a-z0-9-]+)\.md/g)) {
       if (!refs[dir].some((e) => e.id === id)) errors.push(`${file}: 없는 파일 참조: ${ref}`);
     }
   }

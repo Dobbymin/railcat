@@ -169,6 +169,19 @@ func TestSetupKeepsLimitsAfterBOM(t *testing.T) {
 	}
 }
 
+func TestModelAndBudgetLayers(t *testing.T) {
+	home := project(t)
+	write(t, filepath.Join(home, ".railcat/config.yaml"), "budget: {calls: 10, seconds: 60}\nmodels: {providers: [anthropic, openai], roles: {worker: openai/a}}")
+	write(t, team, "budget: {calls: 20, seconds: 30}\nmodels: {providers: [anthropic, google], roles: {worker: anthropic/b}}")
+	check(t, "config", "", 0, `"providers":["anthropic"],"models":{"worker":"anthropic/b"},"budget":{"calls":10,"seconds":30}`)
+	write(t, local, "models: {providers: [google]}")
+	check(t, "model --role worker --provider anthropic", "", 2, "PROVIDER_NOT_ALLOWED") // nothing left is allowed
+	for _, bad := range []string{"models: {roles: {reviwer: a/b}}", "models: {providers: anthropic}", "models: {roles: {worker: 1}}", "budget: {calls: -1}", "budget: {calls: many}"} {
+		write(t, local, bad)
+		check(t, "config", "", 2, "INVALID_CONFIG")
+	}
+}
+
 // macOS file systems treat each pair as one file.
 func TestCaseFolding(t *testing.T) {
 	project(t)

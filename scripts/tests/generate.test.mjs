@@ -66,6 +66,7 @@ describe("generate.mjs", () => {
     assert.equal(files["skills/railcat/references/steps/trace.md"], "단계\n");
     assert.equal(`---\ndescription: 작업한다 (all이면 병렬)\n---\n${files["skills/railcat/references/playbooks/work.md"]}`, files["commands/work.md"]);
     assert.deepEqual(index.roles, [{ id: "reviewer", description: "검토자" }]);
+    assert.equal(files["skills/railcat/references/roles/reviewer.md"], "본문\n");
   });
 
   it("allows repository paths that merely contain a home directory", () => {

@@ -18,6 +18,9 @@ var invalid = errors.New("invalid configuration")
 var modes = []string{"guided", "auto", "autopilot"}
 var workflows = []string{"none", "local", "pr", "github"}
 
+// Roles are the agent roles a model can be set for.
+var Roles = []string{"researcher", "worker", "reviewer", "verifier", "architect", "steward"}
+
 type Settings struct {
 	Root           string          `json:"-"`
 	Mode           string          `json:"mode"`
@@ -26,6 +29,10 @@ type Settings struct {
 	Packs          map[string]bool `json:"packs"`
 	Automation     bool            `json:"automation"`
 	High, Critical []string        `json:"-"`
+	// Providers is nil when no layer restricts them. Empty allows none.
+	Providers []string          `json:"providers,omitempty"`
+	Models    map[string]string `json:"models,omitempty"` // by role, as provider/model
+	Budget    map[string]int64  `json:"budget,omitempty"` // project limits by dimension
 }
 type layer struct {
 	Version   int `yaml:"schema_version"`
@@ -37,6 +44,11 @@ type layer struct {
 	Automation struct{ Enabled *bool }
 	Packs      map[string]bool
 	Risk       struct{ High, Critical []string }
+	Models     struct {
+		Providers []string
+		Roles     map[string]string
+	}
+	Budget map[string]int64
 }
 
 // Keep legacy and extension keys verbatim, but reject misspelled policy fields.
@@ -54,7 +66,7 @@ func parse(b []byte) (layer, error) {
 		}
 	}
 	for k, n := range fields {
-		allowed := map[string]string{"execution": "mode", "git": "workflow", "review": "max_rounds", "automation": "enabled", "risk": "high critical", "packs": "scaffold migrate deploy observability"}[k]
+		allowed := map[string]string{"execution": "mode", "git": "workflow", "review": "max_rounds", "automation": "enabled", "risk": "high critical", "packs": "scaffold migrate deploy observability", "models": "providers roles", "budget": "*"}[k]
 		if allowed == "" {
 			continue
 		}
@@ -63,7 +75,7 @@ func parse(b []byte) (layer, error) {
 		}
 		for i := 0; i < len(n.Content); i += 2 {
 			v := n.Content[i+1]
-			if k == "risk" {
+			if k == "risk" || (k == "models" && n.Content[i].Value == "providers") {
 				if v.Kind != yaml.SequenceNode {
 					return l, invalid
 				}
@@ -73,7 +85,20 @@ func parse(b []byte) (layer, error) {
 					}
 				}
 			}
-			if !slices.Contains(strings.Fields(allowed), n.Content[i].Value) || v.Tag == "!!null" || v.Kind == yaml.AliasNode {
+			if k == "models" && n.Content[i].Value == "roles" {
+				if v.Kind != yaml.MappingNode {
+					return l, invalid
+				}
+				for j := 0; j < len(v.Content); j += 2 {
+					if !slices.Contains(Roles, v.Content[j].Value) || v.Content[j+1].Tag != "!!str" {
+						return l, invalid
+					}
+				}
+			}
+			if k == "budget" && v.Tag != "!!int" {
+				return l, invalid
+			}
+			if (allowed != "*" && !slices.Contains(strings.Fields(allowed), n.Content[i].Value)) || v.Tag == "!!null" || v.Kind == yaml.AliasNode {
 				return l, invalid
 			}
 		}
@@ -95,6 +120,11 @@ func parse(b []byte) (layer, error) {
 	}
 	for _, p := range append(l.Risk.High, l.Risk.Critical...) {
 		if p == "" || path.IsAbs(p) || path.Clean(p) != p || p == ".." || strings.HasPrefix(p, "../") || strings.ContainsAny(p, "\\:*?[]") {
+			return l, invalid
+		}
+	}
+	for _, v := range l.Budget {
+		if v < 0 {
 			return l, invalid
 		}
 	}
@@ -200,6 +230,28 @@ func Load() (Settings, error) {
 			}
 			s.Automation = (!autoSet || s.Automation) && *l.Automation.Enabled
 			autoSet = true
+		}
+		// Restrictions all apply: providers intersect and the lowest limit wins.
+		if p := l.Models.Providers; p != nil {
+			if s.Providers == nil {
+				s.Providers = p
+			} else {
+				s.Providers = slices.DeleteFunc(slices.Clone(s.Providers), func(v string) bool { return !slices.Contains(p, v) })
+			}
+		}
+		for k, v := range l.Models.Roles {
+			if s.Models == nil {
+				s.Models = map[string]string{}
+			}
+			s.Models[k] = v
+		}
+		for k, v := range l.Budget {
+			if s.Budget == nil {
+				s.Budget = map[string]int64{}
+			}
+			if old, ok := s.Budget[k]; !ok || v < old {
+				s.Budget[k] = v
+			}
 		}
 		s.High = append(s.High, l.Risk.High...)
 		s.Critical = append(s.Critical, l.Risk.Critical...)

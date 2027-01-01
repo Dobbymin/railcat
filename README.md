@@ -96,6 +96,27 @@ printf '%s\n' '{"action":"edit","target":"auth/session.go","risk":"medium"}' | /
 - 기본값은 `execution.mode: auto`, `git.workflow: github`, `review.max_rounds: 3`입니다. 전역 `~/.railcat/config.yaml`, 프로젝트, 개인 순으로 읽습니다. Git 권한은 가장 좁은 범위로 제한하고 `risk.high`, `risk.critical` 경로 목록은 합칩니다. 경로는 저장소 기준으로 입력합니다.
 - `policy check`는 요청만 판정합니다. 예시 결과는 `ASK`이며 종료 코드는 2입니다. `ALLOW`만 0입니다. 현재 직접 승인 수단이 없어 `critical`은 항상 차단합니다. 실제 명령 실행, diff 검증, Stable 전환은 하지 않습니다.
 
+목표 실행은 `run` 명령으로 기록합니다. 엔진은 작업, 모델, 외부 명령을 직접 실행하지 않습니다. 프로젝트 예산과 모델 설정은 `.railcat/config.yaml`에 둡니다.
+
+```yaml
+budget: {calls: 100}              # 프로젝트 상한. 여러 설정 중 가장 작은 값
+models:
+  providers: [anthropic]          # 허용 제공자. 여러 설정의 교집합
+  roles: {reviewer: anthropic/claude-opus}   # provider/model
+```
+
+```bash
+railcat run start <<'JSON'
+{"run_id":"g1","goal":"로그인 고치기","criteria":["테스트 통과"],"limits":{"calls":10},
+ "tasks":[{"id":"a","playbook":"investigate","role":"researcher"},{"id":"b","playbook":"fix","depends_on":["a"]}]}
+JSON
+railcat run claim --run g1 --task a --owner claude --amount calls=3 --provider anthropic
+railcat run finish --run g1 --task a --owner claude --version 1 --status DONE --used calls=2
+railcat run status --run g1
+```
+
+`next`, `heartbeat`, `release`, `intend`, `resolve`, `resume`, `cancel`, `supervise`와 `railcat model`도 있습니다. 끊긴 실행은 `status`가 알려 줄 뿐이며 자동으로 재개하지 않습니다. 계획의 `limits`에는 `budget`의 모든 항목을 적습니다. 실행에 적용되는 항목은 시작할 때 정해집니다. 나중에 `budget`에 추가한 항목은 새 실행부터 적용되고, 뺀 항목은 그 항목으로 시작한 실행에 남습니다.
+
 서명 자산이 포함된 첫 릴리스부터 신뢰하는 배포본의 `./install.sh --engine`으로 설치합니다. 기존 v0.14.0에는 해당 자산이 없습니다. macOS/Linux의 arm64, amd64에서 GitHub CLI의 `gh attestation verify`가 필요합니다. 기본 버전은 package.json을 따릅니다. `./install.sh --engine vX.Y.Z`로 이전 버전도 같은 검증을 거쳐 설치할 수 있습니다. 설치 경로는 `~/.railcat/engine/railcat`입니다. 활성화 진단에 실패하면 기존 바이너리를 복원합니다.
 
 ## Workflow

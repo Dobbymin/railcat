@@ -26,7 +26,12 @@
         "model-the-domain",
         "test-behavior"
       ],
-      "roles": [],
+      "roles": [
+        "researcher",
+        "reviewer",
+        "verifier",
+        "worker"
+      ],
       "adapters": [
         "claude"
       ]
@@ -47,7 +52,12 @@
         "encode-lessons",
         "test-behavior"
       ],
-      "roles": [],
+      "roles": [
+        "researcher",
+        "reviewer",
+        "verifier",
+        "worker"
+      ],
       "adapters": [
         "claude"
       ]
@@ -89,7 +99,9 @@
       "principles": [
         "protect-context"
       ],
-      "roles": [],
+      "roles": [
+        "researcher"
+      ],
       "adapters": [
         "claude"
       ]
@@ -138,7 +150,12 @@
         "explain-the-number",
         "test-behavior"
       ],
-      "roles": [],
+      "roles": [
+        "researcher",
+        "reviewer",
+        "verifier",
+        "worker"
+      ],
       "adapters": [
         "claude"
       ]
@@ -148,7 +165,11 @@
       "description": "현재 이슈 브랜치로 PR을 만들고, 남은 작업을 이슈화한 뒤 다른 에이전트의 리뷰와 실행 검증을 거쳐 CI 통과 시 squash merge한다",
       "aliases": [],
       "principles": [],
-      "roles": [],
+      "roles": [
+        "reviewer",
+        "steward",
+        "verifier"
+      ],
       "adapters": [
         "claude"
       ]
@@ -179,7 +200,13 @@
         "subtract-before-adding",
         "test-behavior"
       ],
-      "roles": [],
+      "roles": [
+        "architect",
+        "researcher",
+        "reviewer",
+        "verifier",
+        "worker"
+      ],
       "adapters": [
         "claude"
       ]
@@ -199,7 +226,11 @@
       "description": "이슈 번호로 브랜치를 만들고 구현·커밋한다 (all이면 모든 이슈를 병렬로 구현·머지)",
       "aliases": [],
       "principles": [],
-      "roles": [],
+      "roles": [
+        "reviewer",
+        "verifier",
+        "worker"
+      ],
       "adapters": [
         "claude"
       ]
@@ -343,5 +374,30 @@
       "when": "경계, 상태, 외부 입력"
     }
   ],
-  "roles": []
+  "roles": [
+    {
+      "id": "architect",
+      "description": "설계할 때 호출부와 계약을 먼저 정하는 추가 지침"
+    },
+    {
+      "id": "researcher",
+      "description": "코드와 기록을 읽어 호출부와 파급 범위를 파악한다"
+    },
+    {
+      "id": "reviewer",
+      "description": "구현자와 분리된 문맥에서 원래 조건과 실제 diff를 검토한다"
+    },
+    {
+      "id": "steward",
+      "description": "PR을 관리하는 추가 지침이며 권한을 더하지 않는다"
+    },
+    {
+      "id": "verifier",
+      "description": "고정한 성공 조건을 독립적으로 확인한다"
+    },
+    {
+      "id": "worker",
+      "description": "허용된 작업 공간에서 구현하고 재현 검사를 수행한다"
+    }
+  ]
 }

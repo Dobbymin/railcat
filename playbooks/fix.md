@@ -4,7 +4,7 @@ description: 재현 가능한 결함의 원인을 찾아 고치고 회귀를 확
 argument-hint: "<증상>"
 aliases: [bugfix, bug fix, debug, 버그 수정, 오류 수정, 버그 고치기]
 principles: [boundary-discipline, test-behavior, encode-lessons]
-roles: []
+roles: [researcher, worker, reviewer, verifier]
 adapters: [claude]
 ---
 

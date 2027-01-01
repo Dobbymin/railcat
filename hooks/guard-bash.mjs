@@ -207,6 +207,8 @@ class Guard {
     const name = commandName(words[0].text);
     const args = words.slice(1);
     if (WRAPPERS.has(name)) {
+      const verified = verifiedCommand(words);
+      if (verified) return this.runWords(verified, stdin, world);
       const target = args.findIndex(({ text }) => isInspected(commandName(text)));
       return target === -1 ? unchanged(world) : this.runWords(args.slice(target), stdin, world);
     }
@@ -217,7 +219,8 @@ class Guard {
     if (name === "git") return this.runGitCommand(args, world);
     if (name === "docker") checkDocker(args.map(({ text }) => text));
     if (name === "docker-compose") checkDocker(["compose", ...args.map(({ text }) => text)]);
-    return unchanged(world);
+    const verified = verifiedCommand(words);
+    return verified ? this.runWords(verified, stdin, world) : unchanged(world);
   }
 
   runShell(args, stdin, world) {
@@ -292,7 +295,18 @@ class Guard {
 }
 
 function isInspected(name) {
-  return WRAPPERS.has(name) || SHELLS.has(name) || ["git", "docker", "docker-compose", "eval", "ssh"].includes(name);
+  return WRAPPERS.has(name) || SHELLS.has(name) || ["git", "docker", "docker-compose", "eval", "ssh", "railcat"].includes(name);
+}
+
+// The command that `railcat verify run ... -- <command>` runs itself, when it is one to inspect. The
+// engine splits at the first `--` too. Any program name, since the path to the engine is often a variable.
+function verifiedCommand(words) {
+  const dashes = words.findIndex(({ text }) => text === "--");
+  const head = words.slice(0, Math.max(dashes, 0)).map(({ text }) => text);
+  const verify = head.indexOf("verify");
+  if (verify === -1 || head.indexOf("run", verify + 1) === -1) return null;
+  const target = words.slice(dashes + 1);
+  return target.length > 0 && isInspected(commandName(target[0].text)) ? target : null;
 }
 
 function parseScript(text) {

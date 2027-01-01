@@ -31,9 +31,9 @@ Paths below are relative to the resolved docs path (`<docs>`).
 ## 1-1. Planning level
 
 Settle the level before Stage A, B or C, in this order:
-1. The level the user names ("quick", "간단히", "deep", "깊게").
-2. The `level` of the existing `<docs>/prd.md`. An existing PRD without the field is `standard`.
-3. Your judgment of size and risk, below. Say the level and the reason in one line and go on; do not ask.
+1. An existing `<docs>/prd.md` keeps its `level`; without the field it is `standard`. A level the user names for an addition or change ("quick", "간단히") then sets only how deep you interview about that change: the recorded `level` and the set of documents stay. Say so in one line. Only an explicit request to change the level of the plan itself ("이 기획을 deep으로 올려줘") changes it, as described at the end of this section.
+2. No PRD yet: the level the user names ("quick", "간단히", "deep", "깊게").
+3. Otherwise your judgment of size and risk, below. Say the level and the reason in one line and go on; do not ask.
 
 | Level | For | Documents |
 |---|---|---|
@@ -41,7 +41,7 @@ Settle the level before Stage A, B or C, in this order:
 | `standard` | Everything between | Stages A, B, B-2, C |
 | `deep` | Several deployable units, a migration that cannot be undone, or an architecture choice that is costly to reverse | The standard documents with the deep additions below |
 
-Record it as `level` in the frontmatter of `prd.md`.
+Record it as `level` in the frontmatter of a new `prd.md`. `level: quick` also tells the later stages that section 6 of `prd.md` is the task list, so MUST NOT write it into a PRD whose tasks are in `mvp.md`.
 
 **Every level**
 - Update the documents that exist instead of writing new ones beside them. A PRD under another path or name counts: ask whether to continue it only when more than one could be meant.
@@ -49,9 +49,8 @@ Record it as `level` in the frontmatter of `prd.md`.
 
 **Quick**
 - No `idea.md`, `PRODUCT.md`, `SECURITY.md` or `mvp.md`, and no Stage B-2 or C. The preconditions of Stage B and C do not apply. Interview as in Stage A, for the sections of the template only, then write `prd.md`.
-- Section 6 of the template holds the Epics and Tasks; the Stage C rules for them apply, with its 보안 and 데이터 처리 sections in place of `docs/SECURITY.md`. Carry each threat into the acceptance criteria of its Task, because an agent working on the issue may see only the issue.
+- Section 6 of the template holds the Epics and Tasks; the Stage C rules for them apply, with its 보안 and 데이터 처리 sections in place of `docs/SECURITY.md`. Carry each threat into the acceptance criteria of its Task, because an agent working on the issue may see only the issue. When `<docs>` is outside the repo, also carry the 데이터 처리 rules that concern the Task.
 - Personal data, secrets, payment, auth or an irreversible change: keep the level and extend 보안 and 데이터 처리 (each asset, who can reach it, each threat, retention and deletion, recovery). Tell the user when you think another level fits better; they decide.
-- The repo already has standard documents → do not fold them into one. Change only the affected items where they are.
 
 **Deep**, in addition to standard
 - `prd.md`: a last section `## 8. 대안 비교` (대안, 장점, 단점, 선택과 근거), at least two real alternatives for each major decision.
@@ -59,7 +58,7 @@ Record it as `level` in the frontmatter of `prd.md`.
 - `docs/SECURITY.md`: 막을 위협 covers every row of 신뢰 경계 against every HIGH asset.
 - An ADR for each decision that is costly to reverse. A research note or roadmap only when someone will read it apart from these documents.
 
-**Changing the level** of an existing PRD: move the approved content to where the new level keeps it and do not ask about it again. Only content the new level adds is `pending` (section 4). `idea.md` is not written afterwards.
+**Changing the level** of an existing plan, only on that explicit request: move the approved content to where the new level keeps it and do not ask about it again. Only content the new level adds is `pending` (section 4). `idea.md` is not written afterwards. Down to `quick`: rewrite `prd.md` in the quick template with the Epics and Tasks of `mvp.md` (keep `이슈: #N`) and the content of `SECURITY.md`, then set `mvp.md`, `PRODUCT.md` and `SECURITY.md` to `superseded`.
 
 ## 2. Writing rules (Stages A–C and ADR)
 
@@ -184,7 +183,7 @@ After writing each document (Stage B-2: both files together):
 
 ### Who decides, by mode
 
-The mode is `execution.mode`. `~/.railcat/engine/railcat config --json` prints it as `mode` when that binary is installed. Otherwise take the most restrictive value (`guided` < `auto` < `autopilot`) among `~/.railcat/config.yaml`, `.railcat/config.yaml` and `.railcat/local.yaml`; none set → `auto`, unreadable → `guided`. Only the user changes it.
+The mode is `execution.mode`. `~/.railcat/engine/railcat config --json` prints it as `mode` when that binary is installed. Otherwise take the most restrictive value (`guided` < `auto` < `autopilot`) among `~/.railcat/config.yaml`, `.railcat/config.yaml` and `.railcat/local.yaml`; none set → `auto`. `local.yaml` may only restrict: a less restrictive value there than in the other files (or than `auto`, when they set none) is invalid. Invalid or unreadable → `guided`. Only the user changes it.
 
 | Mode | Approval |
 |---|---|

@@ -1,6 +1,6 @@
 // Offline checks of the log access scaffold: docker and ssh are stubs.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,7 +8,7 @@ import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const SCRIPT = path.join(ROOT, "skills/railcat-deploy/scripts/scaffold-logs.sh");
+const SCRIPT = path.join(ROOT, "skills/railcat-observability/scripts/scaffold-logs.sh");
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "railcat-logs-"));
 after(() => fs.rmSync(work, { recursive: true, force: true }));
 
@@ -26,7 +26,17 @@ function repo(name, { frontend = false, compose = true } = {}) {
       encoding: "utf8",
       env: { PATH: `${path.join(dir, "bin")}:/usr/bin:/bin`, ...env },
     });
-  return { dir, scaffold, stub, run, read: (p) => fs.readFileSync(path.join(dir, p), "utf8") };
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, stdio: "pipe" });
+  // the config as it is on the default branch of origin
+  const publish = (config) => {
+    if (!fs.existsSync(path.join(dir, ".git"))) git("init", "-q", "-b", "main");
+    fs.mkdirSync(path.join(dir, ".railcat"), { recursive: true });
+    fs.writeFileSync(path.join(dir, ".railcat/config.yaml"), config);
+    git("add", "-f", ".railcat/config.yaml");
+    git("commit", "-q", "--allow-empty", "-m", "config");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+  };
+  return { dir, scaffold, stub, run, git, publish, read: (p) => fs.readFileSync(path.join(dir, p), "utf8") };
 }
 
 describe("production log access", () => {
@@ -128,8 +138,9 @@ describe("production log access", () => {
   });
 
   it("uses only the log key and its own config, and passes no other arguments to ssh", () => {
-    const { scaffold, stub, run, dir } = repo("client");
+    const { scaffold, stub, run, dir, publish } = repo("client");
     scaffold();
+    publish("observability: { production_logs: true }\n");
     stub("ssh", 'printf "%s\\n" "$@"');
     assert.equal(run("logs.sh", ["status"], { HOME: dir }).status, 78);
     fs.mkdirSync(path.join(dir, ".ssh"));
@@ -147,6 +158,62 @@ describe("production log access", () => {
     assert.ok(args.includes("IdentitiesOnly=yes"));
     assert.ok(args.includes("ControlPath=none"));
     assert.deepEqual(args.slice(-3), ["--", "my-app-logs", "backend 50 1h"]);
+  });
+
+  it("does not reach the server unless the default branch allows it", () => {
+    const { scaffold, stub, run, dir, publish, git } = repo("allowed");
+    scaffold();
+    stub("ssh", `echo called >> "${path.join(dir, "calls")}"`);
+    fs.mkdirSync(path.join(dir, ".ssh"));
+    for (const f of ["my-app-logs.conf", "my-app-logs"]) fs.writeFileSync(path.join(dir, ".ssh", f), "");
+    const file = (name, text) => fs.writeFileSync(path.join(dir, ".railcat", name), text);
+    const status = (cwd = dir) =>
+      spawnSync("bash", [path.join(cwd, "deploy/logs.sh"), "status"], { encoding: "utf8", env: { PATH: `${path.join(dir, "bin")}:/usr/bin:/bin`, HOME: dir } }).status;
+
+    assert.equal(run("logs.sh", ["status"], { HOME: dir }).status, 77, "no git repository");
+    for (const config of [
+      "github: { autoMerge: true }\n",
+      "packs: { observability: true }\n",
+      "deploy: { trigger: on-merge }\nobservability: { mode: recover }\n",
+      "observability: { production_logs: false }\n",
+      "observability: { production_logs: maybe }\n",
+      "# observability: { production_logs: true }\n",
+      "observability:\n  mode: diagnose # production_logs: true\n",
+      "packs: { observability: false }\nobservability: { production_logs: true }\n",
+      'packs: { "observability": false }\nobservability: { production_logs: true }\n',
+      "packs:\n  observability: no\nobservability:\n  production_logs: true\n",
+    ]) {
+      publish(config);
+      assert.equal(status(), 77, config);
+    }
+    // the working tree and a commit that is not on the default branch allow nothing
+    file("config.yaml", "observability: { production_logs: true }\n");
+    assert.equal(status(), 77);
+    git("commit", "-qam", "allow myself");
+    assert.equal(status(), 77);
+    assert.equal(fs.existsSync(path.join(dir, "calls")), false);
+
+    for (const config of [
+      "observability: { mode: diagnose, production_logs: true, sentry: true }\n",
+      "packs: { observability: true }\nobservability:\r\n  production_logs: true # asked on 2027-01-01\r\n",
+    ]) {
+      publish(config);
+      assert.equal(status(), 0, config);
+    }
+    // this computer can take it away, also for its linked worktrees
+    git("add", "deploy");
+    git("commit", "-qm", "scripts");
+    const linked = path.join(dir, "linked");
+    git("worktree", "add", "-q", linked);
+    assert.equal(status(linked), 0);
+    const calls = () => fs.readFileSync(path.join(dir, "calls"), "utf8").length;
+    const before = calls();
+    for (const local of ["packs: { observability: false }\n", 'observability: {"production_logs":false}\n', "observability:\n  production_logs: off\n"]) {
+      file("local.yaml", local);
+      assert.equal(status(), 77, local);
+      assert.equal(status(linked), 77, local);
+    }
+    assert.equal(calls(), before);
   });
 
   it("reads a compose name with a comment, quotes or CRLF", () => {

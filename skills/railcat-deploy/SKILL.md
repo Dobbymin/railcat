@@ -1,6 +1,6 @@
 ---
 name: railcat-deploy
-description: Set up and run production deploys for a railcat project — Docker Compose + Nginx on the user's own server via a GitHub Actions self-hosted runner, with health-checked rollback to the previous images. Use when the user runs /railcat:deploy or asks to set up deployment, deploy, check deploy status, diagnose a failed deploy, or read production logs and errors ("운영 로그 봐줘", Sentry).
+description: Set up and run production deploys for a railcat project — Docker Compose + Nginx on the user's own server via a GitHub Actions self-hosted runner, with health-checked rollback to the previous images. Use when the user runs /railcat:deploy or asks to set up deployment, deploy, check deploy status, or diagnose a failed deploy. Problems after a deploy that passed, and production logs, belong to railcat-observability.
 ---
 
 # railcat-deploy
@@ -19,7 +19,7 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 |---|---|
 | Production env | Lives only on the server, e.g. `/home/<user>/<app>-prod.env`. The repo has only `.env.prod.example`. |
 | Local env | `.env.local`, never committed. |
-| Server access | The agent does not connect to the server. Only exception: `deploy/logs.sh`, with a key that can only read logs ([references/observability.md](references/observability.md)). |
+| Server access | The agent does not connect to the server. Only exception: `deploy/logs.sh`, with a key that can only read logs, when the project allows it (`railcat-observability`). |
 | Agent | MUST NOT print, log, read back, or ask for secret values or runner registration tokens. Give the user the file path or the terminal command to edit it instead. |
 
 ## 1. Pick the mode
@@ -34,7 +34,7 @@ First: this skill is the optional `deploy` pack. When `packs.deploy` is `false` 
 | `deploy/deploy.sh` missing | section 2 (setup) |
 | Setup done, user wants to deploy | section 4 |
 | User asks status / why it failed | section 5 |
-| User asks for production logs, errors or Sentry | [references/observability.md](references/observability.md): section 3 when `deploy/logs.sh` exists, otherwise from the start |
+| User asks for production logs, errors or Sentry, or production broke after a deploy that passed | the `railcat-observability` skill |
 
 ## 2. Setup — files
 
@@ -114,7 +114,7 @@ Tell the user, in Korean, each step and who does it. Steps marked **user** MUST 
    echo '{"reviewers":[{"type":"User","id":<id>}]}' | gh api -X PUT repos/{owner}/{repo}/environments/production --input -
    ```
 6. Confirm the runner is online: `gh api repos/{owner}/{repo}/actions/runners --jq '.runners[] | {name,status}'`.
-7. After the first healthy deploy, offer read access to production logs once: [references/observability.md](references/observability.md).
+7. After the first healthy deploy, offer read access to production logs once: `railcat-observability`, `references/logs.md`. Not when `packs.observability` is `false`.
 
 ## 4. Deploy
 
@@ -122,10 +122,10 @@ Tell the user, in Korean, each step and who does it. Steps marked **user** MUST 
 2. Find the run of this commit; a merge does not always start one: `gh run list --workflow deploy.yml --commit <sha of main> --limit 1 --json databaseId,status`. None after a minute → say so and ask before starting it by hand.
 3. An approver is set → the user approves in the Actions tab. MUST NOT approve through the API, also when `gh` is signed in as the approver.
 4. `gh run watch <id> --exit-status`.
-5. Healthy → check the main behavior once, read-only, at the public address when it can be reached. Only then the deployment is done, and later problems are production incidents.
+5. Healthy → check the main behavior once, read-only, at the public address when it can be reached. Only then the deployment is done: report the commit, what was checked and what was not. Later problems are production incidents and belong to `railcat-observability`. The main behavior is broken → this deploy is not done: it stays here, and the way back is a revert by PR (section 5 step 4).
 6. Failed → section 5, in the same turn. Report the cause and the recovery: which version serves now, its health, and what could not be checked. MUST NOT report a rollback as done without the line `rollback: previous version is healthy`.
 
-One change at a time: MUST NOT start a deploy or a rollback while another run for the environment is queued or running.
+One change at a time: MUST NOT start a deploy or a rollback while another run for the environment is queued or running, or while an incident recovery of `railcat-observability` is under way (an open `[장애]` issue or its PR), unless it is the deploy of that recovery. Ask instead.
 
 ## 5. Status and diagnosis
 
@@ -140,10 +140,10 @@ One change at a time: MUST NOT start a deploy or a rollback while another run fo
    | `health check failed` + `rollback: stopped` | the new release may have run the named migrations; the broken release is up, or nothing is | read the migrations with the user. The previous version works with them → ask for the rollback below. Otherwise fix forward: branch, PR, redeploy |
    | `rollback: still unhealthy` / `does not run the previous image` | the recovery failed too: production is down or unknown. Often a broken compose or nginx file, the database, or a failed Prisma migration, after which the previous image refuses to start | tell the user at once, inspect server container logs (step 3), fix on a branch |
    | `rollback: no previous images` | first deploy failed, or a new service has no earlier image | inspect server container logs (step 3), fix, PR, redeploy |
-   | run cancelled or runner lost, no result line | the state is unknown | user: `docker compose ps` on the server, or `bash deploy/logs.sh status`; then redeploy or the rollback below, each on yes |
+   | run cancelled or runner lost, no result line | the state is unknown | user: `docker compose ps` on the server, or `bash deploy/logs.sh status` when allowed; then redeploy or the rollback below, each on yes |
    | `no space left on device` | server disk full | tell the user; suggest `docker builder prune -f` (ask; never volume prune) |
 
-3. Container logs: `bash deploy/logs.sh backend 100` when it exists ([references/observability.md](references/observability.md) section 3). Otherwise the user runs on the server: `APP_ENV_FILE=<server env file> BUN_VERSION=x RUST_VERSION=x docker compose -f docker-compose.prod.yml logs --tail=100 backend`.
+3. Container logs: `bash deploy/logs.sh backend 100` when it exists and the project allows it (`railcat-observability` section 0; exit 77 means no). Otherwise the user runs on the server: `APP_ENV_FILE=<server env file> BUN_VERSION=x RUST_VERSION=x docker compose -f docker-compose.prod.yml logs --tail=100 backend`.
 
 4. Rollback by hand, only on the user's yes to this rollback, after you named the migrations it ignores. It returns to the last release that passed the checks, so it does nothing for a release that passed: there, revert by PR.
    ```bash

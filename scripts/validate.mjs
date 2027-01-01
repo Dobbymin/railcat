@@ -68,7 +68,7 @@ if (fs.existsSync(path.join(REPO_ROOT, "templates"))) {
 }
 
 // 3. Skills validation
-const expectedSkills = ["railcat", "railcat-docs", "railcat-github", "railcat-scaffold", "railcat-migrate", "railcat-deploy"];
+const expectedSkills = ["railcat", "railcat-docs", "railcat-github", "railcat-scaffold", "railcat-migrate", "railcat-deploy", "railcat-observability"];
 for (const skill of expectedSkills) {
   const skillMdPath = path.join(REPO_ROOT, "skills", skill, "SKILL.md");
   if (!fs.existsSync(skillMdPath)) {
@@ -107,9 +107,10 @@ const scriptFiles = [
   "skills/railcat/templates/project/.claude/skills/verify/verify.sh",
   "skills/railcat-deploy/scripts/scaffold-deploy.sh",
   "skills/railcat-deploy/scripts/scaffold-desktop-release.sh",
-  "skills/railcat-deploy/scripts/scaffold-logs.sh",
-  "skills/railcat-deploy/templates/deploy/deploy/logs.sh",
-  "skills/railcat-deploy/templates/deploy/deploy/logs-server.sh",
+  "skills/railcat-observability/scripts/scaffold-logs.sh",
+  "skills/railcat-observability/scripts/incident-owner.sh",
+  "skills/railcat-observability/templates/deploy/logs.sh",
+  "skills/railcat-observability/templates/deploy/logs-server.sh",
 ];
 
 for (const rel of scriptFiles) {

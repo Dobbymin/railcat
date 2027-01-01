@@ -2,7 +2,7 @@
 # Usage: scaffold-logs.sh [repo-dir]
 # Adds read-only access to the production logs. Needs the files of scaffold-deploy.sh.
 set -euo pipefail
-T="$(cd "$(dirname "$0")/../templates/deploy" && pwd)"
+T="$(cd "$(dirname "$0")/../templates" && pwd)"
 cd "${1:-.}"
 compose=docker-compose.prod.yml
 [ -f "$compose" ] || { echo "$compose not found: set up the deploy first (railcat-deploy SKILL.md section 2)" >&2; exit 1; }

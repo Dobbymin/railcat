@@ -22,7 +22,7 @@ Platforms have no tested guide here: say that the result is best-effort, and use
 
 ## 2. Deploy
 
-SKILL.md section 4, with the project's own command in place of `gh workflow run deploy.yml`. The same approval rules hold.
+SKILL.md section 4, with the project's own command in place of `gh workflow run deploy.yml`. The same approval rules hold. After the deploy passed and the main behavior was checked, later problems belong to `railcat-observability`; the recovery allowed in `docs/deploy.md` is for failed deploys only.
 
 ## 3. When it fails
 

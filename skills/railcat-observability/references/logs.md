@@ -4,20 +4,26 @@ Lets the agent see what happens in production. Two independent parts:
 
 | Part | Needs | Shows |
 |---|---|---|
-| Server logs (sections 1–3) | The deploy of SKILL.md sections 2–3 | stdout and stderr of `backend`, `frontend`, `nginx` since the last deploy |
+| Server logs (sections 1–3) | The deploy of `railcat-deploy` sections 2–3 | stdout and stderr of `backend`, `frontend`, `nginx` since the last deploy |
 | Sentry (section 4), optional | A free Sentry account | Server errors with stack traces, kept across deploys |
 
 Ask once: "운영 로그를 에이전트가 읽을 수 있게 할까요? 1. 서버 로그만 (가입 없음, 권장) 2. 서버 로그 + Sentry 오류 추적 (무료 계정 필요) 3. 안 함". Before the answer, tell the user that log lines are sent to the AI model they use, including personal data that the app writes to its logs.
+
+The answer is the permission. Write it to `.railcat/config.yaml` in the same PR as the files, only for the parts the user chose: `observability: { production_logs: true, sentry: true }`. It counts once it is on the default branch; `deploy/logs.sh` refuses before that. To take it away, set the value to `false`, or `packs: { observability: false }` in `.railcat/local.yaml` for one computer.
+
+A deploy of another kind has no `deploy/logs.sh`. With `production_logs: true`, read with the log command that the user named in `docs/operations.md`, and with no other.
 
 ## 1. Files
 
 Use the `railcat-github` flow (issue, branch, PR), then:
 
 ```bash
-bash <railcat-deploy dir>/scripts/scaffold-logs.sh .
+bash <this skill dir>/scripts/scaffold-logs.sh .
 ```
 
 It writes `deploy/logs.sh` (runs on the user's computer), `deploy/logs-server.sh` (runs on the server) and a "Production logs" block in `AGENTS.md`. It refuses to overwrite either script.
+
+A `deploy/logs.sh` without the word `production_logs` is from an earlier version and does not check the permission: MUST NOT run it. On a branch, delete both scripts and the `railcat-ops` block in `AGENTS.md`, run the command again, bring back the project's own changes, and ask the question above. `logs-server.sh` did not change, so the server needs nothing.
 
 Then check that failures reach the logs at all. NestJS logs unhandled exceptions by itself. axum logs nothing by itself: where an unexpected error becomes a 5xx, log it once with `eprintln!` (method, route template, error; no request body, header or token).
 
@@ -48,7 +54,7 @@ The key can only run `deploy/logs-server.sh`: no shell, file copy or port forwar
      IdentitiesOnly yes
    ```
    Add `Port` when the server does not use 22.
-5. Check both:
+5. Check both, after the PR of section 1 is merged and `git fetch origin` ran:
    ```bash
    bash deploy/logs.sh status                    # MUST list the services
    ssh -F ~/.ssh/<app>-logs.conf <app>-logs id   # MUST print the "usage:" line
@@ -67,6 +73,7 @@ bash deploy/logs.sh backend 1000 2h   # up to 1000 lines (max 2000) of the last 
 
 | Result | Meaning |
 |---|---|
+| Exit 77 | The project does not allow it: the value is missing on the default branch, or turned off here. Ask the user |
 | Exit 78 | `~/.ssh/<app>-logs.conf` or the key is missing here. Cloud and CI agents never have it. |
 | Exit 255 | SSH failed: address, key, or host key not accepted yet (the user runs the second command of section 2 step 5 and accepts it) |
 | Exit 64 | Wrong arguments |
@@ -75,11 +82,11 @@ bash deploy/logs.sh backend 1000 2h   # up to 1000 lines (max 2000) of the last 
 - Passwords, tokens, cookies and email addresses are masked on the server, best effort. A value that still gets through MUST NOT be repeated. Tell the user which code logs it and offer to fix that.
 - The database log is not available, because it can contain row values.
 - Report the time, the error, the code location and the likely cause. Fix it through an issue, branch and PR.
-- **Without SSH**: give the user the command from SKILL.md section 5 step 3 to run on the server, and ask them to remove personal data before pasting the output.
+- **Without SSH**: give the user the command from `railcat-deploy` section 5 step 3 to run on the server, and ask them to remove personal data before pasting the output.
 
 ## 4. Sentry (optional)
 
-Only when the user chose it. This covers server errors; browser errors are not set up. The free plan and its limits: https://sentry.io/pricing/. Check the current SDK docs (context7 or docs.sentry.io) before writing code. Versions tested: `@sentry/nestjs` 11.29, `sentry` crate 0.49.
+Only when the user chose it. Reading needs `sentry: true` on the default branch, also when the MCP server is signed in. This covers server errors; browser errors are not set up. The free plan and its limits: https://sentry.io/pricing/. Check the current SDK docs (context7 or docs.sentry.io) before writing code. Versions tested: `@sentry/nestjs` 11.29, `sentry` crate 0.49.
 
 ### Account and DSN
 

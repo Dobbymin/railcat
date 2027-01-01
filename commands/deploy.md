@@ -3,4 +3,4 @@ description: Docker Compose + Nginx + self-hosted runner 배포를 설정하거�
 argument-hint: "[setup|run|status|logs]"
 ---
 
-Use the `railcat-deploy` skill. Section 0 applies always. Mode: $ARGUMENTS (empty → pick by section 1; `logs` → `references/observability.md`).
+Use the `railcat-deploy` skill. Section 0 applies always. Mode: $ARGUMENTS (empty → pick by section 1; `logs` → the `railcat-observability` skill instead).

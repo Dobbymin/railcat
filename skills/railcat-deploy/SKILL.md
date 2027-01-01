@@ -56,7 +56,7 @@ First: this skill is the optional `deploy` pack. When `packs.deploy` is `false` 
    ```bash
    bash <this skill dir>/scripts/scaffold-deploy.sh <on-merge|manual> .
    ```
-   It stops without writing when one of its files exists. To update the files of an earlier version, move them away on a branch, run it, and bring back the project's own changes from the diff.
+   It stops without writing when one of its files exists. To update the files of an earlier version, move them away on a branch, run it, and bring back the project's own changes from the diff. The images of the earlier version do not name their migrations, so until one deploy passed, a failure stops at all of them: first list those that production already runs in `deploy/rollback-safe`, and deploy the update alone while the server is healthy.
 
    It writes `apps/backend/Dockerfile`, `apps/frontend/Dockerfile` (Vite → nginx static on 80, Next → `next start` on 3000), `docker-compose.prod.yml` (nginx, frontend, backend, postgres with volume `pgdata`), `nginx/templates/default.conf.template` (`/api/` → backend, `/` → frontend), `deploy/deploy.sh`, `.github/workflows/deploy.yml`, `.dockerignore`, `.env.prod.example`.
 
@@ -80,7 +80,7 @@ First: this skill is the optional `deploy` pack. When `packs.deploy` is `false` 
 4. Unhealthy → prints logs and exits 1, after one of:
    - goes back: `:previous` → `:latest`, `up -d --no-build`, the same checks, and every container must run the previous image;
    - no way back: an image has no `:previous` (first deploy);
-   - stops: the release has a migration that `:previous` does not know and `deploy/rollback-safe` does not list. The failed release stays up, because old code on changed data can damage it.
+   - stops: the release has a migration that `:previous` does not know and `deploy/rollback-safe` does not list. The failed release is not replaced, because old code on changed data can damage it. When `up` itself failed, nothing may be running.
 5. `deploy.sh rollback` (workflow input `action: rollback`) goes back without the question about data. It needs the user's yes each time.
 
 NestJS: the backend container runs `prisma migrate deploy` before `node dist/main.js`. axum: the server runs `sqlx::migrate!` at startup; `main.rs` MUST keep `set_ignore_missing(true)`, or the previous image refuses to start after a release that added a migration. Going back does not revert migrations or data, and it uses the compose and nginx files of the new commit.
@@ -137,7 +137,7 @@ One change at a time: MUST NOT start a deploy or a rollback while another run fo
    | `APP_ENV_FILE` / `env file not found` | variable or server file missing | section 3 steps 3–4 |
    | `build failed` + `running version is healthy` / `is unhealthy` / `nothing is running` | Docker build error; the second part is what serves now | reproduce locally: `APP_ENV_FILE=.env.prod.example BUN_VERSION=$(node -p 'require("./package.json").packageManager.split("@")[1]') docker compose -f docker-compose.prod.yml build`. axum: add `RUST_VERSION=$(sed -n 's/^channel *= *"\([^"]*\)".*/\1/p' rust-toolchain.toml)`; without a frontend drop `BUN_VERSION` |
    | `health check failed` + `rollback: previous version is healthy` | new release broken, old one serving | fix on a branch, PR, redeploy |
-   | `health check failed` + `rollback: stopped` | the new release may have run the named migrations; the broken release is up | read the migrations with the user. The previous version works with them → ask for the rollback below. Otherwise fix forward: branch, PR, redeploy |
+   | `health check failed` + `rollback: stopped` | the new release may have run the named migrations; the broken release is up, or nothing is | read the migrations with the user. The previous version works with them → ask for the rollback below. Otherwise fix forward: branch, PR, redeploy |
    | `rollback: still unhealthy` / `does not run the previous image` | the recovery failed too: production is down or unknown. Often a broken compose or nginx file, the database, or a failed Prisma migration, after which the previous image refuses to start | tell the user at once, inspect server container logs (step 3), fix on a branch |
    | `rollback: no previous images` | first deploy failed, or a new service has no earlier image | inspect server container logs (step 3), fix, PR, redeploy |
    | run cancelled or runner lost, no result line | the state is unknown | user: `docker compose ps` on the server, or `bash deploy/logs.sh status`; then redeploy or the rollback below, each on yes |

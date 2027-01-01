@@ -700,3 +700,48 @@ func TestClosingElsewhereDoesNotReachUnreviewedWork(t *testing.T) {
 		})
 	}
 }
+
+// A fix on the branch where a finding was made does not clear a copy of the code
+// elsewhere, neither before the fix is merged nor when the copy overrides it.
+func TestFixDoesNotClearACopy(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, autopilot)
+	look := func(want ...string) {
+		t.Helper()
+		b.check()
+		b.record("OK", `{"findings":[]}`)
+		b.gate(want)
+	}
+	b.git("switch", "-q", "main")
+	b.git("switch", "-q", "-c", "feat/a")
+	b.commit("form.go", "package src // bug\n")
+	id := b.record("OK", p1).Open[0].ID
+	b.git("switch", "-q", "main")
+	b.commit("other.go", "package src\n")
+	for _, name := range []string{"feat/copy", "feat/late"} {
+		b.git("switch", "-q", "-c", name, "main")
+		b.git("checkout", "-q", "feat/a", "--", "form.go")
+		b.git("commit", "-q", "-m", "copy")
+	}
+	b.git("switch", "-q", "feat/a")
+	b.commit("form.go", "package src // fixed\n")
+	v, _ := json.Marshal(review.Input{Findings: []review.Finding{}, Resolutions: []review.Resolution{{ID: id, Action: "fixed"}}})
+	b.record("OK", string(v))
+	b.commit("form.go", "package src // fixed, and polished\n") // what lands is a later reviewed version
+	look()
+	b.git("switch", "-q", "feat/copy")
+	look("OPEN_P1:")
+
+	b.git("switch", "-q", "main")
+	b.git("merge", "-q", "--squash", "feat/a")
+	b.git("commit", "-q", "-m", "squashed")
+	for _, name := range []string{"feat/copy", "feat/late"} { // the second has no review yet
+		b.git("switch", "-q", name)
+		b.git("rebase", "-q", "-X", "theirs", "main")
+		look("OPEN_P1:")
+	}
+	b.git("switch", "-q", "main")
+	b.git("switch", "-q", "-c", "feat/next")
+	b.commit("form.go", "package src // next\n")
+	look()
+}

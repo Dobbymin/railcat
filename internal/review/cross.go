@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -261,7 +262,7 @@ func (e *Engine) Cross(t Target, author, provider, model string, timeout time.Du
 	if err != nil {
 		return failure(err)
 	}
-	paths := s.paths
+	paths := slices.Sorted(maps.Keys(s.paths))
 	if len(paths) == 0 {
 		return refuse("NOTHING_TO_REVIEW")
 	}
@@ -269,7 +270,7 @@ func (e *Engine) Cross(t Target, author, provider, model string, timeout time.Du
 		return refuse("CONFIG_CHANGED")
 	}
 	var h history
-	if err := e.Store.Update(func(tx *state.Tx) (err error) { h, err = load(tx, s); return }); err != nil {
+	if err := e.Store.Update(func(tx *state.Tx) (err error) { h, err = e.load(tx, s); return }); err != nil {
 		return failure(err)
 	}
 	// Whoever wrote part of this branch cannot review it, or close what was found in it.
@@ -281,7 +282,7 @@ func (e *Engine) Cross(t Target, author, provider, model string, timeout time.Du
 		return failure(err)
 	}
 	row := state.Review{Run: t.Run, Task: t.Task, Branch: s.branch, Base: s.base, Author: author, Reviewer: provider,
-		Model: name, Source: observed, Version: version, Paths: paths, Round: round}
+		Model: name, Source: observed, Version: version, Paths: s.paths, Round: round}
 	blocked := func(code, detail string, found Input) Response {
 		row.Result, row.Reason = Blocked, strings.TrimSpace(code+" "+verification.Mask(detail))
 		r, err := e.save(s, row, found)

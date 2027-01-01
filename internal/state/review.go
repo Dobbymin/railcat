@@ -14,7 +14,7 @@ type Review struct {
 	Result       string
 	Reason       string
 	Version      string
-	Paths        []string // what differed from the base
+	Paths        map[string]string // what differed from the base, with the Git blob id of its content
 	Round        int
 	Log          string // relative to Store.Dir
 	At           int64

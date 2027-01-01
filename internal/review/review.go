@@ -7,9 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"unicode/utf8"
 
 	"github.com/Dobbymin/railcat/internal/config"
@@ -117,11 +121,11 @@ func (e *Engine) ancestor(a, b string) bool {
 }
 
 // scope is the branch under review: its name, the commits it adds to the default
-// branch, and the paths it changes.
+// branch, and the paths it changes with their content.
 type scope struct {
 	branch, base, top string
 	commits           map[string]bool
-	paths             []string
+	paths             map[string]string
 }
 
 func (e *Engine) scope() (s scope, err error) {
@@ -179,6 +183,37 @@ func (e *Engine) changed(base string) ([]string, error) {
 	return slices.Compact(all), nil
 }
 
+// contents maps each path to the Git blob id of what the worktree holds: "" when
+// it is deleted, "?" when it is no regular file.
+func (e *Engine) contents(paths []string) (map[string]string, error) {
+	out := map[string]string{}
+	var files []string
+	for _, p := range paths {
+		info, err := os.Lstat(filepath.Join(e.Dir, p))
+		switch {
+		case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
+			out[p] = ""
+		case err != nil:
+			return nil, err
+		case info.Mode().IsRegular():
+			files = append(files, p)
+		default:
+			out[p] = "?"
+		}
+	}
+	for some := range slices.Chunk(files, 500) {
+		ids, err := e.git(append([]string{"hash-object", "--"}, some...)...)
+		list := strings.Fields(ids)
+		if err != nil || len(list) != len(some) {
+			return nil, refusal("UNREADABLE_CHANGE")
+		}
+		for i, p := range some {
+			out[p] = list[i]
+		}
+	}
+	return out, nil
+}
+
 // A change to the rules must not approve itself.
 func changesConfig(paths []string) bool {
 	return slices.ContainsFunc(paths, func(p string) bool {
@@ -193,8 +228,72 @@ func (s scope) direct(r state.Review) bool {
 	return r.Branch == s.branch || s.commits[head]
 }
 
-func overlap(a, b []string) bool {
-	return slices.ContainsFunc(a, func(p string) bool { return slices.Contains(b, p) })
+func overlap(a, b map[string]string) bool {
+	for p := range a {
+		if _, ok := b[p]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// landed reports whether the default branch took what r reviewed in the files of
+// found, somewhere between the base of found and this base. A squash merge keeps
+// no commit, but it keeps the content. Anything unclear is a no.
+func (e *Engine) landed(found, r state.Review, base string) bool {
+	for p := range found.Paths {
+		blob, ok := r.Paths[p]
+		var out string
+		var err error
+		switch {
+		case !ok || blob == "?":
+			return false
+		case blob == "":
+			out, err = e.git("--literal-pathspecs", "ls-tree", "--name-only", base, "--", p)
+			ok = out == "" && found.Base != base
+		default:
+			out, err = e.git("--literal-pathspecs", "log", "-1", "--format=%H", "--find-object="+blob, found.Base+".."+base, "--", p)
+			ok = out != ""
+		}
+		if err != nil || !ok {
+			return false
+		}
+	}
+	return len(found.Paths) > 0
+}
+
+// applies reports whether a finding of another branch counts here. It does when
+// the files overlap, until the branch it was found on closed it and that content
+// was merged into what this branch started from.
+func (e *Engine) applies(h history, s scope, found state.Review, closedBy int64) bool {
+	if !overlap(found.Paths, s.paths) {
+		return false
+	}
+	for p, blob := range found.Paths {
+		if here, ok := s.paths[p]; ok && here == blob { // the very content it was found in
+			return true
+		}
+	}
+	if closedBy == 0 {
+		return true
+	}
+	// A rebase does not drop a finding that already counted at an earlier base.
+	bases := map[string]bool{s.base: true}
+	for _, r := range h.reviews {
+		if r.ID > found.ID && overlap(r.Paths, found.Paths) {
+			bases[r.Base] = true
+		}
+	}
+	for base := range bases {
+		merged := false
+		for _, r := range h.byID {
+			merged = merged || r.ID >= closedBy && r.Branch == found.Branch && r.Result != Blocked && e.landed(found, r, base)
+		}
+		if !merged {
+			return true
+		}
+	}
+	return false
 }
 
 // history is what applies to one scope. reviews are the direct ones: rounds,
@@ -207,7 +306,7 @@ type history struct {
 	open    []state.Finding
 }
 
-func load(tx *state.Tx, s scope) (h history, err error) {
+func (e *Engine) load(tx *state.Tx, s scope) (h history, err error) {
 	all, err := tx.Reviews()
 	if err != nil {
 		return h, err
@@ -241,16 +340,8 @@ func load(tx *state.Tx, s scope) (h history, err error) {
 		if closed {
 			continue
 		}
-		if !s.direct(found) {
-			// Once its own branch closed it, another one still has it with the code it was
-			// found in: the same base, a review here at that base, or a review here
-			// while it was open. One started after that work was merged does not.
-			here := first == 0 || found.Base == s.base || slices.ContainsFunc(h.reviews, func(r state.Review) bool {
-				return (r.Base == found.Base || r.ID > found.ID && r.ID < first) && overlap(r.Paths, found.Paths)
-			})
-			if !here || !overlap(found.Paths, s.paths) {
-				continue
-			}
+		if !s.direct(found) && !e.applies(h, s, found, first) {
+			continue
 		}
 		h.open = append(h.open, f)
 	}
@@ -338,7 +429,7 @@ func location(s string) string {
 func (e *Engine) save(s scope, rec state.Review, in Input) (Response, error) {
 	var out Response
 	err := e.Store.Update(func(tx *state.Tx) error {
-		h, err := load(tx, s)
+		h, err := e.load(tx, s)
 		if err != nil {
 			return err
 		}
@@ -397,7 +488,7 @@ func (e *Engine) save(s scope, rec state.Review, in Input) (Response, error) {
 				return err
 			}
 		}
-		if h, err = load(tx, s); err != nil {
+		if h, err = e.load(tx, s); err != nil {
 			return err
 		}
 		out = Response{Status: "OK", Code: "OK", Version: rec.Version, Base: rec.Base, Open: views(h.open),
@@ -424,7 +515,11 @@ func (e *Engine) prepare(t Target) (s scope, version string, err error) {
 	if version = execution.Fingerprint(e.Dir); version == "" {
 		return s, "", refusal("UNKNOWN_TARGET")
 	}
-	if s.paths, err = e.changed(s.base); err != nil {
+	paths, err := e.changed(s.base)
+	if err != nil {
+		return s, "", err
+	}
+	if s.paths, err = e.contents(paths); err != nil {
 		return s, "", err
 	}
 	return s, version, nil
@@ -462,7 +557,7 @@ func (e *Engine) List(t Target) Response {
 		return failure(err)
 	}
 	var h history
-	if err := e.Store.Update(func(tx *state.Tx) (err error) { h, err = load(tx, s); return }); err != nil {
+	if err := e.Store.Update(func(tx *state.Tx) (err error) { h, err = e.load(tx, s); return }); err != nil {
 		return failure(err)
 	}
 	return Response{Status: "OK", Code: "LISTED", Version: version, Base: s.base, Open: views(h.open)}

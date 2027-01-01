@@ -33,8 +33,10 @@ type Settings struct {
 	Providers []string          `json:"providers,omitempty"`
 	Models    map[string]string `json:"models,omitempty"` // by role, as provider/model
 	Budget    map[string]int64  `json:"budget,omitempty"` // project limits by dimension
+	Parallel  int               `json:"parallel"`         // tasks claimed at once in the project
 }
 type layer struct {
+	parallel  int // github.parallel, 0 when unset
 	Version   int `yaml:"schema_version"`
 	Execution struct{ Mode string }
 	Git       struct{ Workflow string }
@@ -63,6 +65,14 @@ func parse(b []byte) (layer, error) {
 	for i, node := range doc.Content[0].Content {
 		if i%2 == 0 && node.Tag != "!!str" {
 			return l, invalid
+		}
+	}
+	// The other github keys belong to the skills and stay unchecked.
+	if n := fields["github"]; n.Kind == yaml.MappingNode {
+		for i := 0; i < len(n.Content); i += 2 {
+			if n.Content[i].Value == "parallel" && (n.Content[i+1].Tag != "!!int" || n.Content[i+1].Decode(&l.parallel) != nil || l.parallel < 1) {
+				return l, invalid
+			}
 		}
 	}
 	for k, n := range fields {
@@ -245,6 +255,9 @@ func Load() (Settings, error) {
 			}
 			s.Models[k] = v
 		}
+		if l.parallel > 0 && (s.Parallel == 0 || l.parallel < s.Parallel) {
+			s.Parallel = l.parallel
+		}
 		for k, v := range l.Budget {
 			if s.Budget == nil {
 				s.Budget = map[string]int64{}
@@ -255,6 +268,9 @@ func Load() (Settings, error) {
 		}
 		s.High = append(s.High, l.Risk.High...)
 		s.Critical = append(s.Critical, l.Risk.Critical...)
+	}
+	if s.Parallel == 0 {
+		s.Parallel = 4
 	}
 	return s, nil
 }

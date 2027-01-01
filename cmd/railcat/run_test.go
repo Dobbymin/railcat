@@ -500,7 +500,8 @@ func TestChangedBudgetDimensions(t *testing.T) {
 	s.write(".railcat/config.yaml", "budget: {requests: 10}\n")
 	start("NO_PROJECT_LIMIT", "new", `{"calls":5}`)
 	start("OK", "new", `{"requests":5}`)
-	s.cli("OK", "run claim --run new --task a --owner me --amount requests=1")
+	l = s.cli("OK", "run claim --run new --task a --owner me --amount requests=1").Lease
+	s.cli("OK", "run release "+holder("new", l)) // both runs write in this worktree
 	// The removed dimension still bounds the run that was started with it.
 	s.cli("BUDGET_EXCEEDED", "run claim --run old --task b --owner me --amount calls=5")
 	s.cli("OK", "run resume --run old")

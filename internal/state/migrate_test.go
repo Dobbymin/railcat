@@ -48,9 +48,10 @@ func TestVersion1DatabaseIsMigrated(t *testing.T) {
 			if err != nil || len(tasks) != 1 || tasks[0].Status != TaskDone || tasks[0].Role != "worker" {
 				t.Fatal(tasks, err)
 			}
-			var long, version, rows int
-			if err := tx.QueryRow("SELECT long FROM runs").Scan(&long); err != nil || long != 0 {
-				t.Fatal(long, err)
+			var long, parallel, version, rows int
+			var integration string
+			if err := tx.QueryRow("SELECT long, parallel, integration FROM runs").Scan(&long, &parallel, &integration); err != nil || long != 0 || parallel != 0 || integration != "" {
+				t.Fatal(long, parallel, integration, err)
 			}
 			if err := tx.QueryRow("SELECT (SELECT COUNT(*) FROM claims) + (SELECT COUNT(*) FROM evidence) + (SELECT COUNT(*) FROM approvals) + (SELECT COUNT(*) FROM checks)").Scan(&rows); err != nil {
 				t.Fatal(err)
@@ -104,7 +105,7 @@ func TestVersion3DatabaseIsMigrated(t *testing.T) {
 		if err := tx.QueryRow("SELECT (SELECT COUNT(*) FROM checks), (SELECT COUNT(*) FROM reviews) + (SELECT COUNT(*) FROM findings) + (SELECT COUNT(*) FROM resolutions)").Scan(&checks, &reviews); err != nil || checks != 1 || reviews != 0 {
 			t.Fatal(checks, reviews, err)
 		}
-		if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 4 {
+		if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != schemaVersion {
 			t.Fatal(version, err)
 		}
 		return nil

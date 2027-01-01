@@ -117,6 +117,18 @@ railcat run status --run g1
 
 `next`, `heartbeat`, `release`, `intend`, `resolve`, `resume`, `cancel`, `supervise`와 `railcat model`도 있습니다. 끊긴 실행은 `status`가 알려 줄 뿐이며 자동으로 재개하지 않습니다. 계획의 `limits`에는 `budget`의 모든 항목을 적습니다. 실행에 적용되는 항목은 시작할 때 정해집니다. 나중에 `budget`에 추가한 항목은 새 실행부터 적용되고, 뺀 항목은 그 항목으로 시작한 실행에 남습니다.
 
+독립된 작업은 동시에 진행할 수 있습니다(swarm). "병렬로 나눠서 해줘"처럼 요청하면 메인 세션이 작업마다 worktree를 만들고, 결과를 통합 worktree에 하나씩 합친 뒤 다시 검사합니다. 계획에는 작업별 `worktree`와 통합 위치를 적습니다.
+
+```json
+"integration": {"worktree": "../app-integration", "checks": ["test"]}
+```
+
+- 동시에 맡을 수 있는 작업 수는 프로젝트 전체에서 `github.parallel`(기본 4)까지입니다. 여러 설정 중 가장 작은 값을 씁니다. 이 제한은 swarm이 아닌 `run`에도 적용됩니다.
+- 파일을 고치는 두 작업은 같은 worktree를 동시에 쓸 수 없습니다(`WORKTREE_BUSY`). swarm이 아닌 `run`도 같습니다.
+- `integration`이 있는 계획에서는 커밋을 통합 worktree에 합치고, 합친 내용으로 `verify run` 검사를 통과해야 `DONE`이 됩니다.
+- 병합이 충돌하면 그 작업과 그 작업을 기다리는 작업만 멈춥니다. 나머지는 계속합니다.
+- 엔진은 worktree 생성, 작업 실행, 병합을 하지 않습니다. 에이전트가 한 일을 Git 상태로 확인해 거부하거나 기록합니다.
+
 검증 증거는 `verify` 명령으로 남깁니다. `run`은 명령을 현재 worktree에서 호출자 권한으로 직접 실행해 종료 코드를 기록하고, `record`는 화면 확인처럼 명령이 없는 검사를 "보고됨"으로 기록합니다.
 
 ```bash

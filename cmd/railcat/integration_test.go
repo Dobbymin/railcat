@@ -182,6 +182,19 @@ func TestModelAndBudgetLayers(t *testing.T) {
 	}
 }
 
+func TestParallelLayers(t *testing.T) {
+	home := project(t)
+	check(t, "config", "", 0, `"parallel":4`)
+	write(t, team, "github: {autoMerge: true, requiredChecks: [check], parallel: 8}")
+	check(t, "config", "", 0, `"parallel":8`)
+	write(t, filepath.Join(home, ".railcat/config.yaml"), "github: {parallel: 2}")
+	check(t, "config", "", 0, `"parallel":2`) // the lowest wins
+	for _, bad := range []string{"0", "-1", "many", "1.5", "null"} {
+		write(t, local, "github: {parallel: "+bad+"}")
+		check(t, "config", "", 2, "INVALID_CONFIG")
+	}
+}
+
 // macOS file systems treat each pair as one file.
 func TestCaseFolding(t *testing.T) {
 	project(t)

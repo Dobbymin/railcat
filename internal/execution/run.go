@@ -47,6 +47,8 @@ type Plan struct {
 	Long     bool           `json:"long"`
 	Limits   budget.Amounts `json:"limits"`
 	Tasks    []PlanTask     `json:"tasks"`
+	// Integration makes DONE of a writing task depend on the merged result.
+	Integration *Integration `json:"integration"`
 }
 
 type PlanTask struct {
@@ -99,6 +101,17 @@ func (e *Engine) Start(p Plan) Response {
 			return e.respond("", refusal("WORKTREE_MISSING"))
 		}
 	}
+	if err := e.separate(&p); err != nil {
+		return e.respond("", err)
+	}
+	integration := ""
+	if p.Integration != nil {
+		b, err := json.Marshal(p.Integration)
+		if err != nil {
+			return e.respond("", err)
+		}
+		integration = string(b)
+	}
 	criteria, err := json.Marshal(p.Criteria)
 	if err != nil {
 		return e.respond("", err)
@@ -117,7 +130,8 @@ func (e *Engine) Start(p Plan) Response {
 		if err := tx.AddRun(state.Run{ID: p.RunID, Goal: p.Goal, Criteria: string(criteria), Mode: e.Settings.Mode, BaseCommit: base}); err != nil {
 			return err
 		}
-		if _, err := tx.Exec("UPDATE runs SET long = ? WHERE run_id = ?", p.Long, p.RunID); err != nil {
+		if _, err := tx.Exec("UPDATE runs SET long = ?, parallel = ?, integration = ? WHERE run_id = ?",
+			p.Long, e.Settings.Parallel, integration, p.RunID); err != nil {
 			return err
 		}
 		for _, t := range p.Tasks {
@@ -370,6 +384,9 @@ func (e *Engine) Claim(c Claim) Response {
 		case !t.ready:
 			return refusal("PREREQUISITE_NOT_DONE")
 		}
+		if err := e.admit(tx, c.Run, t); err != nil {
+			return err
+		}
 		if err := e.projectLimits(tx, false); err != nil {
 			return err
 		}
@@ -481,6 +498,11 @@ func (e *Engine) Finish(run, task, owner string, version int64, status, result s
 		return e.respond(run, err)
 	}
 	target := Fingerprint(dir)
+	if status == state.TaskDone {
+		if err := e.integrated(run, task, target); err != nil {
+			return e.respond(run, err)
+		}
+	}
 	cancelled := false
 	r := e.update(run, func(tx *state.Tx) error {
 		l := lease(run, task, owner, version)
@@ -649,6 +671,9 @@ func (e *Engine) Resume(run string) Response {
 		}
 		status, err := runStatus(tx, run)
 		if err != nil || status == RunCancelled || status == RunDone {
+			return err
+		}
+		if _, err := tx.Exec("UPDATE runs SET parallel = ? WHERE run_id = ?", e.Settings.Parallel, run); err != nil {
 			return err
 		}
 		if err := tx.Event(run, "RUN_RESUMED", run, ""); err != nil {

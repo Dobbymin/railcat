@@ -193,6 +193,10 @@ func (s scope) direct(r state.Review) bool {
 	return r.Branch == s.branch || s.commits[head]
 }
 
+func overlap(a, b []string) bool {
+	return slices.ContainsFunc(a, func(p string) bool { return slices.Contains(b, p) })
+}
+
 // history is what applies to one scope. reviews are the direct ones: rounds,
 // authors and the reviewed version come from them only. open also holds what was
 // found on any other branch in a file this one changes, because work moves
@@ -225,19 +229,28 @@ func load(tx *state.Tx, s scope) (h history, err error) {
 	}
 	for _, f := range findings {
 		found := h.byID[f.Review]
-		overlaps := slices.ContainsFunc(found.Paths, func(p string) bool { return slices.Contains(s.paths, p) })
-		if !s.direct(found) && !overlaps {
+		resolved, closed := false, false
+		for _, c := range resolutions {
+			if c.Finding == f.ID {
+				resolved = true
+				closed = closed || s.direct(h.byID[c.Review]) // only a decision made here closes it here
+			}
+		}
+		if closed {
 			continue
 		}
-		// A finding of this branch is closed only here, so that a fix elsewhere does
-		// not count. One seen only through a shared file is closed by any
-		// decision, so that it does not come back after a merge.
-		closed := slices.ContainsFunc(resolutions, func(c state.Resolution) bool {
-			return c.Finding == f.ID && (!s.direct(found) || s.direct(h.byID[c.Review]))
-		})
-		if !closed {
-			h.open = append(h.open, f)
+		if !s.direct(found) {
+			// Once somebody closed it, a branch has it only with the code it was
+			// found in: the same base, or a review here from before a rebase. One
+			// started after that work was merged does not.
+			here := !resolved || found.Base == s.base || slices.ContainsFunc(h.reviews, func(r state.Review) bool {
+				return r.Base == found.Base && overlap(r.Paths, found.Paths)
+			})
+			if !here || !overlap(found.Paths, s.paths) {
+				continue
+			}
 		}
+		h.open = append(h.open, f)
 	}
 	return h, nil
 }

@@ -424,8 +424,10 @@ func TestFindingsOfOtherBranches(t *testing.T) {
 	b.open("OPEN_P1:")
 	resolve("dismissed")
 	b.gate([]string{"NO_CROSS_VENDOR_REVIEW"})
-	branch("feat/c") // away from where it was made, one decision is enough
-	b.open()
+	branch("feat/c") // each branch from the same base decides for itself
+	b.open("OPEN_P1:")
+	resolve("dismissed")
+	b.gate([]string{"NO_CROSS_VENDOR_REVIEW"})
 	b.git("switch", "-q", "feat/x")
 	b.open("OPEN_P1:")
 	// closed where it was found, it does not come back after a squash merge
@@ -549,6 +551,65 @@ func TestFindingClosedAfterAMoveStaysClosed(t *testing.T) {
 			b.git("switch", "-q", "-c", "feat/later")
 			b.commit("auth/login.go", "package auth\n// later\n")
 			b.open()
+		})
+	}
+}
+
+// Another branch deciding "not in this code" does not close a finding for the
+// branch that holds the code, also after that one is rebased.
+func TestOtherBranchCannotCloseAMovedFinding(t *testing.T) {
+	t.Parallel()
+	for name, move := range map[string]func(b reviewBox, form func(string)){
+		"from main": func(b reviewBox, form func(string)) {
+			form("moved")
+			b.record("OK", p1)
+			b.git("switch", "-q", "-c", "feat/moved")
+			b.commit("src/form.go", "package src // moved\n")
+		},
+		"renamed and amended": func(b reviewBox, form func(string)) {
+			b.git("switch", "-q", "-c", "feat/a")
+			form("moved")
+			b.commit("src/form.go", "package src // moved\n")
+			b.record("OK", p1)
+			b.git("branch", "-m", "feat/moved")
+			b.git("commit", "-q", "--amend", "-m", "again")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newReviewBox(t, autopilot)
+			form := func(content string) {
+				if err := os.MkdirAll(filepath.Join(b.dir, "src"), 0700); err != nil {
+					t.Fatal(err)
+				}
+				b.write("src/form.go", "package src // "+content+"\n")
+			}
+			look := func(want ...string) {
+				t.Helper()
+				b.check()
+				b.record("OK", `{"findings":[]}`)
+				b.gate(want)
+			}
+			b.git("switch", "-q", "main")
+			move(b, form)
+
+			b.git("switch", "-q", "main")
+			b.git("switch", "-q", "-c", "feat/y")
+			form("y")
+			b.commit("src/form.go", "package src // y\n")
+			look("OPEN_P1:")
+			id := b.run("", "LISTED", "status").Open[0].ID
+			v, _ := json.Marshal(review.Input{Findings: []review.Finding{}, Resolutions: []review.Resolution{{ID: id, Action: "dismissed", Reason: "not here"}}})
+			b.record("OK", string(v))
+			b.gate(nil) // for itself it is closed
+
+			b.git("switch", "-q", "feat/moved")
+			look("OPEN_P1:")
+			b.git("switch", "-q", "main")
+			b.git("merge", "-q", "feat/y")
+			b.git("switch", "-q", "feat/moved")
+			b.git("rebase", "-q", "-X", "theirs", "main")
+			look("OPEN_P1:")
 		})
 	}
 }

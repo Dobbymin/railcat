@@ -13,18 +13,18 @@ You, the main session, fix the conditions, measure, hide the authors and report.
 ## 2. Fix the rules before any candidate starts
 
 1. **Must conditions**: each with an observable check, and for implementations a command that exits non-zero when it is broken. **Weights**: what to compare among those that pass, each with how it is measured, which difference counts as noise, and how much it matters. Nothing here changes after the start.
-2. **Candidate count**: from the remaining budget take the judge, the final task, the separate check of section 7 and one repetition of each, then divide the rest by the cost of one candidate. Usually two or three, never more than that result or the parallel limit. Fewer than two → no arena: say so and work normally. Without a configured budget, an arena the user asked for has two candidates unless they named a number.
+2. **Candidate count**: from the remaining budget take the judge, the final task, the separate check of section 7 and one repetition of each, then divide the rest by the cost of one candidate. Usually two or three, never more than that result or the parallel limit. Fewer than two → no arena: say so and work normally. Without a configured budget, an arena the user asked for has two candidates unless they named a number, and runs as "Without the engine" below says: `run start` refuses a plan without a limit.
 3. Give each candidate a different starting constraint or approach, so that they are not the same answer twice. Another vendor's model needs the user's approval.
 4. Put scenario and measuring scripts in a folder outside every candidate worktree, so that no candidate can change its own test.
 5. Use neutral names (`a`, `b`, `c`) for tasks, owners, branches and worktrees, never a model or an approach.
 
-With the engine, `railcat run start` takes all of it at once: conditions, weights and the candidate count in `criteria`; one task per candidate; one `judge` task (role `reviewer`) that depends on all of them; and for implementations one `final` task (role `worker`) that depends on `judge`, and one `check` task (role `verifier`, section 7) that depends on `final`. Each implementation candidate and `final` get their own worktree from the same commit, outside the checkout: `git worktree add -b arena/<run>/<name> <path> <commit>`. Do not set `integration`: it would demand that the losing candidates are merged too. Do not commit or stash changes of the user.
+With the engine, `railcat run start` takes all of it at once: conditions, weights and the candidate count in `criteria`; one task per candidate; one `judge` task (role `reviewer`) that depends on all of them; for designs one `compare` task (role `reviewer`, section 6.5) that depends on `judge`; and for implementations one `final` task (role `worker`) that depends on `judge`, and one `check` task (role `verifier`, section 7) that depends on `final`. Each implementation candidate and `final` get their own worktree from the same commit, outside the checkout: `git worktree add -b arena/<run>/<name> <path> <commit>`. Do not set `integration`: it would demand that the losing candidates are merged too. Do not commit or stash changes of the user.
 
 ## 3. Make the candidates
 
 1. Before each claim, compare the remaining budget with what the later tasks and their repetition need. Not enough left → start no further candidate. Never raise a limit, and never use the share of the later tasks.
 2. Start one new sub-agent per candidate with the problem, the must conditions, its own constraint and nothing about the others. Design: role `architect`, read only, returns the design as text. Implementation: role `worker` with its worktree; it commits there and does not merge or push.
-3. Finish a candidate task as `DONE` when its attempt has ended and was measured, including one that failed, was excluded or was not started for lack of budget: `--result "EXCLUDED: <condition>"`. `FAILED` or `BLOCKED` would stop the judge, which waits for all of them.
+3. Finish a candidate task as `DONE` when its attempt has ended and was measured, including one that failed, was excluded or was not started for lack of budget: `--result "EXCLUDED: <condition>"`. `FAILED` or `BLOCKED` would stop the judge, which waits for all of them. A candidate that was not started still has to be claimed first: claim it with the smallest amount (`1` per dimension) and finish it with `--used <dimension>=0`.
 
 ## 4. Measure and exclude
 
@@ -56,7 +56,7 @@ Choosing another candidate than the first needs a reason from the evidence, in t
 2. Take over only advantages that were measured, one at a time, each as its own commit: two in one commit cannot be told apart or rolled back alone. Nothing worth it → keep the chosen candidate as it is and say so.
 3. After each one, run **every** must check and measurement again, in the same way: this is **after**.
 4. A must check does not pass, or a weighted measurement is worse than before by more than the noise → `git reset --hard <noted commit>` in the `final` worktree only, and confirm with `verify status --require`. Otherwise note the new commit and numbers as the next before. No budget left to measure an addition → do not make it.
-5. Design arena: write the combined design as text and give the chosen and the combined one to a new blind judge, as in section 5. The combined one is used only when it breaks no must condition and is judged better. No `final` task is needed.
+5. Design arena: write the combined design as text, claim `compare` and give the chosen and the combined one to a new blind judge, as in section 5. The combined one is used only when it breaks no must condition and is judged better. Nothing to combine → finish `compare` as in section 3.3, with the reason. No `final` or `check` task is needed.
 
 ## 7. End
 

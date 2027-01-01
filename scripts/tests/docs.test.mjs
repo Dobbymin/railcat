@@ -22,6 +22,16 @@ describe("railcat-docs", () => {
     assert.doesNotMatch(description, /: | #/);
   });
 
+  it("keeps security, data handling and the tasks of mvp.md in the quick PRD", () => {
+    const read = (name) => fs.readFileSync(path.join(SKILL_DIR, "references", name), "utf8");
+    const quick = read("prd-quick.md");
+    assert.match(quick, /^type: prd\nlevel: quick$/m);
+    for (const title of ["목표", "범위", "성공 조건", "보안", "데이터 처리", "작업 목록"]) assert.match(quick, new RegExp(`^## \\d\\. ${title}$`, "m"));
+    // the issue step parses both files the same way
+    const task = (text) => text.match(/^### T-001[\s\S]*?(?=^## )/m)[0];
+    assert.equal(task(quick), task(read("mvp.md")));
+  });
+
   it("points to sections of coauthoring.md that exist under the expected title", () => {
     const heading = (n) => coauthoring.match(new RegExp(`^## ${n}\\. (.*)$`, "m"))?.[1];
     assert.equal(heading(skill.match(/Run the reader test \(`references\/coauthoring\.md` section (\d)\)/)[1]), "Reader test");

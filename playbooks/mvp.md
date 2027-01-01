@@ -7,4 +7,4 @@ roles: []
 adapters: [claude]
 ---
 
-Use the `railcat-docs` skill, Stage C (MVP). Check that `prd.md`, `docs/PRODUCT.md`, and `docs/SECURITY.md` are approved before writing (missing principles: Stage B-2 first). Finish with the approval gate.
+Use the `railcat-docs` skill, Stage C (MVP). When `prd.md` has `level: quick`, its section 6 is the task list: write no `mvp.md`, say so, and point to `/railcat:issues`. Otherwise check that `prd.md`, `docs/PRODUCT.md`, and `docs/SECURITY.md` are approved before writing (missing principles: Stage B-2 first). Finish with the approval gate.

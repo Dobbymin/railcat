@@ -25,16 +25,19 @@ base_ref() {
 }
 base=$(git merge-base "$(base_ref)" HEAD)
 
-is_document() {
+is_document() { # <file> <tree before> <tree after>
   case $1 in
     AGENTS.md|*/AGENTS.md|CLAUDE.md|*/CLAUDE.md|SKILL.md|*/SKILL.md|.*/*|*/.claude/*|*/.agents/*) return 1;;
     docs/PRODUCT.md|docs/DESIGN.md|docs/SECURITY.md|DESIGN.md|docs/conventions/*) return 1;;
-    README.md|*/README.md|CHANGELOG.md|LICENSE|docs/*.md) return 0;;
+    README.md|*/README.md|CHANGELOG.md|LICENSE) return 0;;
+    docs/*.md) # a quick PRD holds the security rules, before or after the change
+      ! git grep -qE '^level:[[:space:]]*.?quick' "$2" -- ":(literal)$1" && ! git grep -qE '^level:[[:space:]]*.?quick' "$3" -- ":(literal)$1"
+      return;;
   esac
   return 1
 }
 files=()
-while IFS= read -r -d '' f; do is_document "$f" || files+=("$f"); done \
+while IFS= read -r -d '' f; do is_document "$f" "$base" HEAD || files+=("$f"); done \
   < <(git diff --no-ext-diff --no-renames --name-only -z "$base" HEAD)
 # HEAD still holds the reviewed change when it equals the reviewed commit merged cleanly with the current base,
 # documents aside. After a merge of the default branch this needs git 2.38 (merge-tree --write-tree); an older git
@@ -46,7 +49,7 @@ holds() { # <reviewed commit>
   else
     tree=$(git merge-tree --write-tree "$1" "$base" 2>/dev/null) || return 1
   fi
-  while IFS= read -r -d '' f; do is_document "$f" || return 1; done \
+  while IFS= read -r -d '' f; do is_document "$f" "$tree" "HEAD^{tree}" || return 1; done \
     < <(git diff --no-ext-diff --no-renames --name-only -z "$tree" "HEAD^{tree}")
 }
 clean() { [ -z "$(git status --porcelain --untracked-files=all)" ]; }

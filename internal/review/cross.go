@@ -269,7 +269,7 @@ func (e *Engine) Cross(t Target, author, provider, model string, timeout time.Du
 		return refuse("CONFIG_CHANGED")
 	}
 	var h history
-	if err := e.Store.Update(func(tx *state.Tx) (err error) { h, err = load(tx, s); return }); err != nil {
+	if err := e.Store.Update(func(tx *state.Tx) (err error) { h, err = e.load(tx, s); return }); err != nil {
 		return failure(err)
 	}
 	// Whoever wrote part of this branch cannot review it, or close what was found in it.

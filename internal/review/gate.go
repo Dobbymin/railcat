@@ -124,20 +124,21 @@ func (e *Engine) Gate(t Target, require []string, author, base, declared string)
 
 	var h history
 	s.paths = paths // a wider --base also widens which findings apply
-	if err := e.Store.Update(func(tx *state.Tx) (err error) { h, err = load(tx, s); return }); err != nil {
+	if err := e.Store.Update(func(tx *state.Tx) (err error) { h, err = e.load(tx, s); return }); err != nil {
 		return stop(err)
 	}
 	authors := []string{author}
 	for _, r := range h.reviews {
 		authors = append(authors, r.Author)
 	}
-	independent, cross := false, false
+	independent, passed, cross := false, false, false
 	for _, r := range h.reviews {
 		// only a review of exactly this content, of at least this much of it
 		if r.Result == Blocked || r.Version != before || !e.ancestor(r.Base, from) {
 			continue
 		}
 		independent = true
+		passed = passed || r.Result == Pass
 		cross = cross || r.Source == observed && !slices.Contains(authors, r.Reviewer) && slices.Contains(e.Settings.Providers, r.Reviewer)
 	}
 	if !independent {
@@ -145,6 +146,9 @@ func (e *Engine) Gate(t Target, require []string, author, base, declared string)
 	}
 	if risk >= policy.Level("high") && !cross {
 		add("NO_CROSS_VENDOR_REVIEW")
+	}
+	if independent && !passed && !slices.ContainsFunc(h.open, blocks) {
+		add("REVIEW_NOT_PASSED") // what was found here was closed for other content
 	}
 	for _, f := range h.open {
 		if blocks(f) {

@@ -120,6 +120,7 @@ func (e *Engine) ancestor(a, b string) bool {
 // branch, and the paths it changes.
 type scope struct {
 	branch, base, top string
+	version           string
 	commits           map[string]bool
 	paths             []string
 }
@@ -193,6 +194,18 @@ func (s scope) direct(r state.Review) bool {
 	return r.Branch == s.branch || s.commits[head]
 }
 
+// same reports whether two versions have the same content, whatever the commit.
+func (e *Engine) same(a, b string) bool {
+	if a == b {
+		return true
+	}
+	if strings.Contains(a+b, "+") { // uncommitted content has no tree
+		return false
+	}
+	_, err := e.git("diff", "--quiet", "--no-ext-diff", a, b, "--")
+	return err == nil
+}
+
 func overlap(a, b []string) bool {
 	return slices.ContainsFunc(a, func(p string) bool { return slices.Contains(b, p) })
 }
@@ -207,7 +220,7 @@ type history struct {
 	open    []state.Finding
 }
 
-func load(tx *state.Tx, s scope) (h history, err error) {
+func (e *Engine) load(tx *state.Tx, s scope) (h history, err error) {
 	all, err := tx.Reviews()
 	if err != nil {
 		return h, err
@@ -232,7 +245,8 @@ func load(tx *state.Tx, s scope) (h history, err error) {
 		// Only a review under this branch name closes it here. Git cannot show
 		// whether a fix made elsewhere reached a copy of the code.
 		closed := slices.ContainsFunc(resolutions, func(c state.Resolution) bool {
-			return c.Finding == f.ID && h.byID[c.Review].Branch == s.branch
+			return c.Finding == f.ID && h.byID[c.Review].Branch == s.branch &&
+				(c.Action != "fixed" || !e.same(found.Version, s.version)) // a fix that was undone
 		})
 		if closed || !s.direct(found) && !overlap(found.Paths, s.paths) {
 			continue
@@ -323,7 +337,7 @@ func location(s string) string {
 func (e *Engine) save(s scope, rec state.Review, in Input) (Response, error) {
 	var out Response
 	err := e.Store.Update(func(tx *state.Tx) error {
-		h, err := load(tx, s)
+		h, err := e.load(tx, s)
 		if err != nil {
 			return err
 		}
@@ -348,7 +362,7 @@ func (e *Engine) save(s scope, rec state.Review, in Input) (Response, error) {
 			// moved work keeps its author, who cannot close what another vendor ran
 			case found.Source == observed && rec.Reviewer == found.Author:
 				return refusal("SAME_VENDOR")
-			case c.Action == "fixed" && found.Version == rec.Version:
+			case c.Action == "fixed" && e.same(found.Version, rec.Version):
 				return refusal("NOT_CHANGED")
 			case c.Action == "dismissed" && strings.TrimSpace(c.Reason) == "":
 				return refusal("REASON_REQUIRED")
@@ -382,7 +396,7 @@ func (e *Engine) save(s scope, rec state.Review, in Input) (Response, error) {
 				return err
 			}
 		}
-		if h, err = load(tx, s); err != nil {
+		if h, err = e.load(tx, s); err != nil {
 			return err
 		}
 		out = Response{Status: "OK", Code: "OK", Version: rec.Version, Base: rec.Base, Open: views(h.open),
@@ -409,6 +423,7 @@ func (e *Engine) prepare(t Target) (s scope, version string, err error) {
 	if version = execution.Fingerprint(e.Dir); version == "" {
 		return s, "", refusal("UNKNOWN_TARGET")
 	}
+	s.version = version
 	if s.paths, err = e.changed(s.base); err != nil {
 		return s, "", err
 	}
@@ -447,7 +462,7 @@ func (e *Engine) List(t Target) Response {
 		return failure(err)
 	}
 	var h history
-	if err := e.Store.Update(func(tx *state.Tx) (err error) { h, err = load(tx, s); return }); err != nil {
+	if err := e.Store.Update(func(tx *state.Tx) (err error) { h, err = e.load(tx, s); return }); err != nil {
 		return failure(err)
 	}
 	return Response{Status: "OK", Code: "LISTED", Version: version, Base: s.base, Open: views(h.open)}

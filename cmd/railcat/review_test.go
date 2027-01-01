@@ -748,3 +748,44 @@ func TestFixDoesNotClearACopy(t *testing.T) {
 	b.record("OK", string(v))
 	b.gate(nil)
 }
+
+// Going back to content that was not accepted needs a new decision.
+func TestUndoneFixIsNotAccepted(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, autopilot)
+	look := func(want ...string) {
+		t.Helper()
+		b.check()
+		b.record("OK", `{"findings":[]}`)
+		b.gate(want)
+	}
+	b.git("switch", "-q", "main")
+	b.git("switch", "-q", "-c", "feat/a")
+	b.commit("form.go", "package src // bug\n")
+	id := b.record("OK", p1).Open[0].ID
+	v, _ := json.Marshal(review.Input{Findings: []review.Finding{}, Resolutions: []review.Resolution{{ID: id, Action: "fixed"}}})
+	fix := func() {
+		t.Helper()
+		b.commit("form.go", "package src // fixed\n")
+		b.record("OK", string(v))
+		b.check()
+		b.gate(nil)
+	}
+	b.git("commit", "-q", "--amend", "-m", "same content")
+	b.record("NOT_CHANGED", string(v))
+	fix()
+	b.git("revert", "--no-edit", "HEAD")
+	look("OPEN_P1:")
+	b.git("reset", "-q", "--hard", "HEAD~2")
+	b.check()
+	b.gate([]string{"OPEN_P1:", "NO_INDEPENDENT_REVIEW"})
+
+	// the same on a branch that has the finding from another one
+	b.git("switch", "-q", "-c", "feat/b", "main")
+	b.commit("form.go", "package src // bug, copied\n")
+	look("OPEN_P1:")
+	fix()
+	b.git("reset", "-q", "--hard", "HEAD~1")
+	b.check()
+	b.gate([]string{"REVIEW_NOT_PASSED"})
+}

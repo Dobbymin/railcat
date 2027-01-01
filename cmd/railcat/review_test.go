@@ -424,8 +424,8 @@ func TestFindingsOfOtherBranches(t *testing.T) {
 	b.open("OPEN_P1:")
 	resolve("dismissed")
 	b.gate([]string{"NO_CROSS_VENDOR_REVIEW"})
-	branch("feat/c")
-	b.open("OPEN_P1:")
+	branch("feat/c") // away from where it was made, one decision is enough
+	b.open()
 	b.git("switch", "-q", "feat/x")
 	b.open("OPEN_P1:")
 	// closed where it was found, it does not come back after a squash merge
@@ -514,4 +514,39 @@ func TestReportedPassDoesNotMerge(t *testing.T) {
 	b.gate([]string{"CHECK_REPORTED:unit"})
 	b.want("OK", "record", "--check", "unit", "--result", "NOT_APPLICABLE", "--reason", "server only")
 	b.gate(nil)
+}
+
+// Work that moved, was fixed there and merged does not bring its finding back.
+func TestFindingClosedAfterAMoveStaysClosed(t *testing.T) {
+	t.Parallel()
+	for name, move := range map[string]func(reviewBox){
+		"from main": func(b reviewBox) {
+			b.git("switch", "-q", "main")
+			b.edit("package auth\n// wip\n")
+			b.record("OK", p1)
+			b.git("switch", "-q", "-c", "feat/moved")
+			b.commit("auth/login.go", "package auth\n// wip\n")
+		},
+		"renamed and amended": func(b reviewBox) {
+			b.record("OK", p1)
+			b.git("branch", "-m", "feat/moved")
+			b.git("commit", "-q", "--amend", "-m", "again")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newReviewBox(t, autopilot)
+			move(b)
+			b.commit("auth/login.go", "package auth\n// fixed\n")
+			id := b.run("", "LISTED", "status").Open[0].ID
+			v, _ := json.Marshal(review.Input{Findings: []review.Finding{}, Resolutions: []review.Resolution{{ID: id, Action: "fixed"}}})
+			b.record("OK", string(v))
+			b.git("switch", "-q", "main")
+			b.git("merge", "-q", "--squash", "feat/moved")
+			b.git("commit", "-q", "-m", "squashed")
+			b.git("switch", "-q", "-c", "feat/later")
+			b.commit("auth/login.go", "package auth\n// later\n")
+			b.open()
+		})
+	}
 }

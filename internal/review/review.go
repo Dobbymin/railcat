@@ -229,11 +229,11 @@ func load(tx *state.Tx, s scope) (h history, err error) {
 		if !s.direct(found) && !overlaps {
 			continue
 		}
-		// What another branch decided does not hold here, unless it is the
-		// branch the finding was made on: that one saw it through.
+		// A finding of this branch is closed only here, so that a fix elsewhere does
+		// not count. One seen only through a shared file is closed by any
+		// decision, so that it does not come back after a merge.
 		closed := slices.ContainsFunc(resolutions, func(c state.Resolution) bool {
-			by := h.byID[c.Review]
-			return c.Finding == f.ID && (s.direct(by) || !s.direct(found) && by.Branch == found.Branch)
+			return c.Finding == f.ID && (!s.direct(found) || s.direct(h.byID[c.Review]))
 		})
 		if !closed {
 			h.open = append(h.open, f)

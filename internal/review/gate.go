@@ -123,6 +123,7 @@ func (e *Engine) Gate(t Target, require []string, author, base, declared string)
 	}
 
 	var h history
+	s.paths = paths // a wider --base also widens which findings apply
 	if err := e.Store.Update(func(tx *state.Tx) (err error) { h, err = load(tx, s); return }); err != nil {
 		return stop(err)
 	}

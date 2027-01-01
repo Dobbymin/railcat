@@ -4,7 +4,7 @@ description: 측정한 기준선과 비교해 성능을 개선한다
 argument-hint: "<대상과 지표>"
 aliases: [optimization, performance, perf, 최적화, 성능 개선]
 principles: [explain-the-number, test-behavior]
-roles: []
+roles: [researcher, worker, reviewer, verifier]
 adapters: [claude]
 ---
 

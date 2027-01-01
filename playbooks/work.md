@@ -4,7 +4,7 @@ description: 이슈 번호로 브랜치를 만들고 구현·커밋한다 (all�
 argument-hint: "#<이슈 번호> | all"
 aliases: []
 principles: []
-roles: []
+roles: [worker, reviewer, verifier]
 adapters: [claude]
 ---
 

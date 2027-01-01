@@ -4,7 +4,7 @@ description: 동작 방식과 이유, 원인, 영향 범위를 파일 변경 없
 argument-hint: "<질문>"
 aliases: [how, why, investigation, explain, blast-radius, 조사, 분석, 원인 파악, 영향 조사]
 principles: [protect-context]
-roles: []
+roles: [researcher]
 adapters: [claude]
 ---
 

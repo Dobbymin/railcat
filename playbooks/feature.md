@@ -4,7 +4,7 @@ description: 요청한 동작을 가장 작은 변경으로 추가하고 실행�
 argument-hint: "<만들 기능>"
 aliases: [feature-development, add feature, implement, 기능 추가, 기능 구현, 구현]
 principles: [model-the-domain, boundary-discipline, test-behavior]
-roles: []
+roles: [researcher, worker, reviewer, verifier]
 adapters: [claude]
 ---
 

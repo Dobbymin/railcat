@@ -4,7 +4,7 @@ description: 관측 가능한 동작을 유지하면서 코드 구조를 정리�
 argument-hint: "<대상>"
 aliases: [refactoring, restructure, 리팩토링, 리팩터링, 코드 정리, 구조 개선]
 principles: [subtract-before-adding, migrate-then-delete, test-behavior]
-roles: []
+roles: [researcher, architect, worker, reviewer, verifier]
 adapters: [claude]
 ---
 

@@ -58,10 +58,18 @@ describe("playbook routing", () => {
   it("points only to reference files that are installed", () => {
     const texts = [skill, ...index.playbooks.map((p) => read(installed, "railcat/references/playbooks", `${p.id}.md`))];
     // other references/ paths in SKILL.md belong to other skills
-    const own = /references\/(index\.json|(playbooks|steps|principles)\/[\w-]+\.md)/g;
+    const own = /references\/(index\.json|(playbooks|steps|principles|roles)\/[\w-]+\.md)/g;
     const refs = texts.flatMap((t) => t.match(own) ?? []);
     assert.ok(refs.includes("references/index.json") && refs.includes("references/steps/blast-radius.md"));
     for (const ref of refs) assert.ok(fs.existsSync(path.join(installed, "railcat", ref)), ref);
+  });
+
+  it("connects the four core roles and two add-ons, none granting permission", () => {
+    assert.deepEqual(index.roles.map((r) => r.id), ["architect", "researcher", "reviewer", "steward", "verifier", "worker"]);
+    for (const { id } of index.roles) {
+      assert.match(read(installed, "railcat/references/roles", `${id}.md`), /^This role grants no permission\./m, id);
+      assert.ok(index.playbooks.some((p) => p.roles.includes(id)), `${id}: unused`);
+    }
   });
 
   it("keeps investigation read only", () => {

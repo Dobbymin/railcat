@@ -163,3 +163,47 @@ func TestVersion2DatabaseIsMigrated(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A version 5 database keeps its runs, and no run is registered for automation.
+func TestVersion5DatabaseIsMigrated(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	file := filepath.Join(s.Dir, "railcat.db")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	old, err := sql.Open("sqlite", file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = old.Exec(schema + schema2 + schema3 + schema4 + schema5 + `PRAGMA user_version = 5;
+		INSERT INTO runs (run_id, goal, criteria, mode, base_commit, parallel) VALUES ('r', 'g', 'c', 'auto', '', 3);`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	if s, err = Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	err = s.Update(func(tx *Tx) error {
+		var parallel, automations, version int
+		if err := tx.QueryRow("SELECT (SELECT parallel FROM runs), (SELECT COUNT(*) FROM automations)").Scan(&parallel, &automations); err != nil || parallel != 3 || automations != 0 {
+			t.Fatal(parallel, automations, err)
+		}
+		if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != schemaVersion {
+			t.Fatal(version, err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

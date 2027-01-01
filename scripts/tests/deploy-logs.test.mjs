@@ -178,6 +178,8 @@ describe("production log access", () => {
     for (const config of [
       "github: { autoMerge: true }\n",
       "packs: { observability: true }\n",
+      "automation: { enabled: true }\n",
+      "automation: { enabled: true }\nobservability: { mode: recover, production_logs: false }\n",
       "deploy: { trigger: on-merge }\nobservability: { mode: recover }\n",
       "observability: { production_logs: false }\n",
       "observability: { production_logs: maybe }\n",

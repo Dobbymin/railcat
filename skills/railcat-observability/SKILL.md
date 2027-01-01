@@ -27,6 +27,7 @@ observability: { mode: diagnose, production_logs: true, sentry: true }
 
 - The mode never allows production data, and production data never allows a change. A key on this computer, a signed-in CLI, an existing `deploy/logs.sh` or a permission in `docs/deploy.md` allows nothing here.
 - Without `production_logs` or `sentry`: MUST NOT read that data in any other way, such as `docker logs`, `ssh`, a platform's log command (`fly logs`, `vercel logs`), a database client, or the container output inside a failed Actions run (`railcat-deploy` `scripts/failed-run.sh` leaves it out). Go on with what section 2 lists as free, and ask once whether to allow it ([references/logs.md](references/logs.md)). A yes for this one incident covers this incident only, and only what the user named; `deploy/logs.sh` still needs the committed value.
+- A scheduled run (`RAILCAT_AUTOMATION` is set) has the same limits: `automation.enabled` and its registration allow no production data and no change. Nobody can answer there, so what would need a yes is not done.
 - The user asks for more than the mode allows → that request is the yes for that step. MUST NOT raise the mode in the file without being asked.
 
 ## 1. Who owns the problem

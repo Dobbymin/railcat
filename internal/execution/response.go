@@ -11,24 +11,25 @@ import (
 
 // Response carries everything another runtime needs to take a run over.
 type Response struct {
-	Status     string          `json:"status"`
-	Code       string          `json:"code"`
-	Detail     string          `json:"detail,omitempty"`
-	RunID      string          `json:"run_id,omitempty"`
-	Run        *Run            `json:"run,omitempty"`
-	Runs       []Run           `json:"runs,omitempty"`
-	Tasks      []Task          `json:"tasks,omitempty"`
-	Runnable   []string        `json:"runnable,omitempty"`
-	Changed    []string        `json:"changed,omitempty"` // set by resume: tasks whose target changed
-	Parallel   *Parallel       `json:"parallel,omitempty"`
-	Budget     []Budget        `json:"budget,omitempty"`
-	Actions    []state.Action  `json:"actions,omitempty"`
-	Evidence   []Record        `json:"evidence,omitempty"`
-	Approvals  []Record        `json:"approvals,omitempty"`
-	Lease      *Lease          `json:"lease,omitempty"`
-	Model      *Recommendation `json:"model,omitempty"`
-	Action     *state.Action   `json:"blocking_action,omitempty"`
-	NextAction string          `json:"next_action,omitempty"`
+	Status      string          `json:"status"`
+	Code        string          `json:"code"`
+	Detail      string          `json:"detail,omitempty"`
+	RunID       string          `json:"run_id,omitempty"`
+	Run         *Run            `json:"run,omitempty"`
+	Runs        []Run           `json:"runs,omitempty"`
+	Automations []Automation    `json:"automations,omitempty"`
+	Tasks       []Task          `json:"tasks,omitempty"`
+	Runnable    []string        `json:"runnable,omitempty"`
+	Changed     []string        `json:"changed,omitempty"` // set by resume: tasks whose target changed
+	Parallel    *Parallel       `json:"parallel,omitempty"`
+	Budget      []Budget        `json:"budget,omitempty"`
+	Actions     []state.Action  `json:"actions,omitempty"`
+	Evidence    []Record        `json:"evidence,omitempty"`
+	Approvals   []Record        `json:"approvals,omitempty"`
+	Lease       *Lease          `json:"lease,omitempty"`
+	Model       *Recommendation `json:"model,omitempty"`
+	Action      *state.Action   `json:"blocking_action,omitempty"`
+	NextAction  string          `json:"next_action,omitempty"`
 }
 
 type Run struct {

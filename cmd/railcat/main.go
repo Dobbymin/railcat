@@ -86,6 +86,8 @@ func run(args []string, in io.Reader, out io.Writer) int {
 		result.Code = "INVALID_CONFIG"
 	case len(args) > 0 && args[0] == "verify":
 		return verify(args, command, settings, machine, out)
+	case len(args) > 0 && args[0] == "automation":
+		return automation(args, command, settings, machine, out)
 	case command != nil:
 	case len(args) > 0 && args[0] == "review":
 		return reviews(args, settings, machine, in, out)

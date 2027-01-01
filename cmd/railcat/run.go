@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -97,6 +98,11 @@ func execute(args []string, settings config.Settings, machine bool, in io.Reader
 			return *p
 		}
 		return ""
+	}
+	// A scheduled command works on its own run, and what the user decides stays with the user.
+	if own := os.Getenv(execution.UnattendedEnv); own != "" && name != "model" && name != "run next" && name != "run status" &&
+		(value("run") != own || name == "run resume" || name == "run cancel") {
+		return print(execution.Response{Status: "BLOCKED", Code: "UNATTENDED"}, machine, out)
 	}
 	model := execution.ModelRequest{Role: value("role"), Difficulty: value("difficulty"), Model: value("model"), Provider: value("provider")}
 	if set["available"] {
@@ -200,6 +206,9 @@ func print(r execution.Response, machine bool, out io.Writer) int {
 		}
 		for _, v := range r.Runs {
 			line("run %s state=%s interrupted=%t goal: %s", v.ID, v.State, v.Interrupted, v.Goal)
+		}
+		for _, a := range r.Automations {
+			line("automation %s state=%s dir=%s timeout=%s starts_without_progress=%d command: %s", a.Run, a.State, a.Dir, a.Timeout, a.Stalls, strings.Join(a.Command, " "))
 		}
 		for _, t := range r.Tasks {
 			line("task %s %s playbook=%s runnable=%t held=%t leased_by=%s", t.ID, t.Status, t.Playbook, t.Runnable, t.Held, t.LeasedBy)

@@ -50,10 +50,26 @@ When the user asks to pursue a goal over several tasks, resume or hand over a ru
   - it happened: `--state DONE`, then `finish` if the task is complete. If work remains, the next owner reads `actions` and does not repeat it.
   - confirmed not executed: `--state NOT_EXECUTED`, `release`, claim again.
   - still unknown: `--state BLOCKED`, `release`. The task stays held.
-- `railcat run status` only reports. Use `resume` only when the user chooses to; `cancel` stops a run.
+- `railcat run status` only reports. Use `resume` only when the user chooses to (a registered run: Scheduled runs below); `cancel` stops a run.
 - To work on independent tasks at the same time ("병렬로 나눠서 해줘", "swarm으로 해줘", "동시에 진행해줘"), follow `references/strategies/swarm.md`: one worktree per writing task, and a task is done only after its merged result passed the checks again. Issues in parallel stay with `railcat-github` section 6.
 - To compare several solutions of the same problem ("여러 안을 비교해줘", "arena로 해줘", "후보를 만들어서 골라줘"), follow `references/strategies/arena.md`, also without the engine: fixed conditions and budget first, candidates that break a must condition are out, a blind judge compares the rest, and the chosen one is measured again after every addition. Swarm divides different tasks; arena repeats one. Without such a request, start it only as section 1 of that file allows.
 - For a run started with `long`, pass `--pid <worker process>` to `claim` and keep `railcat run supervise --run <id>` running in the background. Without a background process, heartbeat yourself.
+
+## Scheduled runs (engine)
+
+Continuing a run without the user is off by default. It takes two things that only the user decides: `automation.enabled: true` in `.railcat/config.yaml`, and a registration of that one run.
+
+- Register only when the user asks for it in this conversation, for the run and the command they saw: `railcat automation add --run <id> [--timeout 1h] -- <command>`. MUST NOT turn `automation.enabled` on, register, or add the printed line to cron, launchd or a runtime's scheduler on your own. Show the line and ask who adds it.
+- A scheduler calls only `railcat automation run --run <id>`, never the agent command itself. The engine starts the registered command, or refuses and starts nothing. Report a refusal; MUST NOT start the command by hand instead.
+- It continues only an active run with a runnable task, free budget and no live worker. A stopped run (`BLOCKED`, `FAILED`, `EXHAUSTED`) or `NO_PROGRESS` (three starts without a finished task) waits for the user: `run resume`, or `automation add` again.
+- The command gets a prompt such as `Continue railcat run <id>` and the narrowest tool permissions that do the job. MUST NOT add a flag that skips permission prompts or the sandbox.
+
+When `RAILCAT_AUTOMATION` is set, you are that command and nobody can answer:
+
+- Work only on the run it names: `run next`, then claim as in Goal runs. Read `actions` first and do not repeat what is recorded. `UNATTENDED` is a no; MUST NOT unset the variable.
+- A step that needs an answer or an approval → `finish --status BLOCKED --result "<the question>"`, and go on with an independent task. A registration approves no push, merge, deploy or message.
+- `automation.enabled` allows no production data. Only `observability:` on the default branch does (`railcat-observability` section 0), and a yes the user gave for one incident does not reach you.
+- Immediately before a step that changes production, run `railcat-observability` `scripts/incident-owner.sh`. Any exit code but 0 → change nothing.
 
 ## Full pipeline (`init` flow)
 

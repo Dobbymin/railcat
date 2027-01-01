@@ -135,7 +135,7 @@ func execute(args []string, settings config.Settings, machine bool, in io.Reader
 		return print(execution.Failure(err), machine, out)
 	}
 	defer store.Close()
-	e := &execution.Engine{Store: store, Settings: settings}
+	e := &execution.Engine{Store: store, Settings: settings, Unattended: os.Getenv(execution.UnattendedEnv) != ""}
 	run, task, owner := value("run"), value("task"), value("owner")
 	var r execution.Response
 	switch name {

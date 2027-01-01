@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os/exec"
 	"path/filepath"
 	"time"
@@ -12,7 +13,7 @@ import (
 )
 
 // UnattendedEnv names the run a registered automation was started for. The
-// engine sets it for the command, and what the command calls may touch that run only.
+// engine sets it for the command, and the run commands below it work on that run only.
 const UnattendedEnv = "RAILCAT_AUTOMATION"
 
 // DefaultTimeout ends the command of an automation.
@@ -116,6 +117,38 @@ func (e *Engine) Automations() Response {
 	return r
 }
 
+// occupied refuses a claimed task whose worker may still be at it (task "" is
+// every task of the run). An expired lease does not prove that it is gone: a
+// session that forgot its heartbeat still edits the files.
+func (e *Engine) occupied(run, task string) error {
+	type process struct {
+		pid   int
+		start string
+	}
+	var workers []process
+	err := e.Store.Update(func(tx *state.Tx) error {
+		return query(tx, func(scan func(...any) error) error {
+			var w process
+			err := scan(&w.pid, &w.start)
+			workers = append(workers, w)
+			return err
+		}, `SELECT c.pid, c.pid_start FROM claims c JOIN tasks t ON t.run_id = c.run_id AND t.task_id = c.task_id
+			WHERE c.run_id = ?1 AND (?2 = '' OR c.task_id = ?2) AND c.vouched = 0 AND t.status = 'PENDING'`, run, task)
+	})
+	if err != nil {
+		return err
+	}
+	for _, w := range workers {
+		if w.pid == 0 {
+			return fmt.Errorf("%w: a claim without --pid expired; the user checks that nobody works on it, then run resume", refusal("WORKER_UNKNOWN"))
+		}
+		if processStart(w.pid) == w.start {
+			return refusal("WORK_IN_PROGRESS")
+		}
+	}
+	return nil
+}
+
 // Continue decides whether the registered command of a run may start now, and
 // counts the start. It is narrower than Resume: a run that stopped, a blocked
 // task and a raised limit wait for the user. The caller holds the run's
@@ -131,27 +164,10 @@ func (e *Engine) Continue(run string) (r Response, command []string, timeout tim
 	if err != nil {
 		return e.respond("", err), nil, 0
 	}
-	// An expired lease does not prove that its worker is gone.
-	type process struct {
-		pid   int
-		start string
-	}
-	var workers []process
-	err = e.Store.Update(func(tx *state.Tx) error {
-		return query(tx, func(scan func(...any) error) error {
-			var w process
-			err := scan(&w.pid, &w.start)
-			workers = append(workers, w)
-			return err
-		}, `SELECT c.pid, c.pid_start FROM claims c JOIN tasks t ON t.run_id = c.run_id AND t.task_id = c.task_id
-			WHERE c.run_id = ? AND c.pid <> 0 AND t.status = 'PENDING'`, run)
-	})
-	if err != nil {
-		return e.respond("", err), nil, 0
-	}
-	alive := false
-	for _, w := range workers {
-		alive = alive || processStart(w.pid) == w.start
+	busy := e.occupied(run, "")
+	var reason refusal
+	if busy != nil && !errors.As(busy, &reason) {
+		return e.respond("", busy), nil, 0
 	}
 	r = e.resume(run, func(tx *state.Tx) error {
 		var registered, argv string
@@ -174,8 +190,10 @@ func (e *Engine) Continue(run string) (r Response, command []string, timeout tim
 		}
 		if live, err := liveTaskLeases(tx, run); err != nil {
 			return err
-		} else if live > 0 || alive {
+		} else if live > 0 {
 			return refusal("WORK_IN_PROGRESS")
+		} else if busy != nil {
+			return busy
 		}
 		tasks, err := graph(tx, run)
 		if err != nil {

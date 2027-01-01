@@ -62,7 +62,8 @@ Continuing a run without the user is off by default. It takes two things that on
 - Register only when the user asks for it in this conversation, for the run and the command they saw: `railcat automation add --run <id> [--timeout 1h] -- <command>`. MUST NOT turn `automation.enabled` on, register, or add the printed line to cron, launchd or a runtime's scheduler on your own. Show the line and ask who adds it.
 - A scheduler calls only `railcat automation run --run <id>`, never the agent command itself. The engine starts the registered command, or refuses and starts nothing. Report a refusal; MUST NOT start the command by hand instead.
 - It continues only an active run with a runnable task, free budget and no live worker. A stopped run (`BLOCKED`, `FAILED`, `EXHAUSTED`) or `NO_PROGRESS` (three starts without a finished task) waits for the user: `run resume`, or `automation add` again.
-- The command gets a prompt such as `Continue railcat run <id>` and the narrowest tool permissions that do the job. MUST NOT add a flag that skips permission prompts or the sandbox.
+- The command gets a prompt such as `Continue railcat run <id>` and the narrowest tool permissions that do the job. Allow `<engine> run *`, never `<engine> *`: `verify run` executes any command, so allow the exact check instead. MUST NOT add a flag that skips permission prompts or the sandbox.
+- Work on a registered run yourself → pass `--pid <process of your session>` to every `claim`. Without it the engine cannot tell that you are gone and answers `WORKER_UNKNOWN` until the user checked and chose `run resume`.
 
 When `RAILCAT_AUTOMATION` is set, you are that command and nobody can answer:
 

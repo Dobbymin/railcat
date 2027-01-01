@@ -120,17 +120,17 @@ railcat run status --run g1
 끊긴 실행을 예약으로 이어 가려면 두 가지를 직접 정합니다. `.railcat/config.yaml`에 `automation: {enabled: true}`를 적고, 이어 갈 실행과 명령을 등록합니다. 둘 중 하나라도 없으면 아무것도 시작하지 않습니다.
 
 ```bash
-railcat automation add --run g1 --timeout 1h -- claude -p "Continue railcat run g1" --allowedTools "Read,Edit,Skill,Bash(~/.railcat/engine/railcat *)"
+railcat automation add --run g1 --timeout 1h -- claude -p "Continue railcat run g1" --allowedTools "Read,Edit,Skill,Bash(~/.railcat/engine/railcat run *)"
 railcat automation list
 railcat automation remove --run g1
 ```
 
-`add`는 스케줄러에 넣을 한 줄(`cd ... && ... railcat automation run --run g1`)을 출력합니다. cron, launchd, 에이전트의 예약 기능에는 이 줄만 넣으세요. 엔진은 예약을 직접 등록하지 않습니다. crontab에서는 `%`를 `\%`로 적어야 합니다.
+`add`는 스케줄러에 넣을 한 줄(`cd ... && ... railcat automation run --run g1`)을 출력합니다. cron, launchd, 에이전트의 예약 기능에는 이 줄만 넣으세요. 엔진은 예약을 직접 등록하지 않습니다. crontab에서는 `%`를 `\%`로 적어야 합니다. `--allowedTools`에 `railcat *` 전체를 허용하면 `verify run`으로 아무 명령이나 실행할 수 있으니, 검사가 필요하면 그 명령까지 적어 허용하세요.
 
-- 진행 중(`ACTIVE`)이고 지금 할 수 있는 작업이 있으며, 예산이 남고, 살아 있는 작업자가 없을 때만 명령을 시작합니다. 끝난 작업과 사용한 예산은 유지됩니다.
+- 진행 중(`ACTIVE`)이고 지금 할 수 있는 작업이 있으며, 예산이 남고, 살아 있는 작업자가 없을 때만 명령을 시작합니다. 맡은 작업의 lease가 끝났어도 `claim`에 `--pid`가 없었다면 작업자가 떠났는지 알 수 없어 `WORKER_UNKNOWN`으로 거부합니다. 확인한 뒤 `run resume`을 실행하면 이어 갈 수 있습니다. 끝난 작업과 사용한 예산은 유지됩니다.
 - 막히거나 실패하거나 예산이 소진된 실행은 다시 열지 않습니다. 원인을 확인한 뒤 `run resume`으로 직접 여세요.
 - 작업을 하나도 끝내지 못하고 세 번 시작하면 `NO_PROGRESS`로 멈춥니다. `automation add`를 다시 실행하면 풀립니다.
-- 같은 실행은 동시에 하나만 시작합니다. 엔진이 강제 종료돼도 시작한 명령이 끝날 때까지 `ALREADY_RUNNING`입니다.
+- 같은 실행은 동시에 하나만 시작합니다. 엔진이 강제 종료돼도 시작한 명령과 그 명령이 남긴 백그라운드 프로세스가 끝날 때까지 `ALREADY_RUNNING`입니다.
 - 시작한 명령에서는 등록한 실행만 진행할 수 있고, 새 실행이나 등록, `resume`, `cancel`은 거부합니다. 환경 변수(`RAILCAT_AUTOMATION`)로 구분하므로 명령이 일부러 지우면 막지 못합니다.
 - 등록은 한 실행에 묶입니다. 실행 없이 주기적으로 반복하는 작업은 아직 지원하지 않습니다. 운영 로그 허용(`observability:`)은 별도 설정입니다.
 

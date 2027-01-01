@@ -116,8 +116,8 @@ func TestAutomationDoesNotReopenWhatStopped(t *testing.T) {
 		"cancelled": {func(s sandbox) { s.cli("OK", "run cancel --run g1") }, "RUN_CANCELLED"},
 		"leased":    {func(s sandbox) { s.cli("OK", "run claim --run g1 --task a --owner x --amount calls=1") }, "WORK_IN_PROGRESS"},
 		"no budget": {func(s sandbox) {
-			s.cli("OK", "run claim --run g1 --task a --owner x --amount calls=10 --ttl 50ms")
-			s.expired("g1", "a")
+			s.cli("OK", "run claim --run g1 --task a --owner x --amount calls=10 --ttl 50ms --pid "+s.worker())
+			s.gone("a")
 		}, "BUDGET_EXCEEDED"},
 		"worker alive": {func(s sandbox) {
 			pid, _ := sleeper(s.t)
@@ -125,9 +125,9 @@ func TestAutomationDoesNotReopenWhatStopped(t *testing.T) {
 			s.expired("g1", "a")
 		}, "WORK_IN_PROGRESS"},
 		"unknown result": {func(s sandbox) {
-			a := s.cli("OK", "run claim --run g1 --task a --owner x --amount calls=1 --ttl 2s")
+			a := s.cli("OK", "run claim --run g1 --task a --owner x --amount calls=1 --ttl 2s --pid "+s.worker())
 			s.cli("OK", "run intend "+holder("g1", a.Lease)+" --op o1 --action commit --target fix/a --risk low")
-			s.expired("g1", "a")
+			s.gone("a")
 		}, "NOTHING_RUNNABLE"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -154,6 +154,25 @@ func decode(t *testing.T, out []byte) (r execution.Response) {
 	return
 }
 
+// worker is a process that is gone by the time its lease has expired.
+func (s sandbox) worker() string {
+	s.t.Helper()
+	cmd := exec.Command("sleep", "1")
+	if err := cmd.Start(); err != nil {
+		s.t.Fatal(err)
+	}
+	s.t.Cleanup(func() { cmd.Process.Kill() })
+	go cmd.Wait()
+	return strconv.Itoa(cmd.Process.Pid)
+}
+
+// gone waits until the lease expired and the worker ended.
+func (s sandbox) gone(id string) {
+	s.t.Helper()
+	s.expired("g1", id)
+	time.Sleep(1200 * time.Millisecond)
+}
+
 // snapshot reads a state whatever its code is.
 func (s sandbox) snapshot(line string) execution.Response {
 	s.t.Helper()
@@ -170,8 +189,8 @@ func TestAutomationContinuesAnInterruptedRun(t *testing.T) {
 	s.send(strings.Replace(threeTasks, `"g1"`, `"g2"`, 1), "OK", "run", "start")
 	a := s.cli("OK", "run claim --run g1 --task a --owner x --amount calls=2")
 	s.cli("OK", "run finish "+holder("g1", a.Lease)+" --status DONE --used calls=2")
-	s.cli("OK", "run claim --run g1 --task b --owner x --amount calls=3 --ttl 50ms")
-	s.expired("g1", "b")
+	s.cli("OK", "run claim --run g1 --task b --owner x --amount calls=3 --ttl 50ms --pid "+s.worker())
+	s.gone("b")
 
 	s.register(engine() + ` run claim --run g1 --task a --owner cron --amount calls=1 --json >> "$HOME/log"
 ` + engine() + ` run claim --run g2 --task a --owner cron --amount calls=1 --json >> "$HOME/log"
@@ -283,5 +302,30 @@ func TestAutomationStopsWithoutProgress(t *testing.T) {
 	s.register("sleep 60", "--timeout", "200ms")
 	if r := s.cli("COMMAND_FAILED", "automation run --run g1"); r.Detail != "timed out" || s.starts() != 6 {
 		t.Fatal(r.Detail, s.starts())
+	}
+}
+
+// A session that forgot its heartbeat may still edit the files. Neither the
+// scheduler nor a command it already started takes its task; the user may.
+func TestAutomationLeavesAnUnknownWorkerAlone(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, automationConfig)
+	s.send(threeTasks, "OK", "run", "start")
+	s.register(engine() + " run claim --run g1 --task a --owner cron --amount calls=1 --ttl 50ms")
+	s.cli("OK", "run claim --run g1 --task a --owner x --amount calls=1 --ttl 50ms")
+	s.expired("g1", "a")
+	s.cli("WORKER_UNKNOWN", "automation run --run g1")
+	inside := s
+	inside.env = append(append([]string{}, s.env...), "RAILCAT_AUTOMATION=g1")
+	inside.cli("WORKER_UNKNOWN", "run claim --run g1 --task a --owner cron --amount calls=1")
+	if s.starts() != 0 {
+		t.Fatal(s.starts())
+	}
+	s.cli("OK", "run resume --run g1")
+	s.cli("OK", "automation run --run g1")
+	s.expired("g1", "a")
+	s.cli("OK", "automation run --run g1") // the claim of an ended scheduled command
+	if s.starts() != 2 {
+		t.Fatal(s.starts())
 	}
 }

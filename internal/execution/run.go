@@ -33,6 +33,8 @@ const (
 type Engine struct {
 	Store    *state.Store
 	Settings config.Settings
+	// Unattended is set for a command that a registered automation started.
+	Unattended bool
 }
 
 // refusal is a reason code for a request that changes nothing.
@@ -349,6 +351,11 @@ func (e *Engine) Claim(c Claim) Response {
 	if err != nil {
 		return e.respond(c.Run, err)
 	}
+	if e.Unattended {
+		if err := e.occupied(c.Run, c.Task); err != nil {
+			return e.respond(c.Run, err)
+		}
+	}
 	version := Fingerprint(dir)
 	var got state.Lease
 	var model *Recommendation
@@ -411,8 +418,8 @@ func (e *Engine) Claim(c Claim) Response {
 		if err := budget.Reserve(tx, got, reservation(got), c.Run, c.Amounts); err != nil {
 			return err
 		}
-		if _, err := tx.Exec("INSERT OR REPLACE INTO claims VALUES (?, ?, ?, ?, ?, ?, ?)",
-			c.Run, c.Task, c.Owner, got.Version, c.TTL.Milliseconds(), c.PID, start); err != nil {
+		if _, err := tx.Exec("INSERT OR REPLACE INTO claims VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			c.Run, c.Task, c.Owner, got.Version, c.TTL.Milliseconds(), c.PID, start, e.Unattended); err != nil {
 			return err
 		}
 		if _, err := tx.Exec("UPDATE tasks SET input_version = ? WHERE run_id = ? AND task_id = ?", version, c.Run, c.Task); err != nil {
@@ -673,6 +680,10 @@ func (e *Engine) resume(run string, unattended func(*state.Tx) error) Response {
 		}
 		if unattended != nil {
 			return nil
+		}
+		if _, err := tx.Exec(`UPDATE claims SET vouched = 1 WHERE run_id = ? AND NOT EXISTS (SELECT 1 FROM leases l
+			WHERE l.resource_id = 'task:' || claims.run_id || '/' || claims.task_id AND l.expires_at > ?)`, run, tx.Now.UnixMilli()); err != nil {
+			return err
 		}
 		// Asking to resume is the signal that a blocked task may be tried again.
 		if _, err := tx.Exec("UPDATE tasks SET status = 'PENDING' WHERE run_id = ? AND status = 'BLOCKED'", run); err != nil {

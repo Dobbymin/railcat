@@ -101,7 +101,7 @@ func TestVersion3DatabaseIsMigrated(t *testing.T) {
 	defer s.Close()
 	err = s.Update(func(tx *Tx) error {
 		var checks, reviews, version int
-		if err := tx.QueryRow("SELECT (SELECT COUNT(*) FROM checks), (SELECT COUNT(*) FROM reviews) + (SELECT COUNT(*) FROM findings)").Scan(&checks, &reviews); err != nil || checks != 1 || reviews != 0 {
+		if err := tx.QueryRow("SELECT (SELECT COUNT(*) FROM checks), (SELECT COUNT(*) FROM reviews) + (SELECT COUNT(*) FROM findings) + (SELECT COUNT(*) FROM resolutions)").Scan(&checks, &reviews); err != nil || checks != 1 || reviews != 0 {
 			t.Fatal(checks, reviews, err)
 		}
 		if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 4 {

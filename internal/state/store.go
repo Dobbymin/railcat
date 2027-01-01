@@ -75,19 +75,21 @@ CREATE TABLE checks (id INTEGER PRIMARY KEY, run_id TEXT NOT NULL DEFAULT '', ta
 	at INTEGER NOT NULL, invalidated INTEGER NOT NULL DEFAULT 0);
 `
 
-// reviews are independent looks at a branch. A finding stays open until a later
-// review closes it by id, whatever the content became in between.
+// reviews are independent looks at a branch, with the paths each one covered. A
+// finding is never changed: a later review adds a resolution, and for which
+// branches that closes it is decided when it is read.
 const schema4 = `
 CREATE TABLE reviews (id INTEGER PRIMARY KEY, run_id TEXT NOT NULL DEFAULT '', task_id TEXT NOT NULL DEFAULT '',
 	branch TEXT NOT NULL, base_commit TEXT NOT NULL, author TEXT NOT NULL, reviewer TEXT NOT NULL, model TEXT NOT NULL DEFAULT '',
 	source TEXT NOT NULL CHECK (source IN ('observed', 'reported')),
 	result TEXT NOT NULL CHECK (result IN ('PASS', 'CHANGES_REQUESTED', 'BLOCKED')), reason TEXT NOT NULL DEFAULT '',
-	target_version TEXT NOT NULL, round INTEGER NOT NULL, log TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL);
+	target_version TEXT NOT NULL, paths TEXT NOT NULL, round INTEGER NOT NULL, log TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL);
 CREATE TABLE findings (id INTEGER PRIMARY KEY, review_id INTEGER NOT NULL REFERENCES reviews,
 	grade TEXT NOT NULL CHECK (grade IN ('P0', 'P1', 'P2', 'P3')), location TEXT NOT NULL DEFAULT '',
-	summary TEXT NOT NULL, evidence TEXT NOT NULL DEFAULT '', violates_contract INTEGER NOT NULL DEFAULT 0,
-	state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'fixed', 'dismissed')),
-	reason TEXT NOT NULL DEFAULT '', closed_by INTEGER REFERENCES reviews);
+	summary TEXT NOT NULL, evidence TEXT NOT NULL DEFAULT '', violates_contract INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE resolutions (finding_id INTEGER NOT NULL REFERENCES findings, review_id INTEGER NOT NULL REFERENCES reviews,
+	action TEXT NOT NULL CHECK (action IN ('fixed', 'dismissed')), reason TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY (finding_id, review_id));
 `
 
 var migrations = [schemaVersion]string{schema, schema2, schema3, schema4}

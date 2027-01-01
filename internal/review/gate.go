@@ -110,8 +110,11 @@ func (e *Engine) Gate(t Target, require []string, author, base, declared string)
 	} else {
 		checks := (&verification.Engine{Store: e.Store, Dir: e.Dir}).Status(t, require)
 		for _, c := range checks.Checks {
-			if c.Code != "" {
+			switch {
+			case c.Code != "":
 				add(c.Code + ":" + c.Name)
+			case c.Result == verification.Pass && c.Source != observed: // a claim merges nothing by itself
+				add("CHECK_REPORTED:" + c.Name)
 			}
 		}
 		if checks.Status != "OK" && len(checks.Checks) == 0 {

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -115,11 +116,12 @@ func (e *Engine) ancestor(a, b string) bool {
 	return err == nil
 }
 
-// scope is what findings and rounds belong to: the branch, and the commits it
-// adds to the default branch, so that a rename does not drop them.
+// scope is the branch under review: its name, the commits it adds to the default
+// branch, and the paths it changes.
 type scope struct {
 	branch, base, top string
 	commits           map[string]bool
+	paths             []string
 }
 
 func (e *Engine) scope() (s scope, err error) {
@@ -184,10 +186,20 @@ func changesConfig(paths []string) bool {
 	})
 }
 
-// history is the recorded reviews of one scope.
+// direct reports whether a review was of this branch, by its name or by a commit
+// the branch holds.
+func (s scope) direct(r state.Review) bool {
+	head, _, _ := strings.Cut(r.Version, "+")
+	return r.Branch == s.branch || s.commits[head]
+}
+
+// history is what applies to one scope. reviews are the direct ones: rounds,
+// authors and the reviewed version come from them only. open also holds what was
+// found on any other branch in a file this one changes, because work moves
+// between branches.
 type history struct {
 	reviews []state.Review
-	byID    map[int64]state.Review
+	byID    map[int64]state.Review // every review
 	open    []state.Finding
 }
 
@@ -198,17 +210,32 @@ func load(tx *state.Tx, s scope) (h history, err error) {
 	}
 	h.byID = map[int64]state.Review{}
 	for _, r := range all {
-		head, _, _ := strings.Cut(r.Version, "+")
-		if r.Branch == s.branch || s.commits[head] {
-			h.reviews, h.byID[r.ID] = append(h.reviews, r), r
+		h.byID[r.ID] = r
+		if s.direct(r) {
+			h.reviews = append(h.reviews, r)
 		}
 	}
 	findings, err := tx.Findings()
 	if err != nil {
 		return h, err
 	}
+	resolutions, err := tx.Resolutions()
+	if err != nil {
+		return h, err
+	}
 	for _, f := range findings {
-		if _, ok := h.byID[f.Review]; ok && f.State == "open" {
+		found := h.byID[f.Review]
+		overlaps := slices.ContainsFunc(found.Paths, func(p string) bool { return slices.Contains(s.paths, p) })
+		if !s.direct(found) && !overlaps {
+			continue
+		}
+		// What another branch decided does not hold here, unless it is the
+		// branch the finding was made on: that one saw it through.
+		closed := slices.ContainsFunc(resolutions, func(c state.Resolution) bool {
+			by := h.byID[c.Review]
+			return c.Finding == f.ID && (s.direct(by) || !s.direct(found) && by.Branch == found.Branch)
+		})
+		if !closed {
 			h.open = append(h.open, f)
 		}
 	}
@@ -280,6 +307,17 @@ func decode(b []byte) (Input, error) {
 	return in, nil
 }
 
+var pathLine = regexp.MustCompile(`^[\w./@+-]*[./][\w./@+-]*:\d+([:-]\d+)?$`)
+
+// location keeps a plain path:line, which the masker would take for a setting
+// in a file such as token.go.
+func location(s string) string {
+	if pathLine.MatchString(s) && !verification.Token.MatchString(s) {
+		return s
+	}
+	return verification.Mask(s)
+}
+
 // save stores one review in one transaction. A BLOCKED review keeps what it
 // found but closes nothing and counts no round.
 func (e *Engine) save(s scope, rec state.Review, in Input) (Response, error) {
@@ -307,6 +345,9 @@ func (e *Engine) save(s scope, rec state.Review, in Input) (Response, error) {
 			switch {
 			case found.Source == observed && rec.Source != observed:
 				return refusal("OBSERVED_FINDING")
+			// moved work keeps its author, who cannot close what another vendor ran
+			case found.Source == observed && rec.Reviewer == found.Author:
+				return refusal("SAME_VENDOR")
 			case c.Action == "fixed" && found.Version == rec.Version:
 				return refusal("NOT_CHANGED")
 			case c.Action == "dismissed" && strings.TrimSpace(c.Reason) == "":
@@ -330,14 +371,14 @@ func (e *Engine) save(s scope, rec state.Review, in Input) (Response, error) {
 			return err
 		}
 		for _, f := range in.Findings {
-			err := tx.AddFinding(state.Finding{Review: id, Grade: f.Grade, Location: verification.Mask(f.Location),
+			err := tx.AddFinding(state.Finding{Review: id, Grade: f.Grade, Location: location(f.Location),
 				Summary: verification.Mask(f.Summary), Evidence: verification.Mask(f.Evidence), Violates: f.Violates != nil && *f.Violates})
 			if err != nil {
 				return err
 			}
 		}
 		for _, c := range closing {
-			if err := tx.CloseFinding(c.ID, id, c.Action, verification.Mask(c.Reason)); err != nil {
+			if err := tx.AddResolution(state.Resolution{Finding: c.ID, Review: id, Action: c.Action, Reason: verification.Mask(c.Reason)}); err != nil {
 				return err
 			}
 		}
@@ -368,6 +409,9 @@ func (e *Engine) prepare(t Target) (s scope, version string, err error) {
 	if version = execution.Fingerprint(e.Dir); version == "" {
 		return s, "", refusal("UNKNOWN_TARGET")
 	}
+	if s.paths, err = e.changed(s.base); err != nil {
+		return s, "", err
+	}
 	return s, version, nil
 }
 
@@ -389,7 +433,7 @@ func (e *Engine) Record(t Target, author, reviewer string, in io.Reader) Respons
 		return failure(err)
 	}
 	r, err := e.save(s, state.Review{Run: t.Run, Task: t.Task, Branch: s.branch, Base: s.base,
-		Author: author, Reviewer: reviewer, Source: reported, Version: version}, input)
+		Author: author, Reviewer: reviewer, Source: reported, Version: version, Paths: s.paths}, input)
 	if err != nil {
 		return failure(err)
 	}

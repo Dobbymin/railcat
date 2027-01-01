@@ -30,6 +30,6 @@ The work is complete only when every required check is `PASS`, or `NOT_APPLICABL
 When `~/.railcat/engine/railcat` is installed and has the `verify` command (otherwise report in the format above):
 
 - `railcat verify run --check <name> -- <command> [args]` runs the command in the current worktree and records what it saw.
-- `railcat verify record --check <name> --result <result> --reason <text>` is for checks no command can do, such as looking at a screen. It stays marked as reported and cannot override a command that failed.
+- `railcat verify record --check <name> --result <result> --reason <text>` is for checks no command can do, such as looking at a screen. It stays marked as reported. Never use it to replace a command that failed.
 - `railcat verify status --require <name,name>` exits 0 only when every required check holds for the current content.
 - Inside a run, add `--run <id> --task <id>` to all three.

@@ -337,6 +337,7 @@ describe("guard through `railcat verify run`", () => {
       `timeout 5 ${run} bash -c 'git push --force'`,
       `env -- "$engine" verify run --check git -- git push --force`,
       `${run} "$engine" verify run --check b -- git push --force`,
+      "env git push --force origin verify run -- x",
       `${run} git commit --no-verify -m x`,
       `${run} docker compose down -v`,
       `${run} docker volume --json prune && ${run} docker volume prune`,

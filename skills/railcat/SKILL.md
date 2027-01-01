@@ -29,11 +29,14 @@ When nothing matches, work normally without a playbook.
 
 These apply to `investigate`, `feature`, `fix`, `refactor`, `optimize`, `test` and `verify`, from a command or from natural language. The pipeline playbooks keep their own skill rules.
 
+Two steps are never skipped, however small the task: read the playbook itself before you edit (the index is not the playbook), and after the last edit have the change checked by someone else (rule 6).
+
 1. Read `references/index.json`. Apply every principle with `"tier": "core"`, using its `description` as the summary.
 2. For a principle with `"tier": "conditional"`, read `references/principles/<id>.md` for the ones the playbook lists in its `principles`. Read any other only when its `when` matches the task, for example when the risk grows.
 3. When you take on, or hand a sub-agent, one of the playbook's `roles` (see `references/index.json`), read `references/roles/<role>.md`. Core roles are `researcher`, `worker`, `reviewer` and `verifier`; `architect` and `steward` are add-ons. A role is instructions, never a permission.
 4. Read nothing else until the playbook asks for it. All `references/` paths are relative to the `railcat` skill's directory.
 5. A playbook never widens what the user approved. Approval, safety and `MUST NOT` rules of the other railcat skills still apply.
+6. After your last edit in `feature`, `fix`, `refactor` or `optimize`, read `references/steps/verification.md` and start one sub-agent as the `verifier`, with `references/roles/verifier.md`. These playbooks require that sub-agent, so the user's request covers it. Your own test run does not replace it. Report only after its result, and say in the report that a separate agent checked the change, or that none could be started.
 
 ## Goal runs (engine)
 

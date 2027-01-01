@@ -208,9 +208,10 @@ class Guard {
     const args = words.slice(1);
     if (WRAPPERS.has(name)) {
       const verified = verifiedCommand(words);
-      if (verified) return this.runWords(verified, stdin, world);
+      const viaEngine = verified ? this.runWords(verified, stdin, world) : unchanged(world);
+      // the wrapped command is still checked: "verify run --" may just be its arguments
       const target = args.findIndex(({ text }) => isInspected(commandName(text)));
-      return target === -1 ? unchanged(world) : this.runWords(args.slice(target), stdin, world);
+      return target === -1 ? viaEngine : this.runWords(args.slice(target), stdin, world);
     }
     if (SHELLS.has(name)) return this.runShell(args, stdin, world);
     if (name === "eval") return this.runScript(args.map(({ text }) => text).join(" "), [world]);

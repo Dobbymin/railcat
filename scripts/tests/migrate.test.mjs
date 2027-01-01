@@ -142,7 +142,14 @@ describe("migrate-gate.mjs", () => {
     assert.equal(res.status, 0, res.stderr);
     assert.equal(fs.readFileSync(path.join(s.dir, "live"), "utf8"), "old rows\n");
     assert.doesNotMatch(fs.readFileSync(path.join(s.dir, "plan/rehearsal.json"), "utf8"), /rows/);
+    fs.copyFileSync(path.join(s.dir, "live"), path.join(s.dir, "backup"));
     assert.equal(s.move().moved, true);
+  });
+
+  it("accepts a table or an app called todo", () => {
+    const s = setup("todo", plan({ from: "MySQL todo DB", rehearsal: { state: "cat live # select * from TODO" } }));
+    const res = s.rehearse();
+    assert.equal(res.status, 0, res.stderr);
   });
 
   it("blocks the move without a plan, a complete plan, a rehearsal or a backup", () => {
@@ -153,7 +160,7 @@ describe("migrate-gate.mjs", () => {
     };
     expectBlocked(setup("no-plan"), /no recovery plan/);
     for (const key of ["from", "to", "recovery", "stop_when", "point_of_no_return"]) {
-      for (const value of [undefined, " ", "TODO", "미정", "<later>"]) {
+      for (const value of [undefined, " ", "TODO", "todo: write it", "미정", "<later>"]) {
         expectBlocked(setup(`text-${key}-${String(value).trim().length}-${value === undefined}`, plan({ [key]: value })), new RegExp(`incomplete: ${key}`));
       }
     }
@@ -167,6 +174,11 @@ describe("migrate-gate.mjs", () => {
     assert.equal(noBackup.rehearse().status, 0);
     fs.writeFileSync(path.join(noBackup.dir, "backup"), "");
     expectBlocked(noBackup, /no backup/);
+
+    const oldBackup = setup("old-backup", plan());
+    assert.equal(oldBackup.rehearse().status, 0);
+    fs.utimesSync(path.join(oldBackup.dir, "backup"), 1, 1);
+    expectBlocked(oldBackup, /older than the rehearsal/);
   });
 
   it("blocks when a script changed after the rehearsal", () => {

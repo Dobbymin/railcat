@@ -5,7 +5,11 @@ description: Move an existing server, database or piece of infrastructure to ano
 
 # railcat-migrate
 
-Moves something that works to another technology without losing behavior or data. This file is the common procedure for every migration. A technology guide adds the concrete steps for one target:
+Moves something that works to another technology without losing behavior or data.
+
+First, also for a move with a guide: `packs.migrate: false` in `.railcat/config.yaml` or `.railcat/local.yaml` → stop and ask whether to turn it on. Without the key, go on.
+
+This file is the common procedure for every migration. A technology guide adds the concrete steps for one target:
 
 | Move | Guide |
 |---|---|
@@ -34,7 +38,6 @@ Every change goes issue → branch → PR (`railcat-github`). An issue that touc
 
 ## A. Scope and original contract
 
-0. `packs.migrate: false` in `.railcat/config.yaml` or `.railcat/local.yaml` → stop and ask whether to turn it on. Without the key, go on.
 1. Ask why (one question) and what must not change. When the move does not serve that reason, show why, recommend stopping, and continue only on yes.
 2. List what others rely on: routes and answers, error shapes, events, jobs, files, tables and who else reads or writes them, ports, DNS names, variables, permissions. This list is the contract.
 3. Record the original's answers for every item: success, each failure, and a read after each write. An item without a recorded case is listed as unchecked, never as equal.
@@ -71,7 +74,7 @@ Skip this section only when the move is `code` alone.
    ```
 
    - `kind` is `data` or `infra`. The `rehearsal` values are shell commands, run from the current folder.
-   - `state` covers everything the move can damage: rows, schema, sequences, constraints and indexes, grants; for infrastructure the resources, settings and the address the application uses. No timestamps or random values (new `pg_dump` versions print random `\restrict` lines: filter them out).
+   - `state` only reads, and MUST also run against the real environment: step 4 and a recovery need it there. It covers everything the move can damage: rows, schema, sequences, constraints and indexes, grants; for infrastructure the resources, settings and the address the application uses. No timestamps or random values (new `pg_dump` versions print random `\restrict` lines: filter them out).
    - `verify` compares source and target, not only row counts: counts and a checksum per table, null and default values, encodings, time zones, number precision, sequences, foreign keys.
    - Scripts read addresses from variables, so that the same script runs in the rehearsal and in production. No secret in the folder.
 2. Point every variable at a disposable copy, show the user the variable names (never the values) and what each points to, and rehearse on yes:
@@ -82,7 +85,7 @@ Skip this section only when the move is `code` alone.
 
    It runs the whole move and the recovery: `verify` must fail before the move and pass after it, the move must change `state`, and `restore` must bring back exactly the first `state`. Only then it writes `rehearsal.json`. It refuses a `DATABASE_URL` that is not a local `*_test` database; it cannot judge other variables.
 3. Commit the folder. Any later change to it makes the rehearsal invalid: rehearse again.
-4. Just before each real move, take a fresh backup of that environment and join the check to the command, so that a refusal stops it:
+4. Before each real move, with writes stopped: run the `state` command against that environment and keep its output (or a checksum of it) outside the repo, take a fresh backup, and join the check to the move, so that a refusal stops it:
 
    ```bash
    node <skill dir>/scripts/migrate-gate.mjs check docs/migrations/<name> --backup <file> && <move command>
@@ -102,7 +105,7 @@ Refused → fix the plan and rehearse again. MUST NOT write `rehearsal.json` by 
 ## E. Switch and clean up
 
 1. Show the user the result of section D, the unchecked items, and the way back. Staging first, then production, each only on yes. Deploys go through `railcat-deploy` or the project's own pipeline.
-2. Something in `stop_when` happens → stop, follow `recovery`, then run `state` and compare. Report the recovery's result, not only that it ran.
+2. Something in `stop_when` happens → stop, follow `recovery`, then run `state` again and compare it with the output kept in section C step 4. A difference is new writes you can name, or the recovery is not complete. Report the recovery's result, not only that it ran.
 3. After the user confirms that production is stable, ask separately about deleting the original. Until then keep it and the backup.
 
 ## Done

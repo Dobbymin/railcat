@@ -11,8 +11,8 @@ import { assertTestDatabase } from "../templates/db/connect.mjs";
 const RECORD = "rehearsal.json";
 const TEXTS = ["from", "to", "recovery", "stop_when", "point_of_no_return"];
 const COMMANDS = ["state", "backup", "migrate", "verify", "restore"];
-// A whole value in angle brackets, or a word that says "later"
-const PLACEHOLDER = /^<[^>]*>$|\b(TODO|TBD|FIXME)\b|^(미정|추후.*|없음|none|n\/a|-)$/i;
+// The whole value says "later": a table or an app may well be called todo
+const PLACEHOLDER = /^(<[^>]*>|(todo|tbd|fixme)(:.*)?|미정|추후.*|없음|none|n\/a|-)$/i;
 
 const refuse = (message) => {
   throw new Error(message);
@@ -89,9 +89,11 @@ function check(dir, backup) {
   readPlan(dir);
   const file = path.join(dir, RECORD);
   if (!fs.existsSync(file)) refuse(`recovery was not rehearsed: run rehearse ${dir}`);
-  if (JSON.parse(fs.readFileSync(file, "utf8"))?.plan !== fingerprint(dir)) refuse("the plan changed after the rehearsal: rehearse again");
+  const record = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (record?.plan !== fingerprint(dir)) refuse("the plan changed after the rehearsal: rehearse again");
   const stat = fs.statSync(backup, { throwIfNoEntry: false });
   if (!stat?.isFile() || stat.size === 0) refuse(`no backup of this environment: ${backup}`);
+  if (!(stat.mtimeMs >= Date.parse(record.at))) refuse(`backup is older than the rehearsal: ${backup}`);
   return "recovery plan rehearsed, backup present. This is not an approval of the move.";
 }
 

@@ -18,6 +18,8 @@ type Response struct {
 	Run         *Run            `json:"run,omitempty"`
 	Runs        []Run           `json:"runs,omitempty"`
 	Automations []Automation    `json:"automations,omitempty"`
+	Failures    []Failed        `json:"failures,omitempty"`
+	Omitted     int             `json:"omitted_failures,omitempty"`
 	Tasks       []Task          `json:"tasks,omitempty"`
 	Runnable    []string        `json:"runnable,omitempty"`
 	Changed     []string        `json:"changed,omitempty"` // set by resume: tasks whose target changed

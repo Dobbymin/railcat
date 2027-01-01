@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 	"unicode"
 
 	"github.com/Dobbymin/railcat/internal/budget"
@@ -228,6 +229,15 @@ func print(r execution.Response, machine bool, out io.Writer) int {
 		}
 		for _, a := range r.Automations {
 			line("automation %s state=%s dir=%s timeout=%s starts_without_progress=%d command: %s", a.Run, a.State, a.Dir, a.Timeout, a.Stalls, strings.Join(a.Command, " "))
+		}
+		for _, f := range r.Failures {
+			line("%s %s times=%d", f.Kind, f.Subject, f.Times)
+			for _, o := range f.Latest {
+				line("  %s %s %s %s", time.UnixMilli(o.At).Format(time.RFC3339), o.Where, o.Detail, o.Log)
+			}
+		}
+		if r.Omitted > 0 {
+			line("omitted=%d (less frequent)", r.Omitted)
 		}
 		for _, t := range r.Tasks {
 			line("task %s %s playbook=%s runnable=%t held=%t leased_by=%s", t.ID, t.Status, t.Playbook, t.Runnable, t.Held, t.LeasedBy)

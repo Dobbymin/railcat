@@ -13,7 +13,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/Dobbymin/railcat/internal/config"
+	"github.com/Dobbymin/railcat/internal/execution"
 	"github.com/Dobbymin/railcat/internal/policy"
+	"github.com/Dobbymin/railcat/internal/state"
 )
 
 var version = "dev"
@@ -93,6 +95,13 @@ func run(args []string, in io.Reader, out io.Writer) int {
 		return reviews(args, settings, machine, in, out)
 	case len(args) > 0 && (args[0] == "run" || args[0] == "model"):
 		return execute(args, settings, machine, in, out)
+	case slices.Equal(args, []string{"failures"}):
+		store, err := state.Open(settings.Root)
+		if err != nil {
+			return print(execution.Failure(err), machine, out)
+		}
+		defer store.Close()
+		return print((&execution.Engine{Store: store, Settings: settings}).Failures(), machine, out)
 	case slices.Equal(args, []string{"config"}):
 		if json.NewEncoder(out).Encode(settings) != nil {
 			return 1

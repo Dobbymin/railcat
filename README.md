@@ -134,6 +134,8 @@ railcat automation remove --run g1
 - 시작한 명령에서는 등록한 실행만 진행할 수 있고, 새 실행이나 등록, `resume`, `cancel`은 거부합니다. 환경 변수(`RAILCAT_AUTOMATION`)로 구분하므로 명령이 일부러 지우면 막지 못합니다.
 - 등록은 한 실행에 묶입니다. 실행 없이 주기적으로 반복하는 작업은 아직 지원하지 않습니다. 운영 로그 허용(`observability:`)은 별도 설정입니다.
 
+`railcat failures`는 이 프로젝트에 기록된 실패한 검사, 리뷰 지적, 멈춘 작업, 실패한 예약 명령을 대상별로 묶어 많은 순서로 보여 줍니다. 기록만 읽으며 같은 내용에서 다시 실행한 검사는 한 번으로 셉니다. 원인이 같은지는 `/railcat:retro`가 로그를 대조해 판단합니다. 회고는 제안에서 멈추고, 전역 규칙과 스킬은 바뀔 내용을 본 사용자가 승인해야 바꿉니다. 이 제한은 지침으로 적용되며 엔진이나 훅이 파일 수정을 막지는 않습니다.
+
 독립된 작업은 동시에 진행할 수 있습니다(swarm). "병렬로 나눠서 해줘"처럼 요청하면 메인 세션이 작업마다 worktree를 만들고, 결과를 통합 worktree에 하나씩 합친 뒤 다시 검사합니다. 계획에는 작업별 `worktree`와 통합 위치를 적습니다.
 
 ```json
@@ -286,10 +288,11 @@ GitHub에는 에픽(`[E-01]`)과 태스크(`[T-001]`) 이슈가 생깁니다.
 | `/railcat:verify [대상]` | "검증해줘" | 실행해 확인하고 결과와 미확인 범위 기록 |
 | `/railcat:review [대상]` | "리뷰해줘" | 별도 에이전트가 P0부터 P3까지 등급을 매겨 검토 |
 | `/railcat:interrogate <대상>` | "반례 찾아줘" | 가정을 공격해 반례를 찾아 보고 |
+| `/railcat:retro [범위]` | "회고해줘", "반복 실패 정리해줘" | 반복된 실패의 재발 방지안을 제안하고 승인한 것만 적용 |
 | `/railcat:deploy [setup\|run\|status\|logs]` | "배포 설정해줘", "운영 로그 봐줘" | 배포 설정과 실행, 상태와 로그 확인 |
 | 없음 | "README 고쳐줘", "가이드 문서 써줘" | 그 밖의 문서 작성과 수정 |
 
-`investigate`부터 `interrogate`까지의 명령과 자연어 요청은 같은 플레이북을 읽습니다. 자연어 요청은 `.railcat/config.yaml`이 있는 프로젝트에서 훅이 플레이북으로 안내합니다. 이 파일이 없으면 연결되지 않을 수 있으니 명령을 쓰세요. 요청하지 않은 push, 이슈, PR은 만들지 않습니다. 원본은 [`playbooks/`](playbooks), [`principles/`](principles)이며 `node scripts/generate.mjs`가 명령과 스킬용 사본을 만듭니다.
+`investigate`부터 `retro`까지의 명령과 자연어 요청은 같은 플레이북을 읽습니다. 자연어 요청은 `.railcat/config.yaml`이 있는 프로젝트에서 훅이 플레이북으로 안내합니다. 이 파일이 없으면 연결되지 않을 수 있으니 명령을 쓰세요. 요청하지 않은 push, 이슈, PR은 만들지 않습니다. 원본은 [`playbooks/`](playbooks), [`principles/`](principles)이며 `node scripts/generate.mjs`가 명령과 스킬용 사본을 만듭니다.
 
 기획 수준은 `quick`, `standard`, `deep` 중에서 고릅니다. 지정하지 않으면 규모와 위험도로 정하고 이유를 알려줍니다.
 

@@ -103,7 +103,7 @@ Resolve `<docs>` with the check of `railcat-docs` section 1 first. Wiki unavaila
 2. Branch name: `{type}/{N}-{slug}`.
    - `type` = the issue's type label (`feat` if none). Take it from the label only; never infer it from the files you change.
    - `slug` = English kebab-case summary of the title, at most 4 words. Example: issue #12 "대시보드 UI 구현" → `feat/12-dashboard-ui`.
-3. `git fetch origin && git switch -c <branch> origin/<default>`. If the branch exists, switch to it.
+3. `git fetch origin && git switch -c <branch> origin/<default>`. If the branch exists, switch to it. One issue that needs several PRs, or code of a PR that is not merged yet → choose the strategy with [references/pr-strategy.md](references/pr-strategy.md) section 1 first. Parallel mode (worker): always from `origin/<default>`.
 4. Implement against the issue's 작업 범위 and 완료 조건. MUST NOT touch files outside 관련 파일 without saying why.
    - **Assumptions**: State them before coding. If the issue reads more than one way, ask; never pick silently. Parallel mode (worker): pick the most conservative reading inside 작업 범위 and record it under `가정` in the PR body; if the reading changes 작업 범위 or has an outward effect, stop and report `failed`.
    - **Simplicity**: Only what the issue asks. No options, interfaces, or config "for later"; no error handling for impossible cases. Extracting a function or hook that separates mixed abstraction levels in code you are writing is allowed.
@@ -127,7 +127,7 @@ Resolve `<docs>` with the check of `railcat-docs` section 1 first. Wiki unavaila
 
 ## 4. `/railcat:pr` — PR, follow-ups, merge
 
-Run on the issue branch.
+Run on the issue branch. From the creation of the PR until the cleanup after its merge, act as the `steward`: [references/pr-strategy.md](references/pr-strategy.md) says what to do after each event, for stacked PRs, conflicts, and merges that deploy. This adds no permission.
 
 1. Extract `N` from the branch name. Before pushing, review the whole branch once with `git diff origin/<default>...HEAD` against the §3-5 checklist; this catches problems that span commits (code added then removed, scope creep). Fix with a new commit.
    Then the **별도 리뷰**: another agent, which did not write the change, reviews it. Follow [references/review.md](references/review.md) section 1 until the result is `통과`, or stop as it says.
@@ -138,7 +138,7 @@ Run on the issue branch.
    - Create a follow-up issue (same type label, same parent via `addSubIssue`, body references `#N`).
    - Show the list to the user first and create only on yes.
    - Parallel mode (worker): create nothing; list the items under 남은 작업 in the PR body and return them as 후속 이슈 후보.
-3. Create the PR with `pull_request_template.md` sections: 요약 / 관련 이슈 (`Closes #N`) / 변경 사항 / 검증 (commands actually run and their result) / 별도 리뷰 (result, rounds, fixed 차단 findings, open findings) / 실행 검증 (the verify report as is) / 가정 (or "없음") / 남은 작업 (follow-up links or "없음") / 스크린샷.
+3. Create the PR with `pull_request_template.md` sections: 요약 / 관련 이슈 (`Closes #N`; when the issue has several PRs, only the last one, the others `Refs #N`) / 변경 사항 / 검증 (commands actually run and their result) / 별도 리뷰 (result, rounds, fixed 차단 findings, open findings) / 실행 검증 (the verify report as is) / 가정 (or "없음") / 남은 작업 (follow-up links or "없음") / 스크린샷.
    - Title = the main commit subject.
 4. Merge gate — all MUST hold for automatic merge:
    - The 별도 리뷰 is `통과` for the change at the PR head, or `해당 없음` (documents only).
@@ -146,12 +146,15 @@ Run on the issue branch.
    - The 실행 검증 is `통과` or `해당 없음`, recorded for the exact commit that is the PR head. After a later commit that changed only docs, comments, tests, or CI, record `해당 없음` for it (verify skill section 1).
    - `github.autoMerge` is `true`.
    - Branch protection on the default branch lists every `github.requiredChecks` entry as a required status check.
-   `pr.sh merge` in step 5 checks the first three.
+   - The PR goes into the default branch and holds its newest commit, so the results above are about what will be on it.
+   - The merge starts no deployment, or a person still approves that deployment ([references/pr-strategy.md](references/pr-strategy.md) section 5).
+   `pr.sh merge` in step 5 checks the first three and the last two.
    If the 별도 리뷰, comments, or 실행 검증 condition fails: leave the PR open, report the reason and the steps to check by hand, and stop. Merge only when a new run passes, or when the user, knowing the result, tells you to merge this PR. Parallel mode (worker): report `failed`.
+   Wrong or outdated base → `pr.sh sync`, or wait for the PR below. The merge deploys → only the question in [references/pr-strategy.md](references/pr-strategy.md) section 5, which names the deployment.
    If another condition fails, do not auto-merge: tell the user which condition failed and ask "PR #M을 squash merge할까요?".
    Exception — protection unavailable: if the protection API returns the plan-limit 403 (or `github.branchProtection: unavailable` is set), the branch protection condition is waived: `pr.sh merge` itself requires every check it is given to pass. Any other 403/401/404 or network error is not this exception: stop and ask.
-5. Merge: `bash <this skill dir>/scripts/pr.sh merge <M> <every github.requiredChecks entry>`, e.g. `merge 12 lint typecheck test`. It waits for these checks, then looks at the review, the 실행 검증 and the comments again, and merges the exact commit they belong to. Run it as a command of its own: no pipe such as `| tail`, which hides the exit code, and not joined with the 실행 검증 or the push. Exit code 75 → the checks are still running, or GitHub is still computing the state of the PR or does not show the last push yet: run it again, for at most 30 minutes in total; a check that never appears or was skipped → ask the user (parallel mode: report `failed`). It refuses when the default branch uses a merge queue: leave the PR open and tell the user. "not mergeable": `BEHIND` or `DIRTY` → merge the default branch into it (step 6); `BLOCKED` or another state → tell the user what is missing. It stays with you until the merge: MUST NOT turn on GitHub's auto-merge, which would merge over a comment left while CI runs. MUST NOT work around a refusal with `gh pr merge`, except when the user tells you to merge after seeing the result. In a repo without the verify skill, a diff that cannot change a running app adds `--not-runnable "<reason>"` after the PR number.
-6. CI fails → read `gh run view <id> --log-failed`, fix on the same branch, commit, run the 별도 리뷰 and the 실행 검증 again on the new commit, push with `pr.sh push`, update the report in the PR body, and repeat steps 4–5. The same applies after merging the default branch into the PR; when that merge does not touch the change itself, `review.sh gate` still passes and only the 실행 검증 is repeated. MUST NOT bypass checks or merge with failing checks.
+5. Merge: `bash <this skill dir>/scripts/pr.sh merge <M> <every github.requiredChecks entry>`, e.g. `merge 12 lint typecheck test`. It waits for these checks, then looks at the review, the 실행 검증 and the comments again, and merges the exact commit they belong to. Run it as a command of its own: no pipe such as `| tail`, which hides the exit code, and not joined with the 실행 검증 or the push. Exit code 75 → the checks are still running, or GitHub is still computing the state of the PR or does not show the last push yet: run it again, for at most 30 minutes in total; a check that never appears or was skipped → ask the user (parallel mode: report `failed`). It refuses when the default branch uses a merge queue: leave the PR open and tell the user. Exit code 4 → the merge deploys without a confirmed approver: references/pr-strategy.md section 5. "does not hold the newest", or "not mergeable" with `BEHIND` or `DIRTY` → `pr.sh sync` (step 6); `BLOCKED` or another state → tell the user what is missing. It stays with you until the merge: MUST NOT turn on GitHub's auto-merge, which would merge over a comment left while CI runs. MUST NOT work around a refusal with `gh pr merge`, except when the user tells you to merge after seeing the result. In a repo without the verify skill, a diff that cannot change a running app adds `--not-runnable "<reason>"` after the PR number.
+6. CI fails → read `gh run view <id> --log-failed`, fix on the same branch, commit, run the 별도 리뷰 and the 실행 검증 again on the new commit, push with `pr.sh push`, update the report in the PR body, and repeat steps 4–5. The same applies after `pr.sh sync`, which merges the default branch into the PR; when that merge does not touch the change itself, `review.sh gate` still passes and only the 실행 검증 is repeated. MUST NOT bypass checks or merge with failing checks.
 7. After merge: `git switch <default> && git pull`, delete the local branch, confirm issue `N` is closed.
    - Parallel mode (worker): skip this step; the orchestrator cleans up (section 6).
 
@@ -166,6 +169,7 @@ Run on the issue branch.
 | Run parallel mode without the section 4-4 merge gate | Waves depend on automatic merge |
 | Review your own change as the 별도 리뷰, or record its result yourself | The author misses the same thing twice |
 | Merge automatically with 별도 리뷰 `차단` or `미실행`, 실행 검증 `실패` or `미실행`, or report `통과` for something you did not run | Nobody looks at the app after an automatic merge |
+| Merge a PR that deploys without an approver or the user's yes to that deployment | A yes to the merge is not a yes to the deployment |
 | Ask for or print tokens | Secrets stay out of chat |
 
 ## 6. `/railcat:work all` — parallel implementation
@@ -182,7 +186,7 @@ Run from the main checkout. Choose the execution mode matching the current runti
 | 3 | Single-agent runtime or subagents disabled (e.g., single-agent Hermes / CLI session) | Execute ready issues sequentially in dependency DAG order (`sections 3` → `4`), waiting for CI/merge before starting the next issue. |
 
 1. Preconditions — stop with the reason when one fails:
-   - The section 4-4 merge gate can hold: `github.autoMerge` is `true`, and branch protection lists the required checks or is unavailable on this plan (`github.branchProtection: unavailable`). Otherwise waves cannot advance; point to section 1 step 4, or to `/railcat:work #N` one at a time.
+   - The section 4-4 merge gate can hold: `github.autoMerge` is `true`, and branch protection lists the required checks or is unavailable on this plan (`github.branchProtection: unavailable`). Also read `deploy.trigger` and `.github/workflows/`: when a merge deploys and no approver is set up ([references/pr-strategy.md](references/pr-strategy.md) section 5), every PR will stop open, so tell the user before they decide. Otherwise waves cannot advance; point to section 1 step 4, or to `/railcat:work #N` one at a time.
    - `.claude/skills/verify/SKILL.md` exists, and what it needs is available here (e.g. Docker is running, the Playwright browser is installed, a desktop window can be operated). Check this now, because workers cannot ask. Skill missing → offer to create it first (section 4-1). Something else missing → tell the user which issues will stop at `미실행` with their PR open, and continue only on yes.
    - Workers can start another agent for the 별도 리뷰 (Tier 0–2 runtimes with nested agents). If not, tell the user that every PR will stop open for their review, and continue only on yes.
    - The main checkout has no uncommitted changes.

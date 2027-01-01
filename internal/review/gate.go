@@ -93,6 +93,14 @@ func (e *Engine) Gate(t Target, require []string, author, base, declared string)
 	if changesConfig(paths) {
 		add("CONFIG_CHANGED")
 	}
+	// The merge would start a deployment, which needs its own approval.
+	deploys, err := e.deployments(s.target, paths)
+	if err != nil {
+		return stop(err)
+	}
+	for _, file := range deploys {
+		add("DEPLOY_APPROVAL_REQUIRED:" + file)
+	}
 	for _, p := range paths {
 		level := policy.Level(policy.Check(policy.Request{Action: "edit", Target: p}, e.Settings).Risk)
 		if level < 0 {

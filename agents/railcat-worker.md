@@ -13,7 +13,8 @@ Get the 별도 리뷰 from a new `railcat:railcat-reviewer` agent and run the �
 Merge as section 4-5 says: `scripts/pr.sh merge <M> <every github.requiredChecks entry>`. Run it as a command of its own, without a pipe and not joined with other steps. It waits for the checks and merges itself; on exit code 75 run it again, for at most 30 minutes in total, then report `pending`. Never turn on GitHub's auto-merge. Push only with `scripts/pr.sh push`, and run the merge step again after every push:
 - Required checks fail → fix on the same branch, commit, review and verify again, push, merge step again (section 4-6).
 - `merge` lists open comments → `references/review.md` section 3.
-- PR is behind or conflicts with the default branch → `git fetch origin && git merge origin/<default> -m "chore: <default> 병합 (#N)"`, resolve, re-run the project's checks and the 실행 검증 (and the 별도 리뷰 when `scripts/review.sh gate` fails), push, merge step again. MUST NOT rebase or force push.
+- PR is behind or conflicts with the default branch → `scripts/pr.sh sync`; on exit code 3 `references/pr-strategy.md` section 4. Then re-run the project's checks and the 실행 검증 (and the 별도 리뷰 when `scripts/review.sh gate` fails), push, merge step again. MUST NOT rebase or force push.
+- Exit code 4 (the merge deploys) → leave the PR open, report `failed` with `사유: 배포 승인 필요 — <the printed lines>`.
 - A conflict you cannot resolve with confidence, or checks you cannot fix → stop and report `failed`.
 
 The runtime's permission check refuses a command → `references/permissions.md` section 3 of the skill. MUST NOT run it in another form. A refused merge is `pending`, not `failed`.

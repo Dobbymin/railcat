@@ -854,3 +854,26 @@ func TestOldCrossReviewIsNotEnough(t *testing.T) {
 	b.cross("OK")
 	b.gate(nil)
 }
+
+// A merge that deploys needs its own approval, whatever else passed.
+func TestGateStopsDeployOnMerge(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, autopilot+"models: {providers: [openai]}\n")
+	ready := func() {
+		b.check()
+		b.record("OK", `{"findings":[]}`)
+		b.cross("OK")
+	}
+	ready()
+	b.gate(nil)
+	b.commit("a.txt", "1")
+	if err := os.MkdirAll(filepath.Join(b.dir, ".github/workflows"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	b.commit(".github/workflows/deploy.yml", "on:\n  push:\n    branches: [main]\njobs:\n  a:\n    environment: production\n")
+	ready()
+	b.gate([]string{"DEPLOY_APPROVAL_REQUIRED:.github/workflows/deploy.yml"})
+	b.commit(".github/workflows/deploy.yml", "on:\n  workflow_dispatch:\njobs:\n  a:\n    environment: production\n")
+	ready()
+	b.gate(nil)
+}

@@ -7,6 +7,8 @@
 #   gate                  exit 0 only when the change at HEAD is recorded as 통과, or changes documents only
 # Documents do not count as content, so editing one keeps the result. Files that steer decisions or agents do count.
 # Merging the default branch without touching the change keeps the result as well.
+# A branch stacked on another one (pr.sh stack) is reviewed against that one. Such a result ends when the branch below is
+# merged: the gate only accepts a review against the default branch.
 set -euo pipefail
 limit=3
 die() { echo "review: $1" >&2; exit "${2:-1}"; }
@@ -23,7 +25,14 @@ base_ref() {
   done
   die "no default branch of origin found: git fetch origin && git remote set-head origin --auto"
 }
-base=$(git merge-base "$(base_ref)" HEAD)
+default=$(base_ref)
+parent=$(git config --get "branch.$branch.gh-merge-base" || true)
+against=$default
+if [ -n "$parent" ] && [ "origin/$parent" != "$default" ]; then
+  against="origin/$parent"
+  git rev-parse --verify --quiet "$against^{commit}" >/dev/null || die "$against is missing: run pr.sh sync"
+fi
+base=$(git merge-base "$against" HEAD)
 
 is_document() { # <file> <tree before> <tree after>
   case $1 in
@@ -66,6 +75,7 @@ finish() { # <통과|차단>
     rm -f "$dir/passed"
   else
     rm -f "$dir/rounds"
+    echo "$against" > "$dir/passed-against"
     echo "$expected" > "$dir/passed"
   fi
   printf '%s\n%s\n' "$1" "$findings" > "$dir/findings"
@@ -92,8 +102,9 @@ case ${1:-} in
   block) finish 차단 ;;
   show) cat "$dir/findings" 2>/dev/null || die "no review yet" ;;
   gate)
+    [ "$against" = "$default" ] || die "stacked on $parent: merge that PR first, then run pr.sh sync and review again"
     [ ${#files[@]} -gt 0 ] || { echo "review: 해당 없음"; exit 0; }
-    if [ -f "$dir/passed" ] && holds "$(cat "$dir/passed")"; then echo "review: 통과"; exit 0; fi
+    if [ -f "$dir/passed" ] && [ "$(cat "$dir/passed-against" 2>/dev/null || echo "$default")" = "$default" ] && holds "$(cat "$dir/passed")"; then echo "review: 통과"; exit 0; fi
     # the last review was of exactly this commit and blocked it
     [ "$(cat "$dir/reviewed" 2>/dev/null)" != "$(git rev-parse HEAD)" ] || die "별도 리뷰 $(head -n 1 "$dir/findings")"
     die "별도 리뷰 미실행" ;;

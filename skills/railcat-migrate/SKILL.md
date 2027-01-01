@@ -1,167 +1,115 @@
 ---
 name: railcat-migrate
-description: Migrate an existing backend server (NestJS or other Node/TypeScript HTTP server; other languages best-effort) to the railcat Rust axum structure, checked against the original's recorded behavior with the rust-anything CLI. Use when the user runs /railcat:migrate or asks to port, rewrite, or convert an existing server or project to Rust.
+description: Move an existing server, database or piece of infrastructure to another technology, checked against the original's recorded behavior and with a rehearsed way back. Includes a full guide for porting a Node/TypeScript backend to the railcat Rust axum structure. Use when the user runs /railcat:migrate or asks to port, rewrite, or convert an existing server or project to Rust or another stack, to move data to another database or host, or to replace infrastructure ("서버 Rust로 전환해줘", "MySQL에서 PostgreSQL로 옮겨줘", "DB 이전해줘", "인프라 옮겨줘"). Not for an ordinary schema migration inside a feature.
 ---
 
 # railcat-migrate
 
-Moves a whole backend server to axum + `sqlx` with [rust-anything](https://github.com/erkamyaman/rust-anything): record the original, port it piece by piece, remove the original from the path, then move the result into `apps/backend` + `crates/core`. The frontend stays as it is. A new project uses `railcat-scaffold`; a single slow function needs only `rust-anything go`, not this skill.
+Moves something that works to another technology without losing behavior or data.
 
-`<app>` below is the folder of the original server (`.` in a single-app repo, e.g. `apps/backend` in a monorepo).
+First, also for a move with a guide: `packs.migrate: false` in `.railcat/config.yaml` or `.railcat/local.yaml` → stop and ask whether to turn it on. Without the key, go on.
+
+This file is the common procedure for every migration. A technology guide adds the concrete steps for one target:
+
+| Move | Guide |
+|---|---|
+| Node/TypeScript HTTP server (other languages best-effort) → Rust axum | [references/axum.md](references/axum.md): read it and follow its sections 1–8. They implement sections A–E below |
+| Anything else | No guide. Say so (in Korean), call the result best-effort, and follow sections A–E with the target's official documentation |
+
+An issue that cites a numbered section of this skill ("섹션 5") without a file means that section of `references/axum.md`. The sections here have letters.
+
+Paths such as `scripts/` and `references/` are relative to this skill's folder.
 
 ## Output language
 
 Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-is.
 
-## 0. Rules
+## Rules
 
 | Rule | Reason |
 |---|---|
-| Record and replay only against a disposable local PostgreSQL database whose name ends in `_test`, with synthetic data | The database is wiped on every start; responses are committed as cases |
-| MUST NOT change the database schema until cutover | Both versions must read the same data for comparison and rollback |
-| MUST NOT edit a recorded case, or add `known-diffs.jsonl` / `known-failures.txt` entries, to make a port pass without the user's yes | A mismatch is a bug in the port |
-| MUST NOT run `obligations waive`, `obligations attest`, or write `obligations-bindings.toml` before the user approves that bundle (section 6) | These sign off untested behavior |
-| MUST NOT delete the original's code without a separate yes | It is the rollback |
-| One `app wire` and one full `app replay` at a time | They share `rust/app` and the database |
+| MUST NOT start moving data or infrastructure, in any environment that is not disposable, before `migrate-gate.mjs check` passes (section C) | Without a tested way back, a failed move loses data |
+| MUST NOT change or weaken a recorded case, a comparison or an integrity check to make the new version pass without the user's yes | A difference is a bug in the move until the user accepts it |
+| MUST NOT delete the original code, data, backup or infrastructure without a separate yes | It is the way back |
+| Every production step needs its own yes, also after the gate passed | The gate checks the preparation, it does not approve the move |
+| Record, compare and rehearse only on disposable copies with synthetic or masked data. MUST NOT commit dumps, backups or connection strings | They hold personal data and secrets |
 
-## 1. Preconditions
+Every change goes issue → branch → PR (`railcat-github`). An issue that touches production or needs an answer from the user carries `사용자 승인 필요: 병렬 실행 제외` in its body.
 
-1. `railcat-github` section 0 (preflight), and section 1 when the repo is not set up. Every change goes issue → branch → PR.
-2. `cargo`, `rustup`, Node.js (the version in `.nvmrc`, because the original runs under it), and Docker MUST be available. At least 5 GB of free disk (`df -h .`): debug builds take about 1.5 GB.
-3. Stack:
+## A. Scope and original contract
 
-   | Original | Support |
-   |---|---|
-   | NestJS or another Node/TS HTTP server + PostgreSQL | Tier 1 |
-   | Python, Go, Ruby, Java, Kotlin, PHP, C# server, or another database | Best-effort: say so (in Korean). The scripts in `templates/db/` are PostgreSQL-only |
-   | CLI, library, frontend, desktop app | Out of scope: point to rust-anything itself and stop |
+1. Ask why (one question) and what must not change. When the move does not serve that reason, show why, recommend stopping, and continue only on yes.
+2. List what others rely on: routes and answers, error shapes, events, jobs, files, tables and who else reads or writes them, ports, DNS names, variables, permissions. This list is the contract.
+3. Record the original's answers for every item: success, each failure, and a read after each write. An item without a recorded case is listed as unchecked, never as equal.
+4. Say which parts move: `code`, `data`, `infra`. Data that stays in the same database but is rewritten by the move counts as `data`. When unsure, it is `data`.
 
-4. CLI: this skill is checked with `rust-anything` **6.3.0**. If `rust-anything --version` is missing or differs, ask: "`rust-anything` 6.3.0 CLI를 설치할까요?" On yes: `npm install -g rust-anything@6.3.0` (prebuilt) or `cargo install rust-anything --version 6.3.0 --locked`.
-5. Official skill. If the `rust-anything` skill is not available, ask before copying it into the runtime's skill folder (`<skills>`: `~/.claude/skills`, `~/.codex/skills`, `~/.cursor/skills`, otherwise `~/.agents/skills`). A temporary `HOME` gives the files of the installed CLI version without touching any agent's settings:
+## B. Stages and the way back
 
-   ```bash
-   tmp=$(mktemp -d) && HOME="$tmp" rust-anything setup --agent claude >/dev/null && mkdir -p <skills> && cp -R "$tmp/.claude/skills/rust-anything" <skills>/ && rm -rf "$tmp"
+Split the move so that each stage can be used and undone on its own, and keep the original able to run until the end. Show the user one table and start only on yes: stage, what changes, how it is checked, how to go back, and until when going back loses nothing.
+
+New writes after the switch are the usual gap: say whether the original can read them, or how they are copied back. When neither is possible, say so in the table as the point of no return.
+
+## C. Gate for data and infrastructure
+
+Skip this section only when the move is `code` alone.
+
+1. Make one folder per move, e.g. `docs/migrations/<name>/`, with `plan.json` and every script its commands use:
+
+   ```json
+   {
+     "kind": "data",
+     "from": "MySQL 8 shop",
+     "to": "PostgreSQL 17 shop",
+     "recovery": "Who does what, in order, to return production to the original",
+     "stop_when": "The results that stop the move and start the recovery",
+     "point_of_no_return": "From when going back loses data, and what happens then",
+     "rehearsal": {
+       "state": "prints what the application would read now, in a stable order",
+       "backup": "makes the backup, outside this folder",
+       "migrate": "runs the move, then one write through the new version",
+       "verify": "exits 0 only when the moved result is complete and correct",
+       "restore": "returns to the original from that backup"
+     }
+   }
    ```
 
-   MUST NOT run `rust-anything setup` with the real `HOME`: it edits the global settings of every agent it finds. When the user declines, stop: porting needs the skill.
-6. Read `rust-anything/SKILL.md`, `whole-app.md`, and `languages/typescript.md` (or the original's language). This skill decides where railcat differs; those files own the porting steps. Trust `--help` of the installed version over the online docs, which describe unreleased flags.
-
-## 2. Decide whether to migrate
-
-1. Ask why (one question): 속도 / 메모리·배포 크기 / 스택 통일 / 기타.
-2. When speed is a goal, ask for a finite command that represents real load and run `rust-anything worth-it <app> -- <command>`. It judges speed only.
-3. If it says to keep the original, show the numbers, recommend stopping, and continue only on the user's yes.
-4. Run `rust-anything analyze <app> --whole-app` and interview the user on its numbered decisions with a recommended answer each. Fixed by railcat, do not ask: axum, `sqlx`, tokio, the current schema, one-time cutover. Write the answers to `<app>/rust/DECISIONS.md`.
-
-## 3. Issues
-
-Show the list first and create it only on yes (`railcat-github` section 2 rules; no `mvp.md` is needed). One parent `[feat] 백엔드 Rust 전환`, children:
-
-| Child issue | Content | Depends on |
-|---|---|---|
-| 준비 | section 4: recording, front door, CI | - |
-| 포팅: `<unit>` | section 5.1, one per file with pure logic. Touches only `<app>/rust/<unit>-rs/` | 준비 |
-| 라우트: `<module>` | section 5.2, one per controller | its 포팅 issues and the previous 라우트 issue |
-| 원본 제거 (`lift`) | section 6 | every 라우트 issue |
-| railcat 구조로 재배치 | section 7 | lift |
-| 컷오버 | section 8 | 재배치 |
-
-Every child body MUST contain these lines under 작업 범위, because `/railcat:work` and its workers read the issue, not this skill:
-
-- `railcat-migrate` 스킬의 섹션 0과 섹션 `<N>`을 따른다. `<app>` = `<path>`
-- lift, 재배치, 컷오버 only: `사용자 승인 필요: 병렬 실행 제외`
-
-This chain lets `/railcat:work all` port units in parallel and wire routes one at a time. GitHub issues are the only status; `<app>/rust/MAP.md` lists unit → issue number and nothing else.
-
-lift, 재배치, and 컷오버 need the user, so `railcat-github` section 6 skips issues with that marker. Tell the user to start them with `/railcat:work #N`.
-
-## 4. Prepare
-
-1. Copy `templates/db/` (relative to this SKILL.md) to `<app>/rust/db/`. Write `<app>/rust/db/seed.sql`: a few rows per table without explicit serial ids, fixed timestamps **in 2001**, non-ASCII text, and one row per state the code branches on. `pg` MUST resolve from `<app>`; otherwise add it as a dev dependency.
-2. Start the test database and apply the original's schema:
+   - `kind` is `data` or `infra`. The `rehearsal` values are shell commands, run from the current folder.
+   - `state` only reads, and MUST also run against the real environment: step 4 and a recovery need it there. It covers everything the move can damage: rows, schema, sequences, constraints and indexes, grants; for infrastructure the resources, settings and the address the application uses. No timestamps or random values (new `pg_dump` versions print random `\restrict` lines: filter them out).
+   - `verify` compares source and target, not only row counts: counts and a checksum per table, null and default values, encodings, time zones, number precision, sequences, foreign keys.
+   - Scripts read addresses from variables, so that the same script runs in the rehearsal and in production. No secret in the folder.
+2. Point every variable at a disposable copy, show the user the variable names (never the values) and what each points to, and rehearse on yes:
 
    ```bash
-   docker run -d --rm --name <project>-migrate-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app_test -p 127.0.0.1:55432:5432 postgres:17
-   export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/app_test
+   node <skill dir>/scripts/migrate-gate.mjs rehearse docs/migrations/<name>
    ```
 
-   Stop this container when the work ends. MUST NOT touch other containers or volumes.
-   In parallel work, each worktree uses its own container name and port.
-3. Isolate the original. Recording sends about 100 generated requests, writes included, to whatever the original is connected to. List every variable it reads for databases, caches, queues, mail, payment, and other services (`process.env`, config modules, `.env*` files it loads). Point each database variable at the test container and give every external service a dummy key and an unreachable or `--effects` address, exported in the shell so they win over `.env*` files. Show the user the variable names (never the values) and what each points to, and start only on yes.
-4. Write `<app>/rust/db/inputs.jsonl`: `{"name","method","path","headers","body"}` per line, run in name order (prefix `01-`, `02-`). For **every route** include: success, each validation failure, not found, malformed JSON body (`{bad`) when it takes a body, unauthorized when it is guarded, and a read after each write. Behavior without a case can differ and still pass.
-5. Build the original, then record it (build output, because Node cannot run decorators):
+   It runs the whole move and the recovery: `verify` must fail before the move and pass after it, the move must change `state`, and `restore` must bring back exactly the first `state`. Only then it writes `rehearsal.json`. It refuses a `DATABASE_URL` that is not a local `*_test` database; it cannot judge other variables.
+3. Commit the folder. Any later change to it makes the rehearsal invalid: rehearse again.
+4. Before each real move, with writes stopped: run the `state` command against that environment and keep its output (or a checksum of it) outside the repo, take a fresh backup, and join the check to the move, so that a refusal stops it:
 
    ```bash
-   cd <app> && rust-anything app record . --http --inputs rust/db/inputs.jsonl --ready "GET <path>" \
-     --normalize 'now=20[2-9][0-9]-[0-9]{2}-[0-9]{2}T[0-9:.]+Z?' \
-     --db-reset "node rust/db/reset.mjs" --db-dump "node rust/db/dump.mjs" -- <start command>
-   rust-anything app replay .
+   node <skill dir>/scripts/migrate-gate.mjs check docs/migrations/<name> --backup <file> && <move command>
    ```
 
-   `<start command>` starts the built server directly, e.g. `node dist/main.js`; it takes the port from `PORT` or `{port}`. `<path>` is a cheap GET that answers 2xx; without one, drop `--ready`.
+   A provider snapshot has no file: save the provider's answer that shows it finished, and pass that.
 
-   Before trusting the recording, open the `.effects` file of a write case: the new row MUST be there. If not, the original wrote to another database: stop and tell the user.
+Refused → fix the plan and rehearse again. MUST NOT write `rehearsal.json` by hand or run the move without the gate. When the user has no way to recover, stop here and say what is missing; a yes to "just do it" does not replace the plan.
 
-   The replay MUST pass 100%. The `now` normalizer hides only times generated during the run; the 2001 seed times are compared exactly, which catches a wrong time format. MUST NOT use `--normalize timestamps`: it hides both. Outbound HTTP or mail: add `--effects` (`rust-anything app record --help`); it does not catch a client that ignores the proxy variables. Malformed JSON answers contain V8's parser message, which Rust cannot reproduce in general. Ask the user whether any client reads error text; if none does, add `--error-bodies status-only`, and say that it stops comparing the body of **every** 4xx/5xx answer.
-6. `rust-anything app front-door .` → 100% passed at 100% fallback.
-7. CI: follow [references/ci.md](references/ci.md).
+## D. Prove that it is equal
 
-## 5. Port
+1. Run every recorded case of section A against the new version and compare with the original's answers and resulting data. A case that was never compared is not equal.
+2. Break the new version once on purpose (one wrong value) and see the comparison fail. A comparison that cannot fail proves nothing.
+3. For data and infrastructure, run `verify` on the real result right after the move.
+4. Report per contract item: equal, accepted difference (with the user's yes), or unchecked.
 
-### 5.1 Unit (pure logic)
+## E. Switch and clean up
 
-Only exported pure functions and plain classes can be a unit. Controllers, services, and anything async or injected cannot: `bridge` keeps them in the original. Bridge a single file, not the module folder:
-
-```bash
-cd <app> && rust-anything bridge . src/modules/<module>/<file>.ts --kind napi --end-state scaffold
-rust-anything record rust/<unit>-rs    # then write src/port.rs
-rust-anything refresh rust/<unit>-rs && rust-anything build rust/<unit>-rs && rust-anything diff rust/<unit>-rs && rust-anything gate rust/<unit>-rs
-```
-
-Done when `gate` passes. If a module mixes logic into its service, extract the logic into a pure function first in its own commit, and replay the original.
-
-### 5.2 Routes (HTTP + database)
-
-HTTP handling, validation, and `sqlx` queries go into the glue `<app>/rust/app/src/units/<unit>.rs`. `gate` does not see the glue; only `app replay` checks it.
-
-1. `app wire` needs a unit crate that passes `gate`. A controller without pure logic goes into the glue of an existing unit as a submodule: `units/<unit>/<module>.rs`, declared with `mod <module>;` in `units/<unit>.rs`. `units/mod.rs` is regenerated, so MUST NOT declare it there. When the app has no pure function at all, extract one first (e.g. a formatter or validation rule).
-2. Pass the unit's whole route list on every wire. A path with one method: `--route 'GET /api/x'`. A path with two or more methods: `--route '/api/x/{id}'` without a method, and match on `req.method()` in the glue. In 6.3.0 `--route 'GET …' --route 'DELETE …'` on one path generates an unused import that fails `lift`.
-3. Use the `sqlx` version of `railcat-scaffold/templates/rust/axum/workspace-deps.toml`, static SQL strings, and bound parameters. Keep column types and defaults as they are.
-4. `rust-anything app wire . <unit>-rs …` MUST end at 100% with a lower fallback rate. Fix one case at a time with `app replay . --case <name>`.
-5. The last 라우트 issue wires `*` for unknown routes. Under the global prefix Nest answers JSON; outside it Express answers an HTML page.
-
-Known NestJS differences to port: weak `ETag` on every JSON answer; `ParseIntPipe` accepts `-?\d+` and an id outside INT4 is a 500 from Prisma; Express parses the JSON body before routing, so malformed JSON is a 400 even on an unknown route; times are `YYYY-MM-DDTHH:MM:SS.mmmZ`; JS `\s` and `slice` differ from Rust (`src/utf16.rs` of the unit).
-
-## 6. Lift
-
-Requires: every unit passes `gate`, replay 100%, fallback 0.
-
-1. Run `rust-anything obligations . --check`. It lists every export, including DI classes and generated code, and cannot read Nest routes.
-2. Show the user the open items **bundled by module**: each id, and the recorded cases that exercise it. Items without a case are shown separately; record a case where one is possible. Generated Prisma client = one bundle. The families (`export`, `route`, `env`, …) = one bundle, shown with the route list read from the controllers and the cases of each route.
-3. Ask per bundle. On yes: covered items → `[[bind]]` entries in `rust/obligations-bindings.toml`; generated code and items without a case → `obligations waive … --reason "<user's reason>"`; families → `obligations attest … --reason "<user's reason>"`.
-4. `cargo clippy --manifest-path rust/app/Cargo.toml -- -D warnings`, then `rust-anything app lift .`. It checks a copy and writes back only when everything passes.
-
-## 7. Move into the railcat structure
-
-1. When `<app>` is `apps/backend`, first `git mv apps/backend apps/backend-legacy`, rename its package, and use the new path as `<app>`.
-2. Scaffold into a temporary empty folder with `railcat-scaffold/scripts/scaffold-axum.sh none four-layer <tmp>` and copy in what the repo does not have: `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `clippy.toml`, `.cargo/`, `scripts/rust.sh`, `.sqlx/`, `apps/backend`, `crates/core`, `docs/conventions/rust.md`. Merge `.gitignore` (it MUST ignore `/target`), `lefthook.yml`, and `AGENTS.md`; MUST NOT overwrite them.
-3. `port.rs` logic → `crates/core/src/`. Glue → `apps/backend/src/modules/<feature>/{routes,service,repository}.rs`. The template's `health` route has no `ETag`; add it for all JSON answers in one `map_response` layer.
-4. Migrations: add a baseline of the current schema after `0001_init.sql`, with `IF NOT EXISTS` on everything, so it is a no-op on the existing database. Check it on the existing schema and on an empty database.
-5. Delete `<app>/rust/app` and the unit crates; keep `<app>/rust/{app-cases,db}` and the decision files. Point the CI check to the new binary ([references/ci.md](references/ci.md)).
-6. Verify: `bash scripts/rust.sh lint`, `typecheck`, `test`, `build`, and `rust-anything app replay <app> --build "$PWD/target/release/backend"` at 100%.
-7. Set `backend: { stack: axum, structure: feature-module, db: postgres-sqlx }` in `.railcat/config.yaml`.
-8. `.claude/skills/verify/SKILL.md` still starts the original: replace its server rows with the axum rows of `railcat-scaffold` `references/verify.md` and run it once.
-
-## 8. Cutover
-
-1. Rollback check on a copy of realistic data: write with the Rust server, read and write with the original, and the reverse, for every route that writes.
-2. Deploy setup or changes: `railcat-deploy`. The database is unchanged, so its rollback to the previous image returns to the original. That needs the original's image to be running before the first Rust deploy.
-3. Show the user the replay result, accepted items, and what no case covers. Deploy to staging first, then production, each only on yes. Tell the user to back up the database before the first production write.
-4. After the user confirms production is stable, ask: "원본 서버 코드를 삭제할까요?" On yes, a separate PR turns the cases worth keeping into Rust tests, then removes the original, `<app>/rust`, `scripts/migrate-check.sh`, and its CI steps. Schema changes are allowed from here, with `sqlx` migrations.
+1. Show the user the result of section D, the unchecked items, and the way back. Staging first, then production, each only on yes. Deploys go through `railcat-deploy` or the project's own pipeline.
+2. Something in `stop_when` happens → stop, follow `recovery`, then run `state` again and compare it with the output kept in section C step 4. A difference is new writes you can name, or the recovery is not complete. Report the recovery's result, not only that it ran.
+3. After the user confirms that production is stable, ask separately about deleting the original. Until then keep it and the backup.
 
 ## Done
 
-- [ ] Every unit passes `gate`; replay 100%; fallback 0; `obligations --check` lists nothing
-- [ ] `lift` passed, and the relocated binary replays at 100%
-- [ ] CI runs the check on every PR
-- [ ] The report lists accepted items and behavior no case covers
+- [ ] Every contract item is equal, accepted, or listed as unchecked
+- [ ] Data or infrastructure: the gate passed before every real move, and `verify` passed after it
+- [ ] The original and the backup still exist, or the user said yes to deleting them

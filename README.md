@@ -256,7 +256,7 @@ GitHub에는 에픽(`[E-01]`)과 태스크(`[T-001]`) 이슈가 생깁니다.
 | `/railcat:mvp` | "MVP 범위 잡아줘" | `docs/mvp.md` 작성 |
 | `/railcat:issues` | "MVP로 이슈 만들어줘" | MVP 기준 부모-자식 GitHub 이슈 생성 |
 | `/railcat:scaffold` | "프론트엔드/백엔드 세팅해줘" | 앱 뼈대, lint, 테스트, `verify` 스킬 생성 후 빌드와 실행 확인 |
-| `/railcat:migrate [서버 경로]` | "이 서버 Rust로 전환해줘" | 기존 Node/TS 서버를 axum으로 전환 |
+| `/railcat:migrate [대상]` | "이 서버 Rust로 전환해줘", "DB 이전해줘" | 서버, DB, 인프라를 원본과 비교하며 이전. Node/TS 서버는 axum 전용 가이드 사용 |
 | `/railcat:work #N` | "#N 작업 시작해줘" | 브랜치 생성, 구현, diff 검토, 커밋 |
 | `/railcat:work all` | "모든 이슈 병렬로 진행해줘" | 열린 이슈를 병렬로 구현하고 머지 |
 | `/railcat:pr` | "PR 올려줘" | 리뷰와 실행 검증을 거쳐 PR 생성, 머지 |
@@ -342,8 +342,8 @@ Codex에서는 `/hooks`에서 railcat 훅을 신뢰해야 실행됩니다. 플�
 | Node.js 22+ | 훅과 설치 스크립트 |
 | `gh` CLI + `gh auth login` | 이슈와 PR. railcat은 토큰을 받지 않습니다. |
 | [`bun`](https://bun.sh/docs/installation) | `/railcat:scaffold` |
-| [`cargo`, `rustup`](https://rustup.rs) | axum 백엔드, 데스크톱 앱, `/railcat:migrate` |
-| Docker, `rust-anything` 6.3.0 (설치 전에 물어봅니다) | `/railcat:migrate` |
+| [`cargo`, `rustup`](https://rustup.rs) | axum 백엔드, 데스크톱 앱, `/railcat:migrate`의 axum 전환 |
+| Docker, `rust-anything` 6.3.0 (설치 전에 물어봅니다) | `/railcat:migrate`의 axum 전환 |
 | Docker + 배포 서버의 self-hosted runner | `/railcat:deploy`의 서버 배포 |
 
 ## Customization

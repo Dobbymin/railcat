@@ -59,7 +59,7 @@ Run these stages in order when starting from scratch or running `/railcat:init`:
 
 1. **Git/GitHub bootstrap** — `railcat-github` skill section 0.5 (`gh` install, remote setup, first commit). MUST run before any stage.
 2. **Docs path** — `railcat-docs` skill section 1.
-3. **Idea** — `railcat-docs` Stage A (`docs/idea.md`).
+3. **Level and idea** — `railcat-docs` section 1-1, then Stage A (`docs/idea.md`). At the quick level the single `docs/prd.md` replaces steps 3–5.
 4. **PRD** — `railcat-docs` Stage B (`docs/prd.md`), then Stage B-2 (`docs/PRODUCT.md`, `docs/SECURITY.md`).
 5. **MVP** — `railcat-docs` Stage C (`docs/mvp.md`).
 6. **GitHub issues** — `railcat-github` skill sections 0, 1, 2.
@@ -68,7 +68,7 @@ Run these stages in order when starting from scratch or running `/railcat:init`:
 9. **Implementation** — ask: `"모든 이슈를 병렬로 구현을 시작할까요?"`. On yes, run `railcat-github` section 6 (uses native worktree subagents, manual worktrees, or sequential DAG execution depending on runtime). On no, skip.
 
 Rules:
-- An approved PRD without approved `docs/PRODUCT.md` and `docs/SECURITY.md`: skip Stage B, run Stage B-2.
+- An approved PRD without approved `docs/PRODUCT.md` and `docs/SECURITY.md`: skip Stage B, run Stage B-2. Not at the quick level (`level: quick`).
 - Skip any stage whose document already exists with `status: approved`, and tell the user it was skipped.
 - Each stage MUST pass its approval gate before the next starts.
 - After step 9 (if skipped), tell the user in Korean to work issue-by-issue (`railcat-github` sections 3–4, or `/railcat:work #N` → `/railcat:pr`), run all issues (`railcat-github` section 6, or `/railcat:work all`), or deploy (`railcat-deploy`, or `/railcat:deploy`).

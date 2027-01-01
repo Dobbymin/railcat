@@ -1,6 +1,6 @@
 ---
 name: railcat-github
-description: Run the railcat GitHub flow — create parent/child issues from an approved mvp.md, branch per issue, commit, open a PR, turn unfinished acceptance criteria into follow-up issues, and squash-merge when another agent reviewed the change, the app was verified by running it, PR comments are handled, and required CI checks pass; or implement all open issues in parallel worktrees. Use when the user runs /railcat:issues, /railcat:work, /railcat:work all, /railcat:pr, or asks to create issues from the MVP, start work on an issue, work on all issues in parallel, or open and merge a PR.
+description: Run the railcat GitHub flow — create parent/child issues from an approved mvp.md or quick prd.md, branch per issue, commit, open a PR, turn unfinished acceptance criteria into follow-up issues, and squash-merge when another agent reviewed the change, the app was verified by running it, PR comments are handled, and required CI checks pass; or implement all open issues in parallel worktrees. Use when the user runs /railcat:issues, /railcat:work, /railcat:work all, /railcat:pr, or asks to create issues from the MVP, start work on an issue, work on all issues in parallel, or open and merge a PR.
 ---
 
 # railcat-github
@@ -75,9 +75,9 @@ Commit setup files via the normal flow (issue → branch → PR). MUST NOT commi
 
 ## 2. `/railcat:issues` — issues from MVP
 
-Precondition: `<docs>/mvp.md` has `status: approved`. Otherwise stop and point to `/railcat:mvp`.
+Source: `<docs>/prd.md` when it has `level: quick` (its section 6), otherwise `<docs>/mvp.md`. Precondition: the source has `status: approved`. Otherwise stop and point to `/railcat:prd` or `/railcat:mvp`.
 
-1. Parse every Epic (`E-NN`) and Task (`T-NNN`).
+1. Parse every Epic (`E-NN`) and Task (`T-NNN`). One that already has `이슈: #N` keeps its issue: do not create it again, and use `#N` for links and dependencies.
 2. Build the issue list:
    - Epic → parent issue, label `feat` + its priority.
    - Task → child issue, labels = the task's `type` and `priority`.
@@ -92,7 +92,7 @@ Precondition: `<docs>/mvp.md` has `status: approved`. Otherwise stop and point t
    ```
    Node ids: `gh issue view <N> --json id --jq .id`.
    On failure, fall back: append `- [ ] #<child>` to the parent body under a `## 하위 이슈` section.
-6. Write the mapping back into `mvp.md` (add `이슈: #N` to each Epic and Task table). Bump nothing; this is not a content change.
+6. Write the mapping back into the source (add `이슈: #N` to each Epic and Task table). Bump nothing; this is not a content change.
 7. Report created issue numbers.
 
 ## 3. `/railcat:work #N` — branch and implement
@@ -107,7 +107,7 @@ Precondition: `<docs>/mvp.md` has `status: approved`. Otherwise stop and point t
    - **Simplicity**: Only what the issue asks. No options, interfaces, or config "for later"; no error handling for impossible cases. Extracting a function or hook that separates mixed abstraction levels in code you are writing is allowed.
    - **Surgical**: Do not reformat, rename, or refactor code the issue does not need. In an existing file, match that file's style; new files follow `docs/conventions/`. Never rewrite files only to match conventions; note the mismatch under 남은 작업. Remove only what your change made unused.
    - **Scope**: A simpler approach that changes 작업 범위 goes to 남은 작업 / 후속 이슈 후보, not into this branch.
-   - **Guides**: Where the issue is silent, decide by `docs/PRODUCT.md`, `docs/DESIGN.md`, and `docs/SECURITY.md` when they exist.
+   - **Guides**: Where the issue is silent, decide by `docs/PRODUCT.md`, `docs/DESIGN.md`, and `docs/SECURITY.md` when they exist. With a `prd.md` of `level: quick`, its 보안 and 데이터 처리 sections are the security guide.
    - **Documents**: When the issue changes a document (README, guide, `docs/`; not the files `railcat-docs` lists as not covered), follow `railcat-docs` "Documents changed while working on an issue".
    - **Verify**: Turn each 완료 조건 into a check you run. `bug` issues: commit a failing regression test before the fix.
 5. Commit per logical unit:

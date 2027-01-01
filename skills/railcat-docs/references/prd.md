@@ -1,5 +1,6 @@
 ---
 type: prd
+level: standard
 status: draft
 version: 1
 related: [<docs>/idea.md]

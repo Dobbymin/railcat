@@ -203,7 +203,7 @@ A settled decision is not asked again. Only what the change touches is:
 2. When the change touches auth, external input, personal data, secrets, payment or an irreversible step, review 보안 and 데이터 처리 for it and include the items concerned, also when you conclude that nothing has to change there.
 3. Edit, bump `version`, set `status: draft` and `pending: [<IDs>]`. Add to a `pending` list that is already there. A draft that was never approved gets no `pending`: all of it is open.
 4. Run the gate for the `pending` items only: show each one before and after, name the security result, and say that the rest stays approved. MUST NOT ask about any other item.
-5. Do the same in each downstream document (`prd.md` → `PRODUCT.md`, `SECURITY.md`, `mvp.md`) for the items that refer to a changed ID. Leave a document without such an item alone.
+5. Do the same in each downstream document (`prd.md` → `PRODUCT.md`, `SECURITY.md`, `mvp.md`) for the items that refer to a changed ID. Leave a document without such an item alone. One gate covers all documents changed together.
 6. A changed Task that already has `이슈: #N`: tell the user which issues no longer match, and edit them only on yes.
 
 Resuming a `status: draft` document: with `pending`, continue the gate for those items only. Without it, do not overwrite it silently; ask whether to review/approve the existing draft or revise it. A small edit (`references/coauthoring.md` section 1) changes neither `version` nor `status` and needs no gate.

@@ -432,7 +432,8 @@ function main() {
   }
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+// node resolves links in import.meta.url but not in argv: without realpath a linked plugin folder blocks nothing
+const isMain = process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   main();
 }

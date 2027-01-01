@@ -115,7 +115,7 @@ railcat run finish --run g1 --task a --owner claude --version 1 --status DONE --
 railcat run status --run g1
 ```
 
-`next`, `heartbeat`, `release`, `intend`, `resolve`, `resume`, `cancel`, `supervise`와 `railcat model`도 있습니다. 끊긴 실행은 `status`가 알려 줄 뿐이며 자동으로 재개하지 않습니다.
+`next`, `heartbeat`, `release`, `intend`, `resolve`, `resume`, `cancel`, `supervise`와 `railcat model`도 있습니다. 끊긴 실행은 `status`가 알려 줄 뿐이며 자동으로 재개하지 않습니다. 계획의 `limits`에는 `budget`의 모든 항목을 적습니다. 실행에 적용되는 항목은 시작할 때 정해집니다. 나중에 `budget`에 추가한 항목은 새 실행부터 적용되고, 뺀 항목은 그 항목으로 시작한 실행에 남습니다.
 
 서명 자산이 포함된 첫 릴리스부터 신뢰하는 배포본의 `./install.sh --engine`으로 설치합니다. 기존 v0.14.0에는 해당 자산이 없습니다. macOS/Linux의 arm64, amd64에서 GitHub CLI의 `gh attestation verify`가 필요합니다. 기본 버전은 package.json을 따릅니다. `./install.sh --engine vX.Y.Z`로 이전 버전도 같은 검증을 거쳐 설치할 수 있습니다. 설치 경로는 `~/.railcat/engine/railcat`입니다. 활성화 진단에 실패하면 기존 바이너리를 복원합니다.
 

@@ -473,3 +473,43 @@ func TestPolicyModelAndPlanRefusals(t *testing.T) {
 		t.Fatal(err, string(out))
 	}
 }
+
+// A run is bound by the dimensions of its own plan, so editing the configured
+// dimensions later neither stops it nor leaks an old one into new plans.
+func TestChangedBudgetDimensions(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, budgetConfig)
+	plan := `{"run_id":"%s","goal":"g","criteria":["c"],"limits":%s,"tasks":[{"id":"a","playbook":"fix"},{"id":"b","playbook":"fix"}]}`
+	start := func(code, run, limits string) {
+		s.t.Helper()
+		s.send(fmt.Sprintf(plan, run, limits), code, "run", "start")
+	}
+	start("OK", "old", `{"calls":5}`)
+
+	s.write(".railcat/config.yaml", "budget: {calls: 20, seconds: 0}\n")
+	start("LIMIT_REQUIRED", "both", `{"calls":5}`)
+	start("RUN_EXHAUSTED", "both", `{"calls":5,"seconds":9}`)
+	l := s.cli("OK", "run claim --run old --task a --owner me --amount calls=1").Lease
+	if r := s.cli("OK", "run finish "+holder("old", l)+" --status DONE --used calls=1"); r.Run.State != execution.RunActive {
+		t.Fatal("stopped by a dimension it does not have:", r.Run, r.Budget)
+	}
+
+	s.write(".railcat/config.yaml", "budget: {requests: 10}\n")
+	start("NO_PROJECT_LIMIT", "new", `{"calls":5}`)
+	start("OK", "new", `{"requests":5}`)
+	s.cli("OK", "run claim --run new --task a --owner me --amount requests=1")
+	// The removed dimension still bounds the run that was started with it.
+	s.cli("BUDGET_EXCEEDED", "run claim --run old --task b --owner me --amount calls=5")
+	s.cli("OK", "run resume --run old")
+	s.cli("OK", "run claim --run old --task b --owner me --amount calls=4")
+}
+
+func TestReleasedWorkIsNotInterrupted(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, budgetConfig)
+	s.send(threeTasks, "OK", "run", "start")
+	l := s.cli("OK", "run claim --run g1 --task a --owner me --amount calls=1").Lease
+	if r := s.cli("OK", "run release "+holder("g1", l)); r.Run.Interrupted {
+		t.Fatal(r.Run)
+	}
+}

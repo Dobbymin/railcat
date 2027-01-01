@@ -74,6 +74,11 @@ func (e *Engine) Start(p Plan) Response {
 			return e.respond("", fmt.Errorf("%w: set budget.%s in .railcat/config.yaml", refusal("NO_PROJECT_LIMIT"), d))
 		}
 	}
+	for d := range e.Settings.Budget {
+		if _, ok := p.Limits[d]; !ok {
+			return e.respond("", fmt.Errorf("%w: the plan has no limit for %s", refusal("LIMIT_REQUIRED"), d))
+		}
+	}
 	for i := range p.Tasks {
 		t := &p.Tasks[i]
 		if t.Role == "" {
@@ -135,15 +140,6 @@ func (e *Engine) Start(p Plan) Response {
 				return err
 			}
 		}
-		// Every project dimension also needs a run limit, or nothing can be reserved.
-		var missing string
-		err := tx.QueryRow(`SELECT dimension FROM budgets b WHERE scope = 'project' AND NOT EXISTS
-			(SELECT 1 FROM budgets r WHERE r.scope = 'run' AND r.scope_id = ? AND r.dimension = b.dimension) LIMIT 1`, p.RunID).Scan(&missing)
-		if err == nil {
-			return fmt.Errorf("%w: the plan has no limit for %s", refusal("LIMIT_REQUIRED"), missing)
-		} else if !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
 		return settle(tx, p.RunID)
 	})
 	if err != nil {
@@ -153,7 +149,8 @@ func (e *Engine) Start(p Plan) Response {
 }
 
 // projectLimits stores the configured project limits. Without raise it only
-// tightens them: a worktree edit during a run must not loosen its cap.
+// tightens them: a worktree edit during a run must not loosen its cap. A limit
+// that left the config stays, for the runs that were started with it.
 func (e *Engine) projectLimits(tx *state.Tx, raise bool) error {
 	for d, limit := range e.Settings.Budget {
 		var old int64
@@ -197,9 +194,9 @@ func liveTaskLeases(tx *state.Tx, run string) (n int, err error) {
 	return
 }
 
-// usage is the project and run usage of every limited dimension.
+// usage is the project and run usage of every dimension the run is limited in.
 func usage(tx *state.Tx, run string) ([]Budget, error) {
-	rows, err := tx.Query("SELECT DISTINCT dimension FROM budgets WHERE scope = 'project' OR scope_id = ? ORDER BY dimension", run)
+	rows, err := tx.Query("SELECT dimension FROM budgets WHERE scope = 'run' AND scope_id = ? ORDER BY dimension", run)
 	if err != nil {
 		return nil, err
 	}
@@ -521,7 +518,14 @@ func (e *Engine) Finish(run, task, owner string, version int64, status, result s
 
 // Release gives up a lease without a result.
 func (e *Engine) Release(run, task, owner string, version int64) Response {
-	return e.update(run, func(tx *state.Tx) error { return tx.Release(lease(run, task, owner, version)) })
+	return e.update(run, func(tx *state.Tx) error {
+		if err := tx.Release(lease(run, task, owner, version)); err != nil {
+			return err
+		}
+		// Given up on purpose, so the run does not count as interrupted.
+		_, err := tx.Exec("DELETE FROM claims WHERE run_id = ? AND task_id = ? AND version = ?", run, task, version)
+		return err
+	})
 }
 
 // Intend records an external action before the caller performs it. Only an

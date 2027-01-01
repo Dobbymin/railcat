@@ -40,9 +40,9 @@ These apply to `investigate`, `feature`, `fix`, `refactor` and `optimize`, from 
 When the user asks to pursue a goal over several tasks, resume or hand over a run, or check an unfinished one, and the `railcat` engine binary is installed, keep the state in it. It records; you do the work.
 
 - The installed binary is `~/.railcat/engine/railcat`; it may not be on `PATH`, so `railcat` below means that path.
-- `railcat run start --json` reads a plan on stdin: `goal`, `criteria`, `long`, `limits`, `tasks` (`id`, `playbook`, `depends_on`, `worktree`, `role`, `difficulty`). Each dimension in `limits` needs a project limit under `budget:` in `.railcat/config.yaml`.
+- `railcat run start --json` reads a plan on stdin: `goal`, `criteria`, `long`, `limits`, `tasks` (`id`, `playbook`, `depends_on`, `worktree`, `role`, `difficulty`). `limits` names exactly the dimensions under `budget:` in `.railcat/config.yaml`.
 - `railcat run next|claim|heartbeat|finish|release --run <id>`: claim before you work (pass `--provider <yours>` and `--available <provider/model,...>` so an unusable model setting is reported), finish with the observed use. The `model` in the claim is a recommendation to apply; report a refused model setting, never swap it.
-- Before an external action run `railcat run intend`; act only when it returns `OK`. `UNKNOWN_RESULT` means check what really happened, never run it again blindly, then `railcat run resolve`:
+- Before an external action run `railcat run intend`; act only when it returns `OK`, and record the outcome with `railcat run resolve --state DONE` (or `NOT_EXECUTED`) before `finish`. `UNKNOWN_RESULT` means check what really happened, never run it again blindly, then `railcat run resolve`:
   - it happened: `--state DONE`, then `finish` if the task is complete. If work remains, the next owner reads `actions` and does not repeat it.
   - confirmed not executed: `--state NOT_EXECUTED`, `release`, claim again.
   - still unknown: `--state BLOCKED`, `release`. The task stays held.

@@ -57,8 +57,8 @@ func Read(tx *state.Tx, run, dimension string) (Usage, error) {
 }
 
 // Reserve holds budget for work about to start, under the lease of that work.
-// Every limited dimension needs a positive upper bound that fits both the
-// project and the run limit: an unstated cost is not a free one.
+// Every dimension the run is limited in needs a positive upper bound that fits
+// both the project and the run limit: an unstated cost is not a free one.
 func Reserve(tx *state.Tx, l state.Lease, id, run string, amounts Amounts) error {
 	if id == "" || run == "" || len(amounts) == 0 {
 		return errors.New("invalid reservation")
@@ -75,7 +75,7 @@ func Reserve(tx *state.Tx, l state.Lease, id, run string, amounts Amounts) error
 	} else if n > 0 {
 		return state.ErrRecorded
 	}
-	rows, err := tx.Query("SELECT DISTINCT dimension FROM budgets WHERE (scope = 'project' AND scope_id = '') OR (scope = 'run' AND scope_id = ?)", run)
+	rows, err := tx.Query("SELECT dimension FROM budgets WHERE scope = 'run' AND scope_id = ?", run)
 	if err != nil {
 		return err
 	}

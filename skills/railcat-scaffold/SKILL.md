@@ -25,6 +25,8 @@ First, before anything below, run `node <railcat skill dir>/scripts/audience.mjs
 
 ## 2. Options
 
+Read [references/stack-choice.md](references/stack-choice.md) before asking; follow its audience rules and recommend from the approved idea or PRD.
+
 Read `.railcat/config.yaml` → `repo.*`, `frontend.*`, `backend.*`, and `desktop.*`. Ask only missing values, in one round (numbered, with the recommended answer first so "응" accepts all):
 
 | Option | Choices (default first) | Tier 1 |
@@ -35,9 +37,12 @@ Read `.railcat/config.yaml` → `repo.*`, `frontend.*`, `backend.*`, and `deskto
 | Design source | `doc` (docs/DESIGN.md), figma, stitch | `doc` |
 | Structure | `four-layer`, `fsd`, `conventional` | `four-layer`, `fsd` |
 | Backend | none, `nestjs`, `axum`, nestjs-fastify, fastapi, django, spring | `nestjs`, `axum` |
+| Local data (frontend-only apps) | none, `sqlite-prisma` | none, `sqlite-prisma` |
 | Database (backend only) | `postgres-prisma` (axum: `postgres-sqlx`), mysql, drizzle, typeorm | `postgres-prisma`, `postgres-sqlx` (axum) |
 | Desktop app | none, `tauri`, `gpui` | `tauri`, `gpui` |
 | Repo layout (when both frontend and backend) | `turborepo`, bun-workspace, nx, separate repos | `turborepo` |
+
+For non-developers, follow the no-technical-questions rule in [references/stack-choice.md](references/stack-choice.md); do not ask the options or side question below.
 
 Ask "프론트엔드, 백엔드, 둘 다, 데스크톱 앱 중 무엇을 만들까요?" first; skip the options of a side that is not built.
 A desktop app is its own repo (set `desktop`; do not ask the options above except those named here). Ask Tauri or GPUI, then whether it needs an `axum` server; on yes set `backend: { stack: axum, structure: feature-module, db: postgres-sqlx }`, else `backend` is null. Follow [references/tauri.md](references/tauri.md) (also ask the structure; `frontend.stack` is `vite-react`) or [references/gpui.md](references/gpui.md).
@@ -54,6 +59,8 @@ backend: { stack: nestjs, structure: feature-module, db: postgres-prisma }      
 desktop: null                                                                             # or { stack: tauri } | { stack: gpui }
 ```
 
+Set `frontend.db: sqlite-prisma` for local data; omit `frontend.db` when no data is stored. Never use it with a separate backend or a monorepo.
+
 If any choice is outside Tier 1, say (in Korean) that it is best-effort, then follow section 7 for it.
 
 ## 3. Scaffold (Tier 1)
@@ -61,6 +68,8 @@ If any choice is outside Tier 1, say (in Korean) that it is best-effort, then fo
 ```bash
 bash <this skill dir>/scripts/scaffold-frontend.sh <vite|next> <four-layer|fsd> .
 ```
+
+When `frontend.db` is `sqlite-prisma`, append the fourth argument `sqlite`: `bash <this skill dir>/scripts/scaffold-frontend.sh <vite|next> <four-layer|fsd> . sqlite`. MUST NOT add a database to an app that stores nothing. See [references/sqlite.md](references/sqlite.md).
 
 `vite-react` → `vite`. The script:
 1. Runs `bunx shadcn@latest init -t <vite|next> -b radix -p nova` in a temp dir and copies the result in.
@@ -178,6 +187,7 @@ Mocked tests, a passing build, or a process that only starts do not show that th
 4. Run the new skill once. Ask before starting Docker or downloading an image. Look at each part that was generated:
    - Frontend: the home page in a browser, without console errors.
    - Server: `GET /api/health` → 200 `{"status":"UP"}` with a real database; `DOWN` is a failure. Tier 2: one real request to the generated app.
+   - SQLite: POST a memo, stop and restart the server, then GET it and confirm it remains, using the separate verification database in [references/verify.md](references/verify.md).
    - Desktop: the real window.
    - Rust base alone: it has no app. Record it with `verify.sh skip "실행할 앱 없음"`.
 5. Report, and put the same lines in the PR body:

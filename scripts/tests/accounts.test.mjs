@@ -20,7 +20,7 @@ describe("accounts env check", () => {
   });
   it("checks ignored names without exposing values and allows examples", () => {
     fs.writeFileSync(path.join(dir, ".env.local"), "NAME=secret-value\nEMPTY=\nexport VITE_PUBLIC=hello\n");
-    fs.writeFileSync(path.join(dir, ".env.example"), "NAME=\n");
+    fs.writeFileSync(path.join(dir, ".env.example"), "NAME=\nEMPTY=\nVITE_PUBLIC=\n");
     const result = run();
     assert.equal(result.status, 0);
     assert.match(result.stdout, /NAME 값 있음/);
@@ -44,30 +44,29 @@ describe("accounts env check", () => {
     assert.match(result.stdout, /\.env: Git에 올라가 있음/);
     assert.match(result.stdout, /sub\/\.env.local: Git에 올라가 있음/);
   });
-  it("warns about public secret names", () => {
-    fs.writeFileSync(path.join(dir, ".env"), "NEXT_PUBLIC_SECRET=hidden\n");
-    const result = run();
-    assert.equal(result.status, 1);
-    assert.match(result.stdout, /브라우저에 공개됨.*경고/);
-    assert.doesNotMatch(result.stdout, /hidden/);
-  });
-  it("does not leak multiline continuations or malformed lines", () => {
-    fs.writeFileSync(path.join(dir, ".env"), 'MULTI="first\nLEAKED_NAME=secret\nlast"\nPEM=-----BEGIN PRIVATE KEY-----\nPEMBODY=\n-----END PRIVATE KEY-----\nnot a valid secret line\nGOOD=ok\n');
-    const result = run();
-    assert.equal(result.status, 0);
-    assert.match(result.stdout, /대문자가 아닌 줄 1개/);
-    assert.match(result.stdout, /GOOD 값 있음/);
-    assert.doesNotMatch(result.stdout, /LEAKED_NAME|PEMBODY|secret|first|last|not a valid/);
-  });
-  it("ends quoted values where dotenv does", () => {
-    const body = "c2VjcmV0X2Jhc2U2NA==";
-    for (const text of ["CERT=`line1\n" + body + "\n`\n", `WIN="C:\\\\app\\\\"\nCERT="line1\n${body}\n"\n`, `BROKEN="a\n${body}\n`]) {
-      fs.writeFileSync(path.join(dir, ".env"), text);
-      assert.doesNotMatch(run().stdout, /c2Vj|line1|app/, text);
+  it("warns about public secret names in any case, by line number", () => {
+    for (const name of ["NEXT_PUBLIC_SECRET", "NEXT_PUBLIC_apiSecret", "VITE_db_password", "export VITE_databaseUrl"]) {
+      fs.writeFileSync(path.join(dir, ".env"), `A=1\n\n${name}=hidden\n`);
+      const result = run();
+      assert.equal(result.status, 1, name);
+      assert.match(result.stdout, /3번째 줄 경고/);
+      assert.doesNotMatch(result.stdout, /hidden/);
     }
-    for (const before of ['WIN="C:\\\\app\\\\"', "PASS='abc\\'"]) {
-      fs.writeFileSync(path.join(dir, ".env"), `${before}\r\nNEXT_PUBLIC_SECRET=x\r\n`);
-      assert.equal(run().status, 1, before);
+  });
+  it("prints no part of a value and misses no public secret, however quotes are broken", () => {
+    const body = "MIIEVQIBADANBGKQHKI==";
+    fs.writeFileSync(path.join(dir, ".env.example"), "GOOD=\n");
+    for (const q of ['"', "'", "`"]) {
+      for (const before of [`P=${q}C:\\\\app\\\\${q}`, `P=${q}abc\\${q}`, `P=${q}open`, "P=-----BEGIN PRIVATE KEY-----"]) {
+        const eol = before.endsWith("open") ? "\r\n" : "\n";
+        const text = [before, "NEXT_PUBLIC_SECRET=x", `CERT=${q}`, "SECRET_TOKEN_VALUE=1", body, q, "GOOD=ok", ""].join(eol);
+        fs.writeFileSync(path.join(dir, ".env.local"), text);
+        const result = run();
+        assert.equal(result.status, 1, text);
+        assert.match(result.stdout, /2번째 줄 경고/, text);
+        assert.match(result.stdout, /GOOD 값 있음/, text);
+        assert.doesNotMatch(result.stdout, /MIIE|SECRET_TOKEN|app|abc|open|BEGIN/, text);
+      }
     }
   });
   it("fails when only the pulled file is ignored, not its backup", () => {

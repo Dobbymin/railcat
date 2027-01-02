@@ -12,7 +12,7 @@ Local and public values differ on purpose. Never put the live database address i
 
 ## Steps
 
-1. Add ignore rules `.env*` and `!.env.example` if needed, with approval; run `node <this skill dir>/scripts/env-check.mjs [folder]` first and fix its findings. It checks the backup name too if it exists. Never open, print or grep an env file; use this check, which prints names only.
+1. Add ignore rules `.env*` and `!.env.example` if needed, with approval; run `node <this skill dir>/scripts/env-check.mjs [folder]` first and fix its findings. It checks the backup name too if it exists. Never open, print or grep an env file; use this check. It prints no values, and only the names listed in `.env.example`; it counts the rest, so add a missing name to `.env.example` first.
 2. User creates `.env.local` in the app folder and types values in their editor; run the check again. For Vercel, user adds name, value, environment and Secret type in project Settings > Environment Variables. Alternatively user runs `vercel env add NAME` in their terminal and answers prompts. MUST NOT use `--value` or `echo value |`.
 3. `vercel env list` shows names; MUST NOT use `--json`, which prints readable values. A changed public setting needs a new deployment and separate approval.
 4. `vercel env pull` writes Development values to `.env.local` and may overwrite it. Only after the check passes, show this effect and ask. Keep a copy of an existing file as `.env.local.backup` only if the check covers it. Secret values may return as placeholders. Run the check again.

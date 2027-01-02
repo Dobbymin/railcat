@@ -21,8 +21,12 @@ const ignored = (file) => {
   if (result.status !== 0 && result.status !== 1) throw new Error("Git 제외 규칙을 확인할 수 없습니다.");
   return result.status === 0;
 };
-// dotenv's own pattern, so a value ends where Next.js and Vite end it
-const LINE = /^[^\S\n]*(?:export[^\S\n]+)?([\w.-]+)[^\S\n]*=[^\S\n]*('(?:\\'|[^'])*'|"(?:\\"|[^"])*"|`(?:\\`|[^`])*`|[^#\n]*)[^\S\n]*(?:#.*)?$/gm;
+// Values are never parsed: where a broken quote ends is a guess, and a wrong guess prints or hides part of a value.
+// So a name is printed only when .env.example lists it, and a public name is checked on every line, quoted or not.
+const read = (name) => fs.readFileSync(path.join(dir, name), "utf8").replace(/\r\n?/g, "\n");
+const NAME = /^\s*(?:export\s+)?([\w.-]+)\s*[=:](.*)$/gm;
+const PUBLIC = /^(?:NEXT_PUBLIC_|VITE_)/;
+const SECRET = /SECRET|PASSW|PRIVATE|DATABASE_?URL|POSTGRES|SERVICE_?ROLE|TOKEN/i;
 let bad = false;
 try {
   for (const file of files().filter(envFile)) {
@@ -34,23 +38,27 @@ try {
     console.log(`${file}: Git 제외 안 됨. .gitignore에 .env*와 !.env.example을 추가하세요.`);
     bad = true;
   }
+  const example = fs.existsSync(path.join(dir, ".env.example")) ? read(".env.example") : "";
+  const known = new Set([...example.matchAll(NAME)].map(([, name]) => name));
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (!entry.isFile() || !envFile(entry.name) || !ignored(entry.name)) continue;
-    const text = fs.readFileSync(path.join(dir, entry.name), "utf8")
-      .replace(/\r\n?/g, "\n")
-      .replace(/-----BEGIN[\s\S]*?-----END[^\n"'`]*/g, "x");
-    let hidden = 0;
-    const rest = text.replace(LINE, (_, name, raw) => {
-      // A line left over from a broken value can look like a name, so only conventional names are shown
-      if (!/^[A-Z_][A-Z0-9_]*$/.test(name)) { hidden++; return ""; }
-      const pub = /^(NEXT_PUBLIC_|VITE_)/.test(name);
-      const secret = pub && /SECRET|PASSWORD|PRIVATE|DATABASE_URL|POSTGRES|SERVICE_ROLE|TOKEN/.test(name);
-      console.log(`${entry.name}: ${name} ${/^(""|''|``)?$/.test(raw.trim()) ? "비어 있음" : "값 있음"}${pub ? " 브라우저에 공개됨" : ""}${secret ? " 경고: 공개 이름에 비밀 정보가 포함될 수 있습니다" : ""}`);
-      if (secret) bad = true;
-      return "";
-    });
-    hidden += rest.split("\n").filter((line) => line.trim() && !/^\s*#/.test(line)).length;
-    if (hidden) console.log(`${entry.name}: 읽을 수 없거나 이름이 대문자가 아닌 줄 ${hidden}개 (내용은 표시하지 않음)`);
+    const text = read(entry.name);
+    const found = new Map();
+    let other = 0;
+    for (const match of text.matchAll(NAME)) {
+      const [line, name, value] = match;
+      if (PUBLIC.test(name) && SECRET.test(name)) {
+        const number = text.slice(0, match.index + line.indexOf(name)).split("\n").length;
+        console.log(`${entry.name}: ${number}번째 줄 경고: 브라우저에 공개되는 이름에 비밀 정보가 포함될 수 있습니다`);
+        bad = true;
+      }
+      if (known.has(name)) found.set(name, /^\s*(?:""|''|``)?\s*(?:#.*)?$/.test(value));
+      else other++;
+    }
+    for (const [name, empty] of found) {
+      console.log(`${entry.name}: ${name} ${empty ? "비어 있음" : "값 있음"}${PUBLIC.test(name) ? " 브라우저에 공개됨" : ""}`);
+    }
+    if (other) console.log(`${entry.name}: .env.example에 없는 항목 ${other}개 (이름은 표시하지 않음)`);
   }
   if (!bad) console.log("환경 변수 Git 제외 검사 완료.");
   process.exitCode = bad ? 1 : 0;

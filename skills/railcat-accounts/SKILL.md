@@ -13,7 +13,7 @@ Questions, tables and reports MUST be Korean. Commands and technical names stay 
 
 Use when a stage needs a missing account, MCP server or environment variable, or the user asks. Do only what is needed now: GitHub at project start, Vercel just before first publication, Supabase only when the app stores data and is about to be published, MCP when the work needs it. A direct request starts that target. Never front-load sign-ups.
 
-Run `node <railcat skill dir>/scripts/audience.mjs get` (`<railcat skill dir>` is the `railcat` folder next to this skill's). In non-developer mode use plain words, explain each term once, and follow the one-step flow below. In developer mode give commands at once in one list; the same checks, approvals and safety apply.
+Run `node <railcat skill dir>/scripts/audience.mjs get` (`<railcat skill dir>` is the `railcat` folder next to this skill's). On `unset`, follow the Audience rule of the `railcat` skill. In non-developer mode use plain words, explain each term once, and follow the one-step flow below. In developer mode give commands at once in one list; the same checks, approvals and safety apply.
 
 ## 1. Flow
 
@@ -38,4 +38,4 @@ Before giving a command or screen name, open its official page linked in the ref
 
 ## 3. References
 
-Follow [accounts](references/accounts.md), [MCP](references/mcp.md), and [environment variables](references/env.md). For local environment checks use [env-check.mjs](scripts/env-check.mjs); it changes nothing and prints names only.
+Follow [accounts](references/accounts.md), [MCP](references/mcp.md), and [environment variables](references/env.md). For local environment checks use [env-check.mjs](scripts/env-check.mjs); it changes nothing and prints no values.

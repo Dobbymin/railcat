@@ -63,5 +63,24 @@ describe("audience", () => {
     before("playbooks/prd.md", "section 0", "section 1-1");
     before("skills/railcat-docs/SKILL.md", "audience.mjs get", "## 1. Resolve the docs path");
     before("skills/railcat-scaffold/SKILL.md", "audience.mjs get", "0. This skill is the optional");
+
+    const reference = "references/non-developer.md";
+    before("skills/railcat/SKILL.md", reference, "개발 경험이 있으신가요?");
+    before("skills/railcat-docs/SKILL.md", reference, "문서를 저장할 경로가 있나요?");
+    before("skills/railcat-github/SKILL.md", reference, "## 0.5 Bootstrap");
+    before("skills/railcat-scaffold/SKILL.md", reference, "0. This skill is the optional");
+    before("skills/railcat-deploy/SKILL.md", reference, "## 1. Pick the mode");
+    before("playbooks/init.md", reference, "1. Git/GitHub bootstrap");
+  });
+  it("limits non-developer consent and keeps blocked merges closed", () => {
+    const rules = fs.readFileSync("skills/railcat/references/non-developer.md", "utf8");
+    const consent = rules.split("\n").find(line => line.startsWith("> 이 기획대로 만들까요?"));
+    assert.match(consent, /사람 리뷰 없이/);
+    assert.match(consent, /공개하기, 결제, 데이터 삭제는 여기에 포함되지 않아요/);
+    assert.match(rules, /MUST NOT offer to merge/);
+
+    const docs = fs.readFileSync("skills/railcat-docs/SKILL.md", "utf8");
+    const gate = docs.slice(docs.indexOf("## 4. Approval gate"));
+    assert.match(gate, /Exception: the recorded `non-developer` consent.*issues and non-deploying merges/);
   });
 });

@@ -15,6 +15,8 @@ All questions to the user, and all documents of Stages A–C and ADRs, MUST be w
 
 ## 0. Audience mode
 
+For `non-developer` only, follow `../railcat/references/non-developer.md` before any planning question, also when the mode was already checked.
+
 Before the level, the docs path or any question of Stages A–C, run `node <railcat skill dir>/scripts/audience.mjs get` and follow the "Audience mode" section of `<railcat skill dir>/SKILL.md` (`<railcat skill dir>` is `../railcat` next to this skill). Decide first whether the project is new. `.railcat/config.yaml`, a planning document or application code exists → existing project: no question and no notice, also when it prints `unset` (then act as `developer`); go on with section 1-1. New project → this is the first thing the user sees: the question alone when it prints `unset` (wait for the answer), else the one-line notice. Skip when already done in this project start. Stage D skips this section.
 
 ## 1. Resolve the docs path
@@ -229,6 +231,7 @@ The mode is `execution.mode`. `~/.railcat/engine/railcat config --json` prints i
 In every mode:
 - MUST NOT record a risk as accepted without the user's own answer. Until then the threat stays one to prevent.
 - Approval of a plan approves the plan only. It never approves a deploy, a change of production data, a payment, a publication, or creating issues.
+  Exception: the recorded `non-developer` consent in `../railcat/references/non-developer.md` also covers the plan's issues and non-deploying merges within its stated scope. It never covers a deploy, a change of production data, a payment or a publication.
 
 ### Changing an approved document
 

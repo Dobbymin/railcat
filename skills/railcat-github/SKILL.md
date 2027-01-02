@@ -13,6 +13,8 @@ Issue titles and bodies, PR titles and bodies, commit subjects, and messages to 
 
 ## 0. Preflight (every command)
 
+Before section 0.5 too, with a user present run `node <railcat skill dir>/scripts/audience.mjs get` once per session (`../railcat` next to this skill). Only for `non-developer`, read and follow `../railcat/references/non-developer.md`. For `developer`, `unset` or an error, continue without a question or notice. Workers and `RAILCAT_AUTOMATION` skip this check.
+
 1. Run `gh auth status`.
    - Not authenticated → tell the user to run `gh auth login` in their own terminal, then stop.
    - MUST NOT ask for, accept, or store a token in chat.
@@ -164,7 +166,7 @@ Run on the issue branch. From the creation of the PR until the cleanup after its
 |---|---|
 | Commit or push to the default branch | Every change goes through a PR |
 | `git push --force` / `-f`, `--no-verify` | Destroys history / skips checks |
-| Create issues, labels, protection rules without the user's yes | Outward-facing writes |
+| Create issues, labels, protection rules without the user's yes (the recorded `non-developer` consent counts within its scope) | Outward-facing writes |
 | Merge with failing or missing required checks | Breaks the merge safety contract |
 | Run parallel mode without the section 4-4 merge gate | Waves depend on automatic merge |
 | Review your own change as the 별도 리뷰, or record its result yourself | The author misses the same thing twice |

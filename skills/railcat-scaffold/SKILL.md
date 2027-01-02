@@ -16,6 +16,7 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 ## 1. Preconditions
 
 First, before anything below, run `node <railcat skill dir>/scripts/audience.mjs get` and follow the "Audience mode" section of `<railcat skill dir>/SKILL.md` (`../railcat` next to this skill). Skip when already done in this project start.
+For `non-developer` only, follow `../railcat/references/non-developer.md` before the pack question, also when the mode was already checked.
 
 0. This skill is the optional `scaffold` pack. When `packs.scaffold` is `false` in `.railcat/config.yaml`, or in `.railcat/local.yaml` which wins over it, stop and ask whether to turn it on; MUST NOT scaffold or change the value without a yes. A missing value does not block.
 1. The repo MUST be empty except `.git`, `.github`, `.railcat`, `docs`, `README.md`, `LICENSE`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`. Otherwise stop: scaffolding runs only on a new repo. Existing projects get docs, GitHub flow, and agent rules only; to move an existing server to Rust, use the `railcat-migrate` skill. The scripts also stop when a `docs/conventions/` file they write already exists, or a file they would write through is a symlink: ask before moving it.

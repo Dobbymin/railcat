@@ -5,6 +5,8 @@ argument-hint: "[quick|standard|deep] [아이디어 한 줄]"
 
 Run the `railcat` skill full pipeline (steps 1–9) in order:
 
+Before step 1, follow the `railcat` skill Audience mode section; skip when already done in this project start.
+
 1. Git/GitHub bootstrap — `railcat-github` skill section 0.5 (gh 설치, 원격 연동, 첫 커밋). Do it before any stage.
 2. Resolve the docs path (`railcat-docs` skill section 1).
 3. Settle the planning level (`railcat-docs` section 1-1). `quick`: write only `prd.md`, then go to step 6. Otherwise `railcat-docs` Stage A — idea. Initial idea: $ARGUMENTS

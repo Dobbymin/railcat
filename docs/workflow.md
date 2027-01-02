@@ -4,6 +4,8 @@
 
 ## Workflow
 
+프로젝트를 시작할 때 적용하는 모드는 [개발자 모드와 비개발자 모드](configuration.md#개발자-모드와-비개발자-모드)에서 확인하세요.
+
 <p align="center">
   <img src="../assets/demo.gif" alt="/railcat:init 실행 데모: idea.md → prd.md → mvp.md 승인 흐름" width="720">
 </p>

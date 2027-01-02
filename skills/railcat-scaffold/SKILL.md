@@ -102,7 +102,7 @@ MUST NOT change global git config.
 
 | Value | Action |
 |---|---|
-| `doc` | Run a short interview (one round): 톤, 색상, 타이포, 밀도, 레퍼런스 URL. Offer presets from `templates/design/` (`editorial`, `minimal`, `playful`, `dense-dashboard`) as starting points. Write `docs/DESIGN.md` (repo root `docs/`, also in a monorepo) with a token table (OKLCH colors, fonts, radius, spacing, motion) and MUST / MUST NOT rules. Map colors into `src/index.css` (Vite) or `app/globals.css` (Next) CSS variables. |
+| `doc` | Follow [references/design.md](references/design.md) for catalog selection, `docs/DESIGN.md`, theme mapping and contrast checks. |
 | `figma` | Tell the user how to connect the Figma MCP server; do not add it to config files. |
 | `stitch` | Tell the user how to connect the Stitch MCP server; do not add it to config files. |
 

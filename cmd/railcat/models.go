@@ -17,10 +17,10 @@ import (
 // The CLIs start slowly on a busy machine.
 const probeTimeout = 30 * time.Second
 
-func cliProvider(cli, requested string) (string, execution.Response) {
+func cliProvider(command, cli, requested string) (string, execution.Response) {
 	provider := catalog.Provider(cli)
 	if provider == "" {
-		return "", execution.Response{Status: "BLOCKED", Code: "INVALID_MODEL_REQUEST", NextAction: correct("model")}
+		return "", execution.Response{Status: "BLOCKED", Code: "INVALID_MODEL_REQUEST", NextAction: correct(command)}
 	}
 	if requested != "" && requested != provider {
 		return "", execution.Response{Status: "BLOCKED", Code: "MODEL_UNSUPPORTED", NextAction: "use provider " + provider + " for " + cli}
@@ -29,7 +29,7 @@ func cliProvider(cli, requested string) (string, execution.Response) {
 }
 
 func selectCLI(s config.Settings, req execution.ModelRequest, cli string) execution.Response {
-	provider, failure := cliProvider(cli, req.Provider)
+	provider, failure := cliProvider("model", cli, req.Provider)
 	if failure.Code != "" {
 		return failure
 	}

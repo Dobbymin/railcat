@@ -184,7 +184,7 @@ func execute(args []string, settings config.Settings, machine bool, in io.Reader
 	case "run claim":
 		claim := execution.Claim{Run: run, Task: task, Owner: owner, Amounts: budget.Amounts(amount), PID: pid, TTL: ttl, Model: model}
 		if cli := value("cli"); cli != "" {
-			provider, failure := cliProvider(cli, model.Provider)
+			provider, failure := cliProvider(name, cli, model.Provider)
 			if failure.Code != "" {
 				return print(failure, machine, out)
 			}

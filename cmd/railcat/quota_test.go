@@ -156,7 +156,9 @@ func TestClaimUsage(t *testing.T) {
 	s.send(threeTasks, "OK", "run", "start")
 	const claim = "run claim --run g1 --owner worker --amount calls=1 --task "
 	s.cli("CLI_REQUIRED", claim+"a")
-	s.cli("INVALID_MODEL_REQUEST", claim+"a --cli other")
+	if r := s.cli("INVALID_MODEL_REQUEST", claim+"a --cli other"); !strings.Contains(r.NextAction, "railcat run claim") {
+		t.Fatal(r)
+	}
 	s.cli("MODEL_UNSUPPORTED", claim+"a --cli codex --provider anthropic")
 	s.cli("PROVIDER_NOT_ALLOWED", claim+"a --cli agy")
 	if b.read("started") != "" {

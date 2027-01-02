@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +31,7 @@ func TestUsageResults(t *testing.T) {
 		t.Fatal(claude)
 	}
 	agy := parseUsage("agy", `{"status":"SUCCESS","command":{"data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.8209901,"reset_time":"2027-01-03T04:10:32Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-5h","window":"5h","remaining_fraction":0.23}]}]}}}`)
-	if len(agy) != 2 || agy[0].Used != 100*(1-float64(0.8209901)) || agy[1].Used != 77 {
+	if len(agy) != 2 || agy[0].Used != 17.90099 || agy[1].Used != 77 {
 		t.Fatal(agy)
 	}
 	q := Quota{CLI: "agy", State: OK, Windows: agy}
@@ -111,5 +112,39 @@ func TestScopedLimitNamesTheModel(t *testing.T) {
 	q.Windows[1].Used = 95
 	if r := q.Check(config.Settings{MaxUsage: 90}, "", ""); r.Code != "USAGE_LIMIT" {
 		t.Fatal(r)
+	}
+}
+
+func TestAgyUsageAtEveryLimit(t *testing.T) {
+	for limit := 1; limit <= 100; limit++ {
+		out := fmt.Sprintf(`{"status":"SUCCESS","command":{"data":{"groups":[{"buckets":[{"id":"gemini-5h","remaining_fraction":%g}]}]}}}`, float64(100-limit)/100)
+		q := Quota{CLI: "agy", State: OK, Windows: parseUsage("agy", out)}
+		if v, w := q.Verdict(float64(limit), "", time.Now()); v != Reached {
+			t.Error(limit, v, w)
+		}
+		if v, w := q.Verdict(float64(limit)+0.001, "", time.Now()); v != Below {
+			t.Error(limit, v, w)
+		}
+	}
+}
+
+func TestCodexReachedKeepsTheResetTime(t *testing.T) {
+	const full, past = `"secondary":{"usedPercent":100,"resetsAt":4102531200}`, `"secondary":{"usedPercent":100,"resetsAt":1}`
+	for _, tc := range []struct {
+		result string
+		reset  int64 // 0: unknown
+	}{
+		{`"ordinaryUsageAllowed":false,"rateLimits":{"rateLimitReachedType":"rate_limit_reached",` + full + `}`, 4102531200},
+		{`"ordinaryUsageAllowed":false,"rateLimits":{"rateLimitReachedType":"rate_limit_reached",` + past + `}`, 0},
+		{`"ordinaryUsageAllowed":false,"rateLimits":{"secondary":{"usedPercent":90,"resetsAt":4102531200}}`, 0},
+		{`"rateLimits":{"spendControlReached":true,` + full + `}`, 0},
+		{`"rateLimits":{"rateLimitReachedType":"workspace_owner_credits_depleted",` + full + `}`, 0},
+	} {
+		q := Quota{CLI: "codex", State: OK, Windows: parseUsage("codex", `{"id":2,"method":"server/request"}
+{"id":2,"result":{`+tc.result+`}}`)}
+		v, w := q.Verdict(95, "", time.Now())
+		if v != Reached || w.ResetsAt.IsZero() != (tc.reset == 0) || tc.reset != 0 && w.ResetsAt.Unix() != tc.reset {
+			t.Error(tc, v, w)
+		}
 	}
 }

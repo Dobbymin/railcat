@@ -212,7 +212,7 @@ func parseUsage(cli, out string) []Window {
 	case "codex":
 		for line := range strings.SplitSeq(out, "\n") {
 			var v reply
-			if json.Unmarshal([]byte(line), &v) == nil && v.ID == 2 {
+			if json.Unmarshal([]byte(line), &v) == nil && v.ID == 2 && (v.Result != nil || v.Error != nil) {
 				if v.Error != nil {
 					return nil
 				}
@@ -279,7 +279,8 @@ func parseUsage(cli, out string) []Window {
 				if b.Remaining == nil || *b.Remaining < 0 || *b.Remaining > 1 {
 					return nil
 				}
-				windows = append(windows, Window{Name: b.Window, Scope: g.Name, Used: 100 * (1 - *b.Remaining), ResetsAt: b.Reset, thirdParty: strings.HasPrefix(b.ID, "3p-")})
+				// Rounded: 100*(1-0.8) is just below 20 and would miss a limit of 20.
+				windows = append(windows, Window{Name: b.Window, Scope: g.Name, Used: math.Round(1e8*(1-*b.Remaining)) / 1e6, ResetsAt: b.Reset, thirdParty: strings.HasPrefix(b.ID, "3p-")})
 			}
 		}
 		return windows
@@ -343,9 +344,8 @@ func codexWindows(data json.RawMessage) []Window {
 			}
 			windows = append(windows, w)
 		}
-		if l.SpendControlReached || l.RateLimitReachedType != nil || (i == 0 && v.OrdinaryUsageAllowed != nil && !*v.OrdinaryUsageAllowed) {
-			add("reached", 100, nil)
-		}
+		other := l.SpendControlReached || l.RateLimitReachedType != nil && l.RateLimitReachedType != "rate_limit_reached"
+		full := false // a full window already says when the limit reopens
 		for j, p := range []*codexWindow{l.Primary, l.Secondary} {
 			if p == nil {
 				continue
@@ -354,12 +354,21 @@ func codexWindows(data json.RawMessage) []Window {
 				return nil
 			}
 			add([]string{"primary", "secondary"}[j], *p.UsedPercent, p.ResetsAt)
+			if *p.UsedPercent >= 100 && p.ResetsAt != nil && time.Unix(*p.ResetsAt, 0).After(time.Now()) {
+				full = true
+			}
 		}
 		if p := l.IndividualLimit; p != nil && p.Limit != "unlimited" {
 			if p.RemainingPercent == nil || *p.RemainingPercent < 0 || *p.RemainingPercent > 100 {
 				return nil
 			}
 			add("individual", 100-*p.RemainingPercent, p.ResetsAt)
+		}
+		if l.RateLimitReachedType == "rate_limit_reached" || i == 0 && v.OrdinaryUsageAllowed != nil && !*v.OrdinaryUsageAllowed {
+			other = other || !full
+		}
+		if other {
+			add("reached", 100, nil)
 		}
 	}
 	return windows

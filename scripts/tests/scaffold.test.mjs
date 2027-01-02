@@ -23,6 +23,36 @@ const tree = (name, files) => {
 };
 
 describe("scaffold scripts and existing files", () => {
+  it("rejects invalid database options before creating the target", () => {
+    for (const [db, mono, error] of [["bad", "", /sqlite/], ["sqlite", "1", /RAILCAT_MONOREPO/]]) {
+      const dir = path.join(tmp, db)
+      const res = spawnSync("bash", [path.join(DIR, "scaffold-frontend.sh"), "vite", "four-layer", dir, db], {
+        encoding: "utf8", env: { ...process.env, RAILCAT_MONOREPO: mono },
+      })
+      assert.notEqual(res.status, 0)
+      assert.match(res.stderr, error)
+      assert.equal(fs.existsSync(dir), false)
+    }
+  });
+
+  it("protects database.md in SQLite mode", () => {
+    for (const symlink of [false, true]) {
+      const dir = tree("sqlite-" + symlink, { "docs/conventions/database.md": "mine" })
+      const file = path.join(dir, "docs/conventions/database.md")
+      if (symlink) {
+        fs.renameSync(file, path.join(tmp, "outside.md"))
+        fs.symlinkSync(path.join(tmp, "outside.md"), file)
+      }
+      const res = spawnSync("bash", [path.join(DIR, "scaffold-frontend.sh"), "next", "fsd", dir, "sqlite"], {
+        encoding: "utf8", env: { ...process.env, RAILCAT_MONOREPO: "" },
+      })
+      assert.notEqual(res.status, 0)
+      assert.match(res.stderr, /database.md already exists/)
+      assert.deepEqual(fs.readdirSync(dir), ["docs"])
+      assert.equal(fs.readFileSync(file, "utf8"), "mine")
+    }
+  });
+
   it("keeps the user's root files and appends generated rules", () => {
     const names = ["AGENTS.md", "CLAUDE.md", "README.md", "LICENSE", ".gitignore"];
     const files = (who) => Object.fromEntries(names.map((name) => [name, `${who} ${name}`]));

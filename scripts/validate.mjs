@@ -98,6 +98,8 @@ const scriptFiles = [
   "skills/railcat-scaffold/scripts/scaffold-axum.sh",
   "skills/railcat-scaffold/scripts/scaffold-tauri.sh",
   "skills/railcat-scaffold/scripts/scaffold-gpui.sh",
+  "skills/railcat-scaffold/scripts/fetch-design.sh",
+  "skills/railcat-scaffold/scripts/check-contrast.mjs",
   "skills/railcat-migrate/scripts/migrate-check.sh",
   "skills/railcat-migrate/scripts/migrate-gate.mjs",
   "skills/railcat-docs/scripts/docs-path.sh",

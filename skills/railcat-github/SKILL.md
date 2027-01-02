@@ -16,6 +16,7 @@ Issue titles and bodies, PR titles and bodies, commit subjects, and messages to 
 Before section 0.5 too, with a user present run `node <railcat skill dir>/scripts/audience.mjs get` once per session (`../railcat` next to this skill). Only for `non-developer`, read and follow `../railcat/references/non-developer.md`. For `developer`, `unset` or an error, continue without a question or notice. Workers and `RAILCAT_AUTOMATION` skip this check.
 
 1. Run `gh auth status`.
+   - No account yet, or the user does not know how → `railcat-accounts` `references/accounts.md` GitHub, then continue here.
    - Not authenticated → tell the user to run `gh auth login` in their own terminal, then stop.
    - MUST NOT ask for, accept, or store a token in chat.
 2. Run `gh repo view --json nameWithOwner,defaultBranchRef`. No GitHub remote → tell the user, stop.
@@ -30,6 +31,7 @@ Before section 0.5 too, with a user present run `node <railcat skill dir>/script
 Run before preflight when `/railcat:init` starts. Each step is skipped when already satisfied.
 
 1. `gh` missing (`command -v gh` fails; on Windows `where gh`) → ask: "gh가 설치되어 있지 않습니다. 설치할까요?". Only on yes, run the OS command: macOS `brew install gh`, Windows `winget install --id GitHub.cli`. Other OS → point to https://cli.github.com and stop. Then tell the user to run `gh auth login` in their own terminal and stop (MUST NOT handle tokens).
+   No account yet, or the user does not know how → `railcat-accounts` `references/accounts.md` GitHub, then continue here.
    Also run `gh auth status` here; when `gh` exists but is not logged in, give the same `gh auth login` instruction and stop.
 2. Not a git repo → ask, then `git init -b main`.
 3. No `origin` remote → ask: "원격 저장소를 연결할까요? (기존 원격 레포 연결 / `gh repo create`로 새로 만들기)".

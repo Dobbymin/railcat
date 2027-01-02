@@ -71,6 +71,9 @@ describe("audience", () => {
     before("skills/railcat-github/SKILL.md", reference, "## 0.5 Bootstrap");
     before("skills/railcat-scaffold/SKILL.md", reference, "0. This skill is the optional");
     before("skills/railcat-deploy/SKILL.md", reference, "## 1. Pick the mode");
+    before("skills/railcat-observability/SKILL.md", reference, "First: this skill is the optional");
+    before("skills/railcat-migrate/SKILL.md", reference, "First, also for a move");
+    assert.doesNotMatch(fs.readFileSync("skills/railcat-docs/SKILL.md", "utf8"), /Stage D skips this section/);
     before("playbooks/init.md", reference, "1. Git/GitHub bootstrap");
   });
   it("limits non-developer consent and keeps blocked merges closed", () => {

@@ -61,6 +61,7 @@ Use the consent in E only within its scope. Keep the existing checks, including 
 | railcat, Full pipeline 7 | For a repo with code, add the matching agent rules, guides and verify skill under the consent, through an issue and PR. |
 | railcat, Full pipeline 8 and 9 | Skip deploy setup without asking. Implement the confirmed issues under the consent. |
 | railcat, playbooks | Never offer a retro. Use kind 1 for a missing goal, success criterion or change of scope. For an unclear request start read only. For work without a named issue, use the confirmed plan and dependencies. |
+| observability and migrate | A stored `packs.<name>: false` is a no: explain and stop. Reading production data, a recovery and moving data or a server are kind 4 and keep every approval and gate of those skills, asked in plain words. |
 | deploy, pack and setup | Respect `packs.deploy: false` and stop setup. Use I for publication, including a merge that deploys. Keep recovery approvals. |
 
 ## E. One plan confirmation

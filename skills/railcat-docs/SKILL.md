@@ -15,9 +15,9 @@ All questions to the user, and all documents of Stages A–C and ADRs, MUST be w
 
 ## 0. Audience mode
 
-For `non-developer` only, follow `../railcat/references/non-developer.md` before any question, also when the mode was already checked. In Stage D only read the mode with `audience.mjs get`: never ask for it or show a notice there.
+For `non-developer` only, follow `../railcat/references/non-developer.md` before any question, also when the mode was already checked.
 
-Before the level, the docs path or any question of Stages A–C, run `node <railcat skill dir>/scripts/audience.mjs get` and follow the "Audience mode" section of `<railcat skill dir>/SKILL.md` (`<railcat skill dir>` is `../railcat` next to this skill). Decide first whether the project is new. `.railcat/config.yaml`, a planning document or application code exists → existing project: no question and no notice, also when it prints `unset` (then act as `developer`); go on with section 1-1. New project → this is the first thing the user sees: the question alone when it prints `unset` (wait for the answer), else the one-line notice. Skip when already done in this project start. Stage D skips this section.
+Before the level, the docs path or any question of Stages A–C, run `node <railcat skill dir>/scripts/audience.mjs get` and follow the "Audience mode" section of `<railcat skill dir>/SKILL.md` (`<railcat skill dir>` is `../railcat` next to this skill). Decide first whether the project is new. `.railcat/config.yaml`, a planning document or application code exists → existing project: no question and no notice, also when it prints `unset` (then act as `developer`); go on with section 1-1. New project → this is the first thing the user sees: the question alone when it prints `unset` (wait for the answer), else the one-line notice. Skip when already done in this project start. Stage D: with a user present run `node <railcat skill dir>/scripts/audience.mjs get` once per session, never ask the mode or show its notice; `developer`, `unset` or an error → go on as usual. Workers and `RAILCAT_AUTOMATION` skip this section.
 
 ## 1. Resolve the docs path
 

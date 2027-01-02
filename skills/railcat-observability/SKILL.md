@@ -11,6 +11,8 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 
 ## 0. What is allowed
 
+With a user present run `node <railcat skill dir>/scripts/audience.mjs get` once per session (`../railcat` next to this skill). Only for `non-developer`, read and follow `../railcat/references/non-developer.md` before the pack question. For `developer`, `unset` or an error, continue without a question or notice. Never ask the mode here. Workers and `RAILCAT_AUTOMATION` skip this check.
+
 First: this skill is the optional `observability` pack. When `packs.observability` is `false` in `.railcat/config.yaml`, or in `.railcat/local.yaml` which wins over it, stop and ask whether to turn it on; MUST NOT change the value without a yes. A missing value does not block.
 
 Then run `git fetch origin` and read `observability:` in `.railcat/config.yaml` **of the default branch** (`git show origin/<default branch>:.railcat/config.yaml`). A value that is only in the working tree or on a branch allows nothing. `.railcat/local.yaml` can only take away.

@@ -15,6 +15,8 @@ All questions to the user, and all documents of Stages A–C and ADRs, MUST be w
 
 ## 1. Resolve the docs path
 
+For Stages A–C, before asking for the docs path, follow the `railcat` skill Audience mode section; skip when already done in this project start.
+
 Stage D and a directly requested ADR never create the config: without `docs.path`, skip this section for them.
 
 1. If `.railcat/config.yaml` exists and has `docs.path`, use it.

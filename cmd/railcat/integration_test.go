@@ -256,3 +256,37 @@ func TestCaseFolding(t *testing.T) {
 		check(t, "policy check", `{"action":"commit","target":"`+name+`"}`, 2, "PROTECTED_BRANCH")
 	}
 }
+
+func TestGlobalAudienceDoesNotChangeEngine(t *testing.T) {
+	home := project(t)
+	global := filepath.Join(home, ".railcat/config.yaml")
+	write(t, team, "schema_version: 2\n")
+	var baseline []string
+	for i, audience := range []string{"", "developer", "non-developer", "garbage"} {
+		content := "schema_version: 2\n"
+		if audience != "" {
+			content += "audience: " + audience + "\n"
+		}
+		write(t, global, content)
+		results := []string{}
+		for _, test := range []struct{ args, body string }{
+			{"config", ""},
+			{"policy check", `{"action":"read","target":"docs/a","risk":"low"}`},
+			{"policy check", `{"action":"delete-data","target":"prod","risk":"critical"}`},
+			{"policy check", `{"action":"deploy","target":"prod"}`},
+			{"setup", ""},
+		} {
+			var out bytes.Buffer
+			code := run(strings.Fields(test.args+" --json"), strings.NewReader(test.body), &out)
+			results = append(results, string(rune('0'+code))+out.String())
+		}
+		if i == 0 {
+			baseline = results
+		} else if strings.Join(results, "\n") != strings.Join(baseline, "\n") {
+			t.Fatalf("audience %q changed output: %v != %v", audience, results, baseline)
+		}
+		if got, err := os.ReadFile(global); err != nil || string(got) != content {
+			t.Fatalf("global file changed: %s %v", got, err)
+		}
+	}
+}

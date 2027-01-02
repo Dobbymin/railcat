@@ -23,6 +23,8 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 
 ## 2. Options
 
+Follow the `railcat` skill Audience mode section; skip when already done in this project start.
+
 Read `.railcat/config.yaml` → `repo.*`, `frontend.*`, `backend.*`, and `desktop.*`. Ask only missing values, in one round (numbered, with the recommended answer first so "응" accepts all):
 
 | Option | Choices (default first) | Tier 1 |

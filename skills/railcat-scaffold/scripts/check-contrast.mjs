@@ -57,11 +57,11 @@ function luminance(rgb) {
 
 const pairs = [
   ["foreground", "background"],
-  ...["card", "popover", "primary", "secondary", "muted", "accent", "sidebar", "sidebar-primary", "sidebar-accent"]
+  ...["card", "popover", "primary", "secondary", "muted", "accent", "destructive", "sidebar", "sidebar-primary", "sidebar-accent"]
     .map((name) => [name + "-foreground", name]),
   ["muted-foreground", "background"], ["muted-foreground", "card"],
   ["destructive", "background"], ["destructive", "card"], ["primary", "background"],
-  ["destructive", "background", "tint"],
+  ["destructive", "background", "tint"], ["destructive", "card", "tint"],
 ];
 
 const css = readFileSync(process.argv[2], "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -86,7 +86,7 @@ for (const [theme, tokens] of [["light", root], ["dark", new Map([...root, ...da
     if (!tokens.has(fg) || !tokens.has(bg)) continue;
     count++;
     const opacity = theme === "dark" ? 0.2 : 0.1;
-    const label = `${theme} ${fg}/${tint ? "bg-destructive/" + opacity * 100 : bg}`;
+    const label = `${theme} ${fg}/${tint ? `bg-destructive/${opacity * 100} on ${bg}` : bg}`;
     try {
       const canvas = [1, 1, 1];
       const base = tokens.has("background") ? over(read("background"), canvas) : canvas;

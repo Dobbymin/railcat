@@ -69,7 +69,7 @@ Write a short Korean `docs/DESIGN.md` under the repo root `docs/` even in a mono
 Keep the brand and design-system names only in `## 출처`. Never reuse them, package names, token prefixes, logos, illustrations, mascots, service copy or flows in UI text, page titles, class or token names, or assets. Check the app source and assets, replacing the placeholders with actual names:
 
 ```sh
-git grep -inF -e '<brand>' -e '<slug>' -e '<design-system name>' -- src app public
+git grep --untracked -inF -e '<brand>' -e '<slug>' -e '<design-system name>' -- . ':!docs/DESIGN.md'
 ```
 
 ## Apply and verify

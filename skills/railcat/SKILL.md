@@ -16,6 +16,7 @@ Questions, summaries, and reports MUST be in Korean. Code, file paths, branch na
 At the start of each new project (init, idea, prd, mvp or scaffold), before anything writes `.railcat/config.yaml`, MUST run `node <railcat skill dir>/scripts/audience.mjs get` once per project start. A new project has no `.railcat/config.yaml`, no planning document (`idea.md`, `prd.md`, `mvp.md`), and no application code; everything else is an existing project.
 
 - When `RAILCAT_AUTOMATION` is set or nobody can answer, use `developer` for this run and MUST NOT save.
+- In an existing project with a user present, run `get` once per session before you route the first request, also for a code task. `developer`, `unset` or an error changes nothing: no question and no notice.
 - In `non-developer` mode, including right after switching to it, read and follow `references/non-developer.md` before any other question. In `developer` mode do not read it.
 - New project and `unset`: ask once: "개발 경험이 있으신가요? (있음: 개발자 모드 / 없음: 비개발자 모드)". Run `set developer` or `set non-developer` with the same script, then show the corresponding notice below.
 - New project with a saved value: do not ask; show its notice once. Developer: "현재 개발자 모드입니다. 바꾸려면 \"비개발자 모드로 바꿔줘\"라고 말씀하세요." Non-developer: "현재 비개발자 모드입니다. 바꾸려면 \"개발자 모드로 바꿔줘\"라고 말씀하세요."

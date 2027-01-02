@@ -66,6 +66,7 @@ describe("audience", () => {
 
     const reference = "references/non-developer.md";
     before("skills/railcat/SKILL.md", reference, "개발 경험이 있으신가요?");
+    before("skills/railcat/SKILL.md", "In an existing project with a user present, run `get`", "## Routing");
     before("skills/railcat-docs/SKILL.md", reference, "문서를 저장할 경로가 있나요?");
     before("skills/railcat-github/SKILL.md", reference, "## 0.5 Bootstrap");
     before("skills/railcat-scaffold/SKILL.md", reference, "0. This skill is the optional");

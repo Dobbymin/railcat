@@ -1,6 +1,6 @@
 # Non-developer mode
 
-Apply only when `audience.mjs get` prints `non-developer` and a user is present. Never apply to parallel workers or when `RAILCAT_AUTOMATION` is set. Their no-asking rules stay.
+Apply only when `audience.mjs get` prints `non-developer`, or the user chose it in this session and it could not be saved, and a user is present. Never apply to parallel workers or when `RAILCAT_AUTOMATION` is set. Their no-asking rules stay.
 This file wins over another railcat skill's question, order or approval step where they differ. Every check, gate and MUST NOT it does not name stays.
 
 ## A. Only four kinds of questions
@@ -43,7 +43,7 @@ Use the consent in E only within its scope. Keep the existing checks, including 
 | github 0.5, git and remote | After consent, run `git init` if needed. Use existing `origin`. With none, create a private repo named from the service. Never replace an existing remote. |
 | github 0.5, first commit | Under the consent, make the first commit and push only within the bootstrap limits in F. |
 | github 1, templates and labels | Set up templates, CI and missing labels under the consent. Keep GitHub's default labels without asking. |
-| github 1 and scaffold 5, branch protection | Add required checks only where no protection exists. Never change existing protection. Keep the plan-limit exception and all merge checks. |
+| github 1 and scaffold 5, branch protection | Add required checks only where no protection exists. Later add a new required check, such as `e2e`, to the protection this consent set up and keep its other settings. Never change any other existing protection. Keep the plan-limit exception and all merge checks. |
 | github 2, issue preview | Create the plan's issues under the consent without a preview question. Keep the mapping and dependency checks. |
 | github 3, ambiguous issue | Take the most conservative reading inside scope. Record it under 가정. A change to the plan needs kind 1 first. |
 | github 4, missing verify skill | Create it through its own issue and PR under the consent. Until available, keep the usual verification result. |
@@ -86,7 +86,7 @@ Use the actual date, plan version and repository. If the owner is unknown, resol
 ## F. New project order
 
 Mode → idea questions → draft documents → plan confirmation → accounts and programs → git init, private repository, first commit → issues → scaffold → implementation of all issues → result.
-Before consent, make no GitHub write, add no remote and push nothing. The repository's first commit may include `.railcat` and planning documents. Everything later goes through issue → branch → PR.
+Before consent, make no GitHub write, add no remote and push nothing. Merge the default `.railcat/config.yaml` into the existing one without losing a key. The repository's first commit may include `.railcat` and planning documents. Everything later goes through issue → branch → PR.
 
 ## G. Progress and failures
 

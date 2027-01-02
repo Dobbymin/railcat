@@ -15,10 +15,14 @@ For a repo scaffolded by railcat, fill the template's tables from the rows below
 | axum | `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55433/app PORT=3000 cargo run -p backend` (migrates on start) | `curl -fsS localhost:3000/api/health` → `{"status":"UP"}` |
 | Vite | `cd apps/frontend && bun run dev --port 5173 --strictPort` | `curl -fsS localhost:5173` answers |
 | Next.js | `cd apps/frontend && bun run dev --port 3001` | `curl -fsS localhost:3001` answers |
+| Vite SQLite | `bun run build`, then `DATABASE_URL=file:./data/verify.db PORT=4173 bun run start` | `curl -fsS localhost:4173/api/memos` answers |
+| Next.js SQLite | `bun run build`, then `DATABASE_URL=file:./data/verify.db bun run start -p 3100` | `curl -fsS localhost:3100/api/memos` answers |
 | Tauri | `bun run dev` (starts the UI on port 1420) | The window shows the home page |
 | GPUI | `cargo run -p desktop` | The window shows the first view |
 
-The database is new on every run, so checks create the rows they need. With axum, both dev servers forward `/api` to port 3000, so the server MUST use that port.
+For SQLite use `DATABASE_URL=file:./data/verify.db` for the build and server, so verification does not touch user data. POST a memo, stop and restart the server with the same URL, and GET it to confirm persistence.
+
+The PostgreSQL database is new on every run, so checks create the rows they need. With axum, both dev servers forward `/api` to port 3000, so the server MUST use that port.
 
 ## How to use each surface
 

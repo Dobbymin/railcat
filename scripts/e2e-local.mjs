@@ -32,6 +32,8 @@ const GPUI_LIBS = ["fontconfig", "wayland-client", "xkbcommon-x11", "x11-xcb"];
 const PROJECTS = [
   { key: "vite", scaffold: ["scaffold-frontend.sh", "vite", "four-layer", "."], fe: "vite", tools: JS },
   { key: "next", scaffold: ["scaffold-frontend.sh", "next", "fsd", "."], fe: "next", tools: JS },
+  { key: "vite-sqlite", scaffold: ["scaffold-frontend.sh", "vite", "four-layer", ".", "sqlite"], fe: "vite", tools: JS },
+  { key: "next-sqlite", scaffold: ["scaffold-frontend.sh", "next", "fsd", ".", "sqlite"], fe: "next", tools: JS },
   { key: "nest", scaffold: ["scaffold-backend.sh", "."], server: "nest", tools: [...JS, "rsync"] },
   { key: "vite-fsd-nest", scaffold: ["scaffold-monorepo.sh", "vite", "fsd", "nestjs", "."], fe: "vite", server: "nest", tools: [...JS, "rsync"] },
   { key: "vite-4l-nest", scaffold: ["scaffold-monorepo.sh", "vite", "four-layer", "nestjs", "."], fe: "vite", server: "nest", tools: [...JS, "rsync"] },
@@ -146,6 +148,74 @@ async function runServer(server, workDir, env) {
   }
 }
 
+async function checkPersistence(cwd, env) {
+  let saved;
+  for (const method of ["POST", "GET"]) {
+    const port = await freePort();
+    const child = spawn("bun", ["run", "start"], {
+      cwd, detached: true, stdio: ["ignore", "pipe", "pipe"],
+      env: { ...env, PORT: String(port), DATABASE_URL: "file:./data/restart.db" },
+    });
+    const closed = new Promise((resolve) => child.once("close", resolve));
+    let output = "";
+    for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (output += chunk));
+    try {
+      let response;
+      for (const end = Date.now() + 30_000; Date.now() < end && child.exitCode === null; ) {
+        try {
+          response = await fetch(`http://127.0.0.1:${port}/api/memos`, {
+            method, body: method === "POST" ? JSON.stringify({ content: "restart" }) : undefined,
+            headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(5000),
+          });
+          break;
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        }
+      }
+      assert.equal(response?.status, method === "POST" ? 201 : 200, output.slice(-4000));
+      const data = await response.json();
+      if (method === "POST") {
+        assert.ok(data.id);
+        saved = data;
+      } else {
+        assert.deepEqual(data, [saved]);
+      }
+    } finally {
+      // bun runs the migration and server in child processes.
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch (err) {
+        if (err.code !== "ESRCH") throw err;
+      }
+      await closed;
+    }
+  }
+}
+
+function checkPublicFiles(cwd, fe, canaries) {
+  const root = path.join(cwd, fe === "vite" ? ".output/public" : ".next/static");
+  const needles = [...canaries, "better-sqlite3"];
+  function scan(dir) {
+    const files = fs.readdirSync(dir, { recursive: true }).filter((file) => fs.statSync(path.join(dir, file)).isFile());
+    const hits = [];
+    for (const file of files) {
+      const contents = fs.readFileSync(path.join(dir, file));
+      for (const needle of needles) if (contents.includes(needle)) hits.push(file);
+    }
+    return { files, hits };
+  }
+  const { files, hits } = scan(root);
+  assert.ok(files.some((file) => file.endsWith(".js")), "missing client JS");
+  assert.deepEqual(hits, []);
+  const probe = fs.mkdtempSync(path.join(cwd, "canary-"));
+  try {
+    fs.writeFileSync(path.join(probe, "probe.js"), canaries[0]);
+    assert.deepEqual(scan(probe).hits, ["probe.js"]);
+  } finally {
+    fs.rmSync(probe, { recursive: true });
+  }
+}
+
 async function verifyProject({ key, scaffold: [script, ...scaffoldArgs], fe, server, window }, workDir, env) {
   const step = async (label, fn) => {
     const start = Date.now();
@@ -155,7 +225,40 @@ async function verifyProject({ key, scaffold: [script, ...scaffoldArgs], fe, ser
   fs.mkdirSync(workDir);
   exec("git", ["init", "-q", "-b", "main"], { cwd: workDir });
   await step("scaffold", () => exec("bash", [path.join(SCAFFOLD_DIR, script), ...scaffoldArgs], { cwd: workDir, env }));
-  if (fs.existsSync(path.join(workDir, "package.json"))) await step("JS checks", () => runJsChecks(workDir, exec));
+  const sqlite = scaffoldArgs.includes("sqlite");
+  if (key === "vite" || key === "next") {
+    const pkg = JSON.parse(fs.readFileSync(path.join(workDir, "package.json")));
+    for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })) {
+      assert.doesNotMatch(name, /prisma|sqlite|nitro/i);
+    }
+  }
+  if (sqlite) {
+    const canaries = ["railcat_db_canary", "railcat_server_canary"];
+    const buildEnv = { ...env, DATABASE_URL: `file:./data/${canaries[0]}.db`, SERVER_SECRET: canaries[1] };
+    await step("server typecheck", () => {
+      const file = path.join(workDir, "server/type-error.ts");
+      fs.writeFileSync(file, 'export const value: number = "invalid";');
+      try {
+        const result = runRaw("bun", ["run", "typecheck"], { cwd: workDir, env });
+        assert.notEqual(result.status, 0);
+        assert.match(result.stdout + result.stderr, /type-error\.ts/);
+      } finally {
+        fs.unlinkSync(file);
+      }
+    });
+    await step("JS checks", () => runJsChecks(workDir, (cmd, args, options) => {
+      const opts = { ...options, env: args[1] === "build" ? buildEnv : env };
+      if (args[1] === "lint") {
+        const result = runRaw(cmd, args, opts);
+        assert.equal(result.status, 0, result.stdout + result.stderr);
+        exec("bunx", ["--no-install", "oxlint", "--max-warnings=0"], opts);
+      } else exec(cmd, args, opts);
+    }));
+    await step("public files", () => checkPublicFiles(workDir, fe, canaries));
+    await step("restart", () => checkPersistence(workDir, env));
+  } else if (fs.existsSync(path.join(workDir, "package.json"))) {
+    await step("JS checks", () => runJsChecks(workDir, exec));
+  }
   if (fe) await step("frontend boundary", () => assertFrontendBoundary(workDir, fe));
   if (fs.existsSync(path.join(workDir, "Cargo.toml"))) {
     for (const task of CHECKS) await step(`Rust ${task}`, () => exec("bash", ["scripts/rust.sh", task], { cwd: workDir, env }));

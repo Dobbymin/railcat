@@ -232,6 +232,20 @@ func TestModelAndBudgetLayers(t *testing.T) {
 	}
 }
 
+func TestMaxUsageLayers(t *testing.T) {
+	home := project(t)
+	write(t, filepath.Join(home, team), "models: {max_usage: 80}")
+	write(t, team, "models: {max_usage: 100}")
+	write(t, local, "models: {max_usage: 90}")
+	check(t, "config", "", 0, `"max_usage":80`)
+	write(t, local, "models: {max_usage: 1}")
+	check(t, "config", "", 0, `"max_usage":1`)
+	for _, bad := range []string{"0", "101", "text", "80.0", `"80"`, "null"} {
+		write(t, local, "models: {max_usage: "+bad+"}")
+		check(t, "config", "", 2, "INVALID_CONFIG")
+	}
+}
+
 func TestParallelLayers(t *testing.T) {
 	home := project(t)
 	check(t, "config", "", 0, `"parallel":4`)

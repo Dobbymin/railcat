@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -74,47 +75,83 @@ func (c *Capped) Write(p []byte) (int, error) {
 
 var version = regexp.MustCompile(`^(?:codex-cli )?([0-9]+\.[0-9]+\.[0-9]+)(?: \(Claude Code\))?$`)
 
-// Probe keeps raw output local. Even a successful login can include account details.
-func Probe(top, cli string, timeout time.Duration) Listing {
-	l := Listing{CLI: cli, State: Unavailable, IDs: []string{}}
+type runner struct {
+	cli, binary, message string
+	timeout              time.Duration
+	state                *string
+}
+
+func newRunner(top, cli string, timeout time.Duration, state *string) *runner {
 	binary, code := LookCLI(top, cli)
 	if code != "" {
-		l.State = code
-		return l
+		*state = code
+		return nil
 	}
-	// codex and agy answer about the login on stderr.
-	var message string
-	run := func(input string, args ...string) (string, string) {
-		message = ""
-		if l.State == Interrupted { // the user stopped it: start nothing else
-			return "", verification.Blocked
-		}
-		dir, err := os.MkdirTemp("", "railcat-models-*")
+	return &runner{cli: cli, binary: binary, timeout: timeout, state: state}
+}
+
+func (r *runner) run(input string, args ...string) (string, string) {
+	r.message = ""
+	if *r.state == Interrupted { // the user stopped it: start nothing else
+		return "", verification.Blocked
+	}
+	dir, err := os.MkdirTemp("", "railcat-models-*")
+	if err != nil {
+		return "", verification.Blocked
+	}
+	defer os.RemoveAll(dir)
+	if r.cli == "gemini" && input != "" {
+		cwd, _ := json.Marshal(dir)
+		input += fmt.Sprintf(`{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":%s,"mcpServers":[]}}`+"\n", cwd)
+	}
+	out, stderr := Capped{Limit: 4 << 20}, Capped{Limit: 4 << 20}
+	var stdin io.Reader = strings.NewReader(input)
+	var stdout io.Writer = &out
+	if r.cli == "codex" && args[0] == "app-server" {
+		reader, writer, err := os.Pipe()
 		if err != nil {
 			return "", verification.Blocked
 		}
-		defer os.RemoveAll(dir)
-		if cli == "gemini" && input != "" {
-			cwd, _ := json.Marshal(dir)
-			input += fmt.Sprintf(`{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":%s,"mcpServers":[]}}`+"\n", cwd)
-		}
-		out, stderr := Capped{Limit: 4 << 20}, Capped{Limit: 4 << 20}
-		result, reason := verification.Execute(dir, append([]string{binary}, args...), strings.NewReader(input), &out, &stderr, timeout)
-		if reason == "interrupted" {
-			l.State = Interrupted
-		}
-		if out.Over || stderr.Over || result == verification.Blocked {
+		defer reader.Close()
+		defer writer.Close()
+		if _, err := writer.WriteString(input); err != nil {
 			return "", verification.Blocked
 		}
-		message = strings.TrimSpace(out.Buffer.String() + "\n" + stderr.Buffer.String())
-		return strings.TrimSpace(out.Buffer.String()), result
+		stdin, stdout = reader, &codexOutput{out: &out, stdin: writer}
 	}
-	if out, result := run("", "--version"); result == verification.Pass {
+	result, reason := verification.Execute(dir, append([]string{r.binary}, args...), stdin, stdout, &stderr, r.timeout)
+	if reason == "interrupted" {
+		*r.state = Interrupted
+	}
+	if out.Over || stderr.Over || result == verification.Blocked {
+		return "", verification.Blocked
+	}
+	r.message = strings.TrimSpace(out.Buffer.String() + "\n" + stderr.Buffer.String())
+	return strings.TrimSpace(out.Buffer.String()), result
+}
+
+func (r *runner) version() string {
+	if out, result := r.run("", "--version"); result == verification.Pass {
 		if m := version.FindStringSubmatch(out); m != nil {
-			l.Version = m[1]
+			return m[1]
 		}
 	}
+	return ""
+}
 
+func (r *runner) claude(input string) (string, string) {
+	return r.run(input, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--safe-mode", "--strict-mcp-config", "--no-session-persistence", "--tools", "")
+}
+
+// Probe keeps raw output local. Even a successful login can include account details.
+func Probe(top, cli string, timeout time.Duration) Listing {
+	l := Listing{CLI: cli, State: Unavailable, IDs: []string{}}
+	r := newRunner(top, cli, timeout, &l.State)
+	if r == nil {
+		return l
+	}
+	run := r.run
+	l.Version = r.version()
 	l.Login = "unknown"
 	var out, result string
 	switch cli {
@@ -129,20 +166,20 @@ func Probe(top, cli string, timeout time.Duration) Listing {
 			l.Login = "signed in"
 		}
 		const init = `{"type":"control_request","request_id":"1","request":{"subtype":"initialize"}}` + "\n"
-		out, result = run(init, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--safe-mode", "--strict-mcp-config", "--no-session-persistence", "--tools", "")
+		out, result = r.claude(init)
 	case "codex":
 		_, login := run("", "login", "status")
-		if login == verification.Fail && strings.Contains(message, "Not logged in") {
+		if login == verification.Fail && strings.Contains(r.message, "Not logged in") {
 			l.State, l.Login = SignedOut, "signed out"
 			return l
 		}
-		if login == verification.Pass && strings.Contains(message, "Logged in") {
+		if login == verification.Pass && strings.Contains(r.message, "Logged in") {
 			l.Login = "signed in"
 		}
 		out, result = run("", "debug", "models")
 	case "agy":
 		out, result = run("", "models")
-		if result == verification.Fail && strings.Contains(message, "Please sign in to view available models") {
+		if result == verification.Fail && strings.Contains(r.message, "Please sign in to view available models") {
 			l.State, l.Login = SignedOut, "signed out"
 			return l
 		}

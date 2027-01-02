@@ -71,6 +71,14 @@ railcat run status --run g1
 
 Claude Code가 2.1.354보다 오래됐고 Opus 5.6이나 Sonnet 5.6이 목록에 없으면 빠진 모델과 `claude update` 명령을 안내합니다. 업데이트는 사용자가 직접 실행합니다. [Claude Code 모델 설정](https://code.claude.com/docs/en/model-config)
 
+### 남은 사용량 확인
+
+`railcat quota`로 CLI별 사용률과 초기화 시각을 확인하세요. 하나만 보려면 `railcat quota --cli codex`처럼 지정하세요. Claude Code 2.1.273 이상은 `/usage` 보고서, Codex는 `app-server`, Antigravity는 `agy usage`에서 읽습니다. Gemini CLI는 사용량 조회를 지원하지 않습니다.
+
+`.railcat/config.yaml`에 `models: {max_usage: 80}`처럼 1~100 사이의 정수로 한도를 정하세요. 여러 설정에 값이 있으면 가장 낮은 값을 씁니다. `railcat run claim`에는 작업에 쓸 CLI를 `--cli codex`처럼 지정하세요. 사용률이 한도에 도달하면 새 작업과 `review cross`를 시작하지 않습니다. 이미 시작한 작업은 끝내고 결과를 저장할 수 있습니다. 다른 CLI로 자동 전환하지 않습니다.
+
+사용량을 확인할 수 없으면 실행에 `budget.calls`나 `budget.seconds` 한도가 있을 때만 새 작업을 시작합니다. `review cross`는 `--timeout`으로 시간을 제한합니다. 사용량 확인을 끄려면 모든 설정에서 `models.max_usage`를 삭제하세요.
+
 ### 예약으로 이어 가기
 
 끊긴 실행을 예약으로 이어 가려면 두 가지를 직접 정합니다. `.railcat/config.yaml`에 `automation: {enabled: true}`를 적고, 이어 갈 실행과 명령을 등록합니다. 둘 중 하나라도 없으면 아무것도 시작하지 않습니다.

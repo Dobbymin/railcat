@@ -93,7 +93,7 @@ func run(args []string, in io.Reader, out io.Writer) int {
 	case command != nil:
 	case len(args) > 0 && args[0] == "review":
 		return reviews(args, settings, machine, in, out)
-	case len(args) > 0 && (args[0] == "run" || args[0] == "model"):
+	case len(args) > 0 && (args[0] == "run" || args[0] == "model" || args[0] == "models"):
 		return execute(args, settings, machine, in, out)
 	case slices.Equal(args, []string{"failures"}):
 		store, err := state.Open(settings.Root)

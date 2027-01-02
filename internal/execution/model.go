@@ -10,7 +10,7 @@ import (
 var tiers = []string{"light", "standard", "deep"}
 
 // A role picks a starting tier. It never grants a permission.
-var roleTiers = map[string]int{"researcher": 0, "worker": 1, "reviewer": 2, "verifier": 1, "architect": 2, "steward": 0}
+var roleTiers = map[string]int{"researcher": 0, "worker": 1, "reviewer": 2, "debater": 2, "verifier": 1, "architect": 2, "steward": 0}
 
 var difficulties = map[string]int{"low": -1, "medium": 0, "high": 1}
 

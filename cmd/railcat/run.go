@@ -50,7 +50,8 @@ var commands = map[string]string{
 	"run finish":    "run task owner version status|result used",
 	"run intend":    "run task owner version op action target|risk request-id",
 	"run resolve":   "run task owner version op state|external-id",
-	"model":         "role|difficulty model provider available",
+	"model":         "role|difficulty model provider available cli",
+	"models":        "|cli",
 }
 
 func execute(args []string, settings config.Settings, machine bool, in io.Reader, out io.Writer) int {
@@ -102,7 +103,7 @@ func execute(args []string, settings config.Settings, machine bool, in io.Reader
 		return ""
 	}
 	// A scheduled command works on its own run, and what the user decides stays with the user.
-	if own := os.Getenv(execution.UnattendedEnv); own != "" && name != "model" && name != "run next" && name != "run status" &&
+	if own := os.Getenv(execution.UnattendedEnv); own != "" && name != "model" && name != "models" && name != "run next" && name != "run status" &&
 		(value("run") != own || name == "run resume" || name == "run cancel") {
 		return print(execution.Response{Status: "BLOCKED", Code: "UNATTENDED"}, machine, out)
 	}
@@ -111,9 +112,18 @@ func execute(args []string, settings config.Settings, machine bool, in io.Reader
 		model.Available = strings.Split(value("available"), ",")
 	}
 
+	if set["cli"] && value("cli") == "" {
+		return fail("INVALID_COMMAND")
+	}
+	if name == "models" {
+		return models(settings, value("cli"), machine, out)
+	}
 	if name == "model" {
 		if model.Difficulty == "" {
 			model.Difficulty = "medium"
+		}
+		if set["cli"] {
+			return print(selectCLI(settings, model, value("cli")), machine, out)
 		}
 		rec, code := execution.SelectModel(settings, model, false)
 		r := execution.Response{Status: "OK", Code: "OK", Model: &rec}

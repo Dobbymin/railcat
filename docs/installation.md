@@ -56,7 +56,7 @@ codex plugin add railcat@railcat
 
 ### 3. Hermes Agent 및 범용 스킬 설치 (`install.sh` / `scripts/install.mjs`)
 
-`skills/` 아래 7개 스킬(`railcat`, `railcat-docs`, `railcat-github`, `railcat-scaffold`, `railcat-migrate`, `railcat-deploy`, `railcat-observability`)은 템플릿을 내부에 포함해 단독 설치에서도 바로 동작합니다. 저장소를 clone한 폴더에서 실행합니다.
+`skills/` 아래 8개 스킬(`railcat`, `railcat-accounts`, `railcat-docs`, `railcat-github`, `railcat-scaffold`, `railcat-migrate`, `railcat-deploy`, `railcat-observability`)은 템플릿을 내부에 포함해 단독 설치에서도 바로 동작합니다. 저장소를 clone한 폴더에서 실행합니다.
 
 ```bash
 # Hermes Agent (~/.hermes/skills 로 복사 설치)
@@ -70,7 +70,7 @@ codex plugin add railcat@railcat
 ./uninstall.sh --target hermes
 ```
 
-> `context7` MCP는 `.mcp.json`을 읽는 런타임(Claude Code, Cursor 등)에서 자동 로드됩니다. Codex/Hermes 등 별도 MCP 설정을 쓰는 런타임은 `https://mcp.context7.com/mcp`를 에이전트 설정에 직접 추가하세요.
+> `context7` MCP는 Claude Code와 Codex(0.180.0에서 확인), `.mcp.json`을 읽는 런타임에서 플러그인이 제공합니다. 이를 읽지 않는 런타임에서는 `https://mcp.context7.com/mcp`를 에이전트 설정에 직접 추가하세요.
 
 이슈와 PR 단계에는 `gh auth login`이 필요합니다. 나머지 준비물은 [Requirements](#requirements)에 있습니다. 설치 후 바로 시작합니다. 슬래시 커맨드가 없는 환경에서는 "railcat 시작해줘"라고 말하면 됩니다.
 

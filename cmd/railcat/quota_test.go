@@ -48,7 +48,8 @@ read -r first && read -r second && read -r third || exit 1
 [ "$second" = '{"method":"initialized"}' ] || exit 1
 [ "$third" = '{"id":2,"method":"account/rateLimits/read","params":{"excludeResetCreditDetails":true}}' ] || exit 1
 echo '{"id":1,"result":{"accountId":"account-private"}}'
-( read -r line || : > "$FAKE/eof" ) <&0 &
+exec 3<&0 # dash gives a background job /dev/null as its stdin
+( read -r line <&3 || : > "$FAKE/eof" ) &
 /bin/sleep 0.05
 [ ! -f "$FAKE/eof" ] || exit 1
 printf '%s' '{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":'

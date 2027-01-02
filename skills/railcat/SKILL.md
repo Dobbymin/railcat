@@ -124,6 +124,7 @@ Rules:
 | Open/merge PR (`/railcat:pr`) | `railcat-github` | Sections 0, 4 |
 | Scaffold FE / BE / monorepo (`/railcat:scaffold`) | `railcat-scaffold` | Sections 1–10 |
 | Move an existing server, database or infrastructure to another technology (`/railcat:migrate`) | `railcat-migrate` | Guide table, then sections A–E. Node/TS server → Rust axum: `references/axum.md` sections 1–8 |
+| Set up or connect an account (GitHub, Vercel, Supabase), an MCP server or environment variables ("깃허브 가입 도와줘", "MCP 설정해줘") | `railcat-accounts` | Sections 0–3 |
 | Deploy setup / run / status (`/railcat:deploy`) | `railcat-deploy` | Sections 0–7 |
 | Production incident after a deploy that passed ("운영에서 오류 나", "장애 원인 찾아줘"), production logs and errors (`/railcat:deploy logs`) | `railcat-observability` | Sections 0–4 |
 

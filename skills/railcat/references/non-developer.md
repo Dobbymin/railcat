@@ -6,7 +6,7 @@ This file wins over another railcat skill's question, order or approval step whe
 ## A. Only four kinds of questions
 
 1. **기획 확인**: the idea, the design, the plan and later changes to it.
-2. **가입과 로그인**: accounts, sign-in and one installation question for all missing programs. Name each, why it is needed and its size when known. Include `gh`, bun/Node and the test browser as needed, Docker only if the chosen stack needs it. The user runs login commands. Never ask for passwords, codes, tokens or keys.
+2. **가입과 로그인**: accounts, sign-in and one installation question for all missing programs. Name each, why it is needed, its size when known, and the exact command with what it changes. Include `gh`, bun/Node and the test browser as needed, Docker only if the chosen stack needs it. The user runs login commands. Never ask for passwords, codes, tokens or keys.
 3. **공개 배포**: publishing, including what to do with local data (I).
 4. **되돌릴 수 없는 작업**: ask separately before a cost, a paid service, deleting data or another irreversible action. Explain the consequence.
 
@@ -24,7 +24,7 @@ Leave out Q1 and English terms. Never ask about technology, how people sign in, 
 
 ## C. Technical choices
 
-Respect technology the user names. For everything else use the recommended value: the first default or what `railcat-scaffold` recommends for this idea. In the plan confirmation explain the choice and its reason in one plain sentence.
+Respect technology the user names. For everything else use the recommended value: `railcat-scaffold` `references/stack-choice.md` chooses it from the draft plan, before the confirmation. In the plan confirmation explain the choice and its reason in one plain sentence.
 
 ## D. What to do instead of asking
 
@@ -39,7 +39,8 @@ Use the consent in E only within its scope. Keep the existing checks, including 
 | docs, drafts and competing originals | Resume the existing draft in place, only `pending` items when present. Review it before proposing revisions. If the original is unclear, explain and stop. |
 | docs, accepting risk | Never assume acceptance. Keep the threat as one to prevent. |
 | docs, other documents and ADRs | Use the request and existing conventions for reader, path and structure. Keep required approvals as kind 1. |
-| github 0.5, installation and login | Include `gh` in kind 2. Keep the login stop until the user signs in. |
+| github 0.5, installation and login | Include `gh` in kind 2. Guide sign-up and sign-in with `railcat-accounts`, one step per message. Keep the login stop until the user signs in. |
+| accounts, MCP servers and keys | Kind 2, only when the work needs it now. Follow `railcat-accounts`. |
 | github 0.5, git and remote | After consent, run `git init` if needed. Use existing `origin`. With none, create a private repo named from the service. Never replace an existing remote. |
 | github 0.5, first commit | Under the consent, make the first commit and push only within the bootstrap limits in F. |
 | github 1, templates and labels | Set up templates, CI and missing labels under the consent. Keep GitHub's default labels without asking. |

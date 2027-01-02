@@ -193,7 +193,7 @@ esac
     }));
 
   it("points every design reference to docs/DESIGN.md", () => {
-    const files = execFileSync("git", ["ls-files", "skills", "commands", "README.md"], { cwd: REPO_ROOT, encoding: "utf8" })
+    const files = execFileSync("git", ["ls-files", "skills", "commands", "README.md", "docs"], { cwd: REPO_ROOT, encoding: "utf8" })
       .trim()
       .split("\n")
       // verify.md explains how to move a DESIGN.md from the repo root

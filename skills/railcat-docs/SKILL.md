@@ -13,6 +13,10 @@ Before writing or editing any document, read `references/coauthoring.md` and fol
 
 All questions to the user, and all documents of Stages A–C and ADRs, MUST be written in Korean. A new Stage D document uses the language the user asked for, else the language of the repo's documents, else Korean. Keep code, paths, symbols, and `MUST` / `MUST NOT` / `SHOULD` keywords as-is.
 
+## 0. Audience mode
+
+Before the level, the docs path or any question of Stages A–C, run `node <railcat skill dir>/scripts/audience.mjs get` and follow the "Audience mode" section of `<railcat skill dir>/SKILL.md` (`<railcat skill dir>` is `../railcat` next to this skill). Decide first whether the project is new. `.railcat/config.yaml`, a planning document or application code exists → existing project: no question and no notice, also when it prints `unset` (then act as `developer`); go on with section 1-1. New project → this is the first thing the user sees: the question alone when it prints `unset` (wait for the answer), else the one-line notice. Skip when already done in this project start. Stage D skips this section.
+
 ## 1. Resolve the docs path
 
 Stage D and a directly requested ADR never create the config: without `docs.path`, skip this section for them.

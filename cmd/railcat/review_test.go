@@ -197,6 +197,25 @@ func TestMergeGate(t *testing.T) {
 	b.cross("ROUNDS_EXHAUSTED")
 }
 
+func TestAudienceDoesNotChangeTheGate(t *testing.T) {
+	t.Parallel()
+	b := newReviewBox(t, autopilot+"models: {providers: [openai]}\n")
+	global := filepath.Join(b.home, ".railcat", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(global), 0700); err != nil {
+		t.Fatal(err)
+	}
+	b.check()
+	for _, audience := range []string{"", "audience: developer\n", "audience: non-developer\n", "audience: garbage\n"} {
+		if err := os.WriteFile(global, []byte("schema_version: 2\n"+audience), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if r := b.gate([]string{"NO_INDEPENDENT_REVIEW", "NO_CROSS_VENDOR_REVIEW"}); r.Risk != "high" {
+			t.Fatal(audience, r.Risk)
+		}
+		b.gate([]string{"NO_INDEPENDENT_REVIEW", "NO_CROSS_VENDOR_REVIEW", "DIRECT_APPROVAL_REQUIRED"}, "--risk", "critical")
+	}
+}
+
 func TestFindingsCloseOnlyThroughReview(t *testing.T) {
 	t.Parallel()
 	b := newReviewBox(t, autopilot+"models: {providers: [openai, anthropic]}\n")

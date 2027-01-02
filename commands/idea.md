@@ -3,7 +3,7 @@ description: 아이디어를 인터뷰로 구체화해 idea.md를 작성한다 (
 argument-hint: "[quick|standard|deep] [아이디어 한 줄]"
 ---
 
-Use the `railcat-docs` skill: settle the planning level (section 1-1), then Stage A (idea). At the quick level write `prd.md` instead of `idea.md`.
+Use the `railcat-docs` skill: audience mode first (section 0), then the planning level (section 1-1), then Stage A (idea). At the quick level write `prd.md` instead of `idea.md`.
 
 Initial idea from the user: $ARGUMENTS
 

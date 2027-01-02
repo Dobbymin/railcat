@@ -1,6 +1,6 @@
 ---
 name: railcat
-description: End-to-end railcat orchestrator connecting a raw product idea to PRD, MVP, GitHub issues, project scaffolding, parallel/sequential issue implementation, PRs, and deployment. Use when the user invokes /railcat:init, asks to start a project with railcat ("railcat 시작해줘", "아이디어부터 배포까지"), or wants to route any railcat stage on Claude Code, Antigravity, Codex, Hermes Agent, Cursor, or Gemini CLI. Also use it to route a code task to a railcat playbook, when the user asks to investigate how or why something works, add a feature, fix a bug, refactor, optimize, test, verify, review, interrogate or look back on repeated failures ("회고해줘", "리뷰해줘", "반례 찾아줘", "조사해줘", "원인 알려줘", "기능 추가해줘", "버그 고쳐줘", "리팩토링해줘", "성능 개선해줘", "테스트 작성해줘", "검증해줘").
+description: End-to-end railcat orchestrator connecting a raw product idea to PRD, MVP, GitHub issues, project scaffolding, parallel/sequential issue implementation, PRs, and deployment. Use when the user invokes /railcat:init, asks to start a project with railcat ("railcat 시작해줘", "아이디어부터 배포까지"), or asks "개발자 모드로 바꿔줘" or "비개발자 모드로 바꿔줘", or wants to route any railcat stage on Claude Code, Antigravity, Codex, Hermes Agent, Cursor, or Gemini CLI. Also use it to route a code task to a railcat playbook, when the user asks to investigate how or why something works, add a feature, fix a bug, refactor, optimize, test, verify, review, interrogate or look back on repeated failures ("회고해줘", "리뷰해줘", "반례 찾아줘", "조사해줘", "원인 알려줘", "기능 추가해줘", "버그 고쳐줘", "리팩토링해줘", "성능 개선해줘", "테스트 작성해줘", "검증해줘").
 ---
 
 # railcat
@@ -11,9 +11,23 @@ Orchestrates the full railcat pipeline across AI agent runtimes, and routes code
 
 Questions, summaries, and reports MUST be in Korean. Code, file paths, branch names, and commands stay as-is.
 
+## Audience mode
+
+At the start of each new project (init, idea, prd, mvp or scaffold), before anything writes `.railcat/config.yaml`, MUST run `node <railcat skill dir>/scripts/audience.mjs get` once per project start. A new project has no `.railcat/config.yaml`, no planning document (`idea.md`, `prd.md`, `mvp.md`), and no application code; everything else is an existing project.
+
+- When `RAILCAT_AUTOMATION` is set or nobody can answer, use `developer` for this run and MUST NOT save.
+- New project and `unset`: ask once: "개발 경험이 있으신가요? (있음: 개발자 모드 / 없음: 비개발자 모드)". Run `set developer` or `set non-developer` with the same script, then show the corresponding notice below.
+- New project with a saved value: do not ask; show its notice once. Developer: "현재 개발자 모드입니다. 바꾸려면 \"비개발자 모드로 바꿔줘\"라고 말씀하세요." Non-developer: "현재 비개발자 모드입니다. 바꾸려면 \"개발자 모드로 바꿔줘\"라고 말씀하세요."
+- Existing project and `unset`: MUST NOT ask, save or show a notice; use `developer`. Existing project with a value: use it without a notice.
+- At any time, in any project, when asked "개발자 모드로 바꿔줘" or "비개발자 모드로 바꿔줘", run the corresponding `set` and confirm in one Korean line.
+- On exit 2 or a refused write, explain why it was not saved and use the answer for this session only. MUST NOT write it to the project's `.railcat/config.yaml` or edit the global file by hand.
+- The mode changes explanations and defaults only. It is not `execution.mode`; MUST NOT lower risk, review, verification, CI, or approval of merge, deploy, cost or data deletion.
+
 ## Routing
 
-Decide in this order:
+Mode change request: follow Audience mode above; do not route to a playbook.
+
+Decide the rest in this order:
 
 1. **Explicit command** (`/railcat:<id>`) wins: it fixes the playbook for its part of the request. Further steps the text explicitly asks for follow the combination rule below. `/railcat:investigate` stays read only: when its text also asks for a change, report first and ask before changing anything. When the command already loaded the playbook body, do not route again or open the copy.
 2. **Pipeline request** (the action asked for is in Stage routing below): follow that table. `#N` goes there only when the user asks to work on or implement the issue. A question about an issue or PR goes to `investigate`, a request to review one to `review`.
@@ -77,6 +91,8 @@ When `RAILCAT_AUTOMATION` is set, you are that command and nobody can answer:
 ## Full pipeline (`init` flow)
 
 Run these stages in order when starting from scratch or running `/railcat:init`:
+
+Before step 1, follow [Audience mode](#audience-mode); skip when already done in this project start.
 
 1. **Git/GitHub bootstrap** — `railcat-github` skill section 0.5 (`gh` install, remote setup, first commit). MUST run before any stage.
 2. **Docs path** — `railcat-docs` skill section 1.

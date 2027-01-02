@@ -206,7 +206,7 @@ func answer(vendor, dir string, stdout []byte) (Input, error) {
 
 // Cross runs another vendor's CLI on the current change and records its answer.
 // It sends code out only to a provider the configuration names.
-func (e *Engine) Cross(t Target, author, provider, model string, timeout time.Duration) Response {
+func (e *Engine) Cross(t Target, author, provider, model string, timeout time.Duration) (response Response) {
 	switch {
 	case !slices.Contains(vendors, author) || !slices.Contains(vendors, provider):
 		return refuse("UNKNOWN_VENDOR")
@@ -299,6 +299,18 @@ func (e *Engine) Cross(t Target, author, provider, model string, timeout time.Du
 	args, stdin, err := command(provider, name, dir, prompt)
 	if err != nil {
 		return failure(err)
+	}
+	if e.Settings.MaxUsage > 0 {
+		q := catalog.Usage(s.top, args[0], min(timeout, 30*time.Second))
+		check := q.Check(e.Settings, rec.Model, "only --timeout limits the review time")
+		if check.Code != "" {
+			return Response{Status: Blocked, Code: check.Code, Detail: check.Detail, NextAction: check.NextAction}
+		}
+		if check.Detail != "" {
+			defer func() {
+				response.Detail = strings.TrimSpace(check.Detail + " " + response.Detail)
+			}()
+		}
 	}
 	binary, code := catalog.LookCLI(s.top, args[0])
 	if code != "" {

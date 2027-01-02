@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -304,6 +305,7 @@ type Claim struct {
 	PID              int // worker process the supervisor watches
 	TTL              time.Duration
 	Model            ModelRequest // empty role and difficulty come from the task
+	CheckUsage       func(model string, limited bool) Response
 }
 
 func lease(run, task, owner string, version int64) state.Lease {
@@ -359,6 +361,7 @@ func (e *Engine) Claim(c Claim) Response {
 	version := Fingerprint(dir)
 	var got state.Lease
 	var model *Recommendation
+	var check Response
 	var held *state.Action
 	err = e.Store.Update(func(tx *state.Tx) error {
 		resource := state.TaskResource(c.Run, c.Task)
@@ -409,8 +412,21 @@ func (e *Engine) Claim(c Claim) Response {
 		}
 		rec, code := SelectModel(e.Settings, c.Model, low(all))
 		model = &rec
+		if e.Settings.MaxUsage > 0 && c.CheckUsage == nil && (code == "" || code == "PROVIDER_REQUIRED") {
+			check = Response{Code: "CLI_REQUIRED", NextAction: "pass --cli for the CLI that will do the work"}
+			return refusal(check.Code)
+		}
 		if code != "" {
 			return refusal(code)
+		}
+		if c.CheckUsage != nil {
+			limited := slices.ContainsFunc(all, func(b Budget) bool {
+				return b.Scope == "run" && (b.Dimension == "calls" || b.Dimension == "seconds")
+			})
+			check = c.CheckUsage(rec.Model, limited)
+			if check.Code != "" {
+				return refusal(check.Code)
+			}
 		}
 		if got, err = tx.Acquire(resource, c.Owner, c.TTL); err != nil {
 			return err
@@ -444,7 +460,11 @@ func (e *Engine) Claim(c Claim) Response {
 	}
 	r := e.respond(c.Run, err)
 	r.Model = model
+	if check.Code != "" {
+		r.Detail, r.NextAction = check.Detail, check.NextAction
+	}
 	if err == nil {
+		r.Detail = check.Detail
 		r.Lease = &Lease{c.Task, got.Owner, got.Version}
 		if held != nil {
 			r.Status, r.Code, r.Action = "BLOCKED", "UNKNOWN_RESULT", held

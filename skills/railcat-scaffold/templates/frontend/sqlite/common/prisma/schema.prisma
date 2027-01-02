@@ -1,0 +1,16 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../server/db/generated"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Memo {
+  id        String   @id @default(uuid())
+  content   String
+  createdAt DateTime @default(now())
+}

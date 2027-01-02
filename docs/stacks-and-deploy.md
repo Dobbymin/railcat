@@ -14,6 +14,12 @@
 
 표에 없는 스택은 공식 생성 도구로 만들고 공통 규칙만 더합니다. 어떤 스택이든 빌드하고 실제로 실행한 결과를 PR에 남기며, 실행하지 못하면 `미실행`으로 적고 완료로 보지 않습니다. 레포에 있던 `AGENTS.md`, `CLAUDE.md`, `README.md`, `.gitignore`는 덮어쓰지 않습니다. 이 기능을 끄려면 `.railcat/config.yaml`에 `packs: { scaffold: false }`를 적습니다.
 
+## 스택 추천과 로컬 저장
+
+승인된 아이디어나 PRD에서 공개 화면, 서버에 보관할 데이터, 로그인 필요 여부를 확인해 스택을 추천합니다. 공개 화면이 중요하면 Next.js, 아니면 Vite를 추천합니다. 서버에 보관할 데이터나 로그인이 필요한 프론트엔드 단독 앱은 SQLite를 선택할 수 있습니다.
+
+SQLite 데이터는 이 컴퓨터에 저장됩니다. SQLite 앱의 배포는 아직 지원하지 않습니다. 배포하려면 호스팅된 PostgreSQL로 옮겨야 합니다. 별도 NestJS 또는 axum 서버는 기존 PostgreSQL을 사용합니다.
+
 ## 디자인
 
 `frontend.design: doc`의 기본값은 [getdesign.kr의 토스](https://www.getdesign.kr/services/toss/llms.txt)입니다. 프로젝트의 목적과 대상, 분위기에 맞는 항목도 2~3개 골라 추천 이유를 한 줄씩 설명합니다. 답이 없으면 토스를 씁니다.

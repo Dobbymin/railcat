@@ -24,6 +24,8 @@ desktop: null                                           # 데스크톱 앱이면
 github: { autoMerge: true, requiredChecks: [lint, typecheck, test], parallel: 4 }
 ```
 
+프론트엔드 단독 앱에서 데이터를 로컬에 저장하려면 `frontend.db: sqlite-prisma`를 설정합니다. 서버에 저장할 데이터가 없으면 `frontend.db`를 생략합니다. 모노레포와 별도 백엔드에는 적용하지 않습니다. SQLite 앱의 배포는 아직 지원하지 않습니다.
+
 선택 설정인 `execution.mode`, `budget`, `models`, `automation`은 [실행 엔진](engine.md#실행-엔진-선택)과 [기획 수준](workflow.md#commands)에서 설명합니다. `packs`와 `observability`는 [Supported Stacks](stacks-and-deploy.md#supported-stacks)와 [운영 장애](stacks-and-deploy.md#운영-장애)를 확인하세요.
 
 - 외부 위키: `docs.path`에 저장소 밖 경로(`~/vault/my-app`처럼 절대 경로나 `~/`)를 적으면 기획 문서는 그 위치에만 둡니다. 바뀐 문서와 그 문서를 가리키는 링크, 색인 줄만 고칩니다. 위키에 색인 생성기가 있으면 그것을 씁니다. 전체 점검은 "위키 전체 점검해줘"라고 할 때만 하며 결과만 보고합니다.

@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
-# Usage: scaffold-frontend.sh <vite|next> <four-layer|fsd> <target-dir>
+# Usage: scaffold-frontend.sh <vite|next> <four-layer|fsd> <target-dir> [sqlite]
 # RAILCAT_MONOREPO=1: app only (no lockfile, lefthook, .nvmrc); the monorepo root owns those.
 # Tier 1 frontend: official CLI (shadcn init → Vite/Next + Tailwind v4 + shadcn/ui) + railcat overlay.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
-stack=$1 structure=$2 target=$3
+stack=$1 structure=$2 target=$3 db=${4:-}
 mono=${RAILCAT_MONOREPO:-}
+case $db in ""|sqlite) ;; *) echo "database must be empty or sqlite" >&2; exit 1;; esac
+if [ -n "$db" ] && [ -n "$mono" ]; then
+  echo "sqlite cannot be used with RAILCAT_MONOREPO" >&2
+  exit 1
+fi
 case $stack in vite|next) ;; *) echo "stack must be vite|next" >&2; exit 1;; esac
 case $structure in four-layer|fsd) ;; *) echo "structure must be four-layer|fsd" >&2; exit 1;; esac
 
 T="$(cd "$(dirname "$0")/../templates/frontend" && pwd)"
 mkdir -p "$target"; target="$(cd "$target" && pwd)"
 require_empty_target "$target"
-require_own_files "$target" $(ls "$T/agents/docs/conventions")
+conventions=("$T/agents/docs/conventions/"*.md)
+[ -n "$db" ] && conventions+=("$T/sqlite/agents/docs/conventions/database.md")
+require_own_files "$target" "${conventions[@]##*/}"
 
 # 1. official CLI into a temp dir, then copy without its .git / node_modules
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -52,7 +59,12 @@ sed -i.bak 's#"src/index.css"#"'"$( [ "$stack" = vite ] && echo src/index.css ||
 cat "$T/agents/AGENTS.railcat.md" >> AGENTS.md
 [ -f CLAUDE.md ] || echo "@AGENTS.md" > CLAUDE.md
 mkdir -p docs/conventions
-for f in "$T/agents/docs/conventions/"*.md; do sed "s/YYYY-MM-DD/$(date +%F)/" "$f" > "docs/conventions/$(basename "$f")"; done
+if [ -n "$db" ]; then
+  cp -R "$T/sqlite/common/." .
+  cp -R "$T/sqlite/$stack/." .
+  cat "$T/sqlite/agents/AGENTS.sqlite.md" >> AGENTS.md
+fi
+for f in "${conventions[@]}"; do sed "s/YYYY-MM-DD/$(date +%F)/" "$f" > "docs/conventions/$(basename "$f")"; done
 
 # 4. dependencies and scripts
 # bun runs dependency install scripts only for this list (it replaces bun's built-in one)
@@ -75,7 +87,36 @@ if [ "$stack" = vite ]; then npm pkg set scripts.typecheck="tsc -b"; else npm pk
 [ -z "$mono" ] && write_nvmrc
 printf '\n# railcat\n.env.local\nplaywright-report/\ntest-results/\n' >> .gitignore
 
+if [ -n "$db" ]; then
+  npm pkg set trustedDependencies='["esbuild","sharp","unrs-resolver","lefthook","better-sqlite3","prisma","@prisma/engines"]' --json
+  bun add prisma@7 @prisma/client@7 @prisma/adapter-better-sqlite3@7 zod
+  dev=$(node -p 'require("./package.json").scripts.dev')
+  if [ "$stack" = vite ]; then
+    bun add --exact nitro@3.0.26123000
+    start="node .output/server/index.mjs"
+    node -e '
+      const fs = require("node:fs"), file = "tsconfig.node.json"
+      const input = fs.readFileSync(file, "utf8")
+      const output = input.replace(/("include"\s*:\s*\[)/, `$1"server", "prisma.config.ts", `)
+      if (input === output) throw new Error("Missing tsconfig.node.json include")
+      fs.writeFileSync(file, output)'
+  else
+    start="next start"
+    node -e '
+      const fs = require("node:fs"), file = "tsconfig.json"
+      const config = JSON.parse(fs.readFileSync(file))
+      config.compilerOptions.allowImportingTsExtensions = true
+      fs.writeFileSync(file, JSON.stringify(config, null, 2) + "\n")'
+  fi
+  npm pkg set scripts.postinstall="prisma generate" scripts.db:migrate="prisma migrate dev" \
+    scripts.lint="oxlint && node scripts/check-db.mjs" \
+    scripts.dev="prisma migrate deploy && $dev" scripts.start="prisma migrate deploy && $start"
+  printf '.output/\nserver/db/generated/\ndata/*\n!data/.gitkeep\n' >> .gitignore
+  printf '\n.output/\nserver/db/generated/\ndata/\n' >> .prettierignore
+fi
+
 [ -z "$mono" ] && bun install
+[ -n "$db" ] && bunx --no-install prisma generate
 format_generated
 [ -z "$mono" ] && install_git_hook
 echo "scaffold-frontend: $stack $structure done in $target"

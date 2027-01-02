@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -15,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Dobbymin/railcat/internal/catalog"
 	"github.com/Dobbymin/railcat/internal/execution"
 	"github.com/Dobbymin/railcat/internal/state"
 	"github.com/Dobbymin/railcat/internal/verification"
@@ -49,8 +49,6 @@ var privateKey = regexp.MustCompile(`(?m)^[+ -]?\s*-----BEGIN [A-Z ]*PRIVATE KEY
 	`-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----` + keyGap + `(?:[A-Za-z-]+: [^\n\\"']*` + keyGap + `)*[A-Za-z0-9+/]{32}`)
 
 const keyGap = `(?:\s|\\+[rn]|\\+"|["'+,.` + "`" + `-])*`
-
-var modelName = regexp.MustCompile(`^[A-Za-z0-9][\w.:-]*$`)
 
 // Files that usually hold secrets. Their content is never sent.
 func secretFile(p string) bool {
@@ -206,19 +204,6 @@ func answer(vendor, dir string, stdout []byte) (Input, error) {
 	return in, nil
 }
 
-// capped keeps the first bytes of an output and remembers that there was more.
-type capped struct {
-	b    bytes.Buffer
-	over bool
-}
-
-func (c *capped) Write(p []byte) (int, error) {
-	n := min(len(p), maxOutput-c.b.Len())
-	c.b.Write(p[:n])
-	c.over = c.over || n < len(p)
-	return len(p), nil
-}
-
 // Cross runs another vendor's CLI on the current change and records its answer.
 // It sends code out only to a provider the configuration names.
 func (e *Engine) Cross(t Target, author, provider, model string, timeout time.Duration) Response {
@@ -247,7 +232,7 @@ func (e *Engine) Cross(t Target, author, provider, model string, timeout time.Du
 		return r
 	}
 	_, name, _ := strings.Cut(rec.Model, "/")
-	if name != "" && !modelName.MatchString(name) {
+	if name != "" && !catalog.ModelName.MatchString(name) {
 		return refuse("MODEL_UNSUPPORTED")
 	}
 	// agy also serves other vendors' models, and its default may be one.
@@ -315,27 +300,22 @@ func (e *Engine) Cross(t Target, author, provider, model string, timeout time.Du
 	if err != nil {
 		return failure(err)
 	}
-	binary, err := exec.LookPath(args[0])
-	if err != nil {
-		return blocked("CLI_MISSING", args[0], Input{})
-	}
-	// A program the change itself brought cannot review it.
-	real, err := filepath.EvalSymlinks(binary)
-	if err != nil || !filepath.IsAbs(real) || strings.HasPrefix(real, s.top+string(filepath.Separator)) {
-		return blocked("CLI_UNTRUSTED", binary, Input{})
+	binary, code := catalog.LookCLI(s.top, args[0])
+	if code != "" {
+		return blocked(code, binary, Input{})
 	}
 	args[0] = binary
 
-	var stdout, stderr capped
+	stdout, stderr := catalog.Capped{Limit: maxOutput}, catalog.Capped{Limit: maxOutput}
 	result, reason := verification.Execute(dir, args, bytes.NewReader(stdin), &stdout, &stderr, timeout)
-	logFile, logErr := e.writeLog(stdout.b.String() + "\n--- stderr ---\n" + stderr.b.String())
+	logFile, logErr := e.writeLog(stdout.Buffer.String() + "\n--- stderr ---\n" + stderr.Buffer.String())
 	if logErr == nil {
 		row.Log = logFile
 	}
 	var found Input
 	err = refusal("OUTPUT_INVALID")
-	if !stdout.over {
-		found, err = answer(provider, dir, stdout.b.Bytes())
+	if !stdout.Over {
+		found, err = answer(provider, dir, stdout.Buffer.Bytes())
 	}
 	switch {
 	case reason == "timed out":

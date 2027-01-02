@@ -19,7 +19,7 @@ var modes = []string{"guided", "auto", "autopilot"}
 var workflows = []string{"none", "local", "pr", "github"}
 
 // Roles are the agent roles a model can be set for.
-var Roles = []string{"researcher", "worker", "reviewer", "verifier", "architect", "steward"}
+var Roles = []string{"researcher", "worker", "reviewer", "debater", "verifier", "architect", "steward"}
 
 type Settings struct {
 	Root           string          `json:"-"`

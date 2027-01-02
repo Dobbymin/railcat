@@ -48,6 +48,7 @@ When the user asks to pursue a goal over several tasks, resume or hand over a ru
 - The installed binary is `~/.railcat/engine/railcat`; it may not be on `PATH`, so `railcat` below means that path. `railcat help <command>` prints the exact arguments: read it before the first call, never guess them.
 - `railcat run start --json` reads a plan on stdin: `goal`, `criteria`, `long`, `limits`, `tasks` (`id`, `playbook`, `depends_on`, `worktree`, `role`, `difficulty`). `limits` names exactly the dimensions under `budget:` in `.railcat/config.yaml`.
 - `railcat run next|claim|heartbeat|finish|release --run <id>`: claim before you work (pass `--provider <yours>` and `--available <provider/model,...>` so an unusable model setting is reported), finish with the observed use. The `model` in the claim is a recommendation to apply; report a refused model setting, never swap it.
+- Before starting another agent CLI, run `railcat model --role <role> --cli <cli>` and show the user the model and reason.
 - Before an external action run `railcat run intend`; act only when it returns `OK`, and record the outcome with `railcat run resolve --state DONE` (or `NOT_EXECUTED`) before `finish`. `UNKNOWN_RESULT` means check what really happened, never run it again blindly, then `railcat run resolve`:
   - it happened: `--state DONE`, then `finish` if the task is complete. If work remains, the next owner reads `actions` and does not repeat it.
   - confirmed not executed: `--state NOT_EXECUTED`, `release`, claim again.

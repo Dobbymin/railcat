@@ -31,14 +31,16 @@ test("portable queries, comments, server imports and ordinary methods", (t) => {
       list.includes("x")
       label.startsWith("a")
       label.endsWith("b")
+      const isUnsafe = ok ? contains : other
       db.item.findMany({
-        where: { nameNormalized: { contains: "a", startsWith: "a", endsWith: "a" } },
+        where: { nameNormalized: { contains: "a", startsWith: "a", endsWith: "a", not: { contains: "b" } } },
         orderBy: [{ nameNormalized: "asc" }, { id: "desc" }]
       })`,
     "app/page.tsx": 'import { db } from "../server/db/index.ts"',
     "server/db/generated/client.ts": "db.$executeRaw",
     "server/test/fixture.ts": "Prisma.raw",
     "src/text.tsx": "const a = <p>don't</p>\nconst b = <p>it's mode</p>",
+    "src/filter.ts": 'type Filter = { contains: string }; const sort = { orderBy: { name: "asc" } }; const isUnsafe = 1',
     "src/example.test.ts": 'import "../../server/db"',
     "app/client.tsx": '"use client"; import "./server/db"',
   });
@@ -55,6 +57,8 @@ for (const [file, code] of [
   ["src/nested/ui.ts", 'import("../../server/db")'],
   ["src/ui.ts", 'export * from "../server/db"'],
   ["src/ui.ts", 'import type { Memo } from "../server/memos"'],
+  ["src/ui.ts", 'import { db } from "@/../server/db"'],
+  [server, 'name: { not: { contains: "x" } }'],
   ["app/client.tsx", "'use client'; import '../server/db'"],
 ]) {
   test("rejects " + code, (t) => {

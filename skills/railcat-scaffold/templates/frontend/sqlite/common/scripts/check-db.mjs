@@ -43,21 +43,24 @@ function check(file) {
     const key = token.replace(/^["']|["']$/g, "")
     const fail = (rule, fix) => report(file, source, match.index, rule, fix)
 
-    if (client && /^["'`]\./.test(token) && (prev === "from" || prev === "import" || (prev === "(" && tokens[i - 2]?.[0] === "import"))) {
-      const target = path.resolve(path.dirname(file), token.slice(1, -1))
+    if (client && /^["'`](\.|@\/)/.test(token) && (prev === "from" || prev === "import" || (prev === "(" && tokens[i - 2]?.[0] === "import"))) {
+      const spec = token.slice(1, -1)
+      const target = spec.startsWith("@/") ? path.resolve("src", spec.slice(2)) : path.resolve(path.dirname(file), spec)
       if (target === server || target.startsWith(server + path.sep)) fail("server import", "API를 통해 서버에 요청하세요.")
     }
-    if (/^\$(?:queryRaw|executeRaw)(?:Unsafe)?$|^\w+Unsafe$/.test(token) ||
+    if (client) continue // queries run only on the server
+    if (/^\$(?:queryRaw|executeRaw)(?:Unsafe)?$/.test(token) ||
         (prev === "." && tokens[i - 2]?.[0] === "Prisma" && /^(sql|raw)$/.test(token))) {
       fail(token, "Prisma 모델의 조회와 변경 메서드를 쓰세요.")
     }
     if (token === "{" || token === "[") {
       stack.push({ ordering, field })
-      field = prev === ":" ? tokens[i - 2]?.[0].replace(/^["']|["']$/g, "") : undefined
+      const name = prev === ":" ? tokens[i - 2]?.[0].replace(/^["']|["']$/g, "") : undefined
+      if (name !== "not") field = name
       ordering ||= field === "orderBy"
     }
     if (token === "}" || token === "]") ({ ordering, field } = stack.pop() ?? {})
-    if (next !== ":") continue
+    if (next !== ":" || (prev && !"{,".includes(prev))) continue
     if (key === "mode" && /^["'`]insensitive["'`]$/.test(tokens[i + 2]?.[0])) fail(key, "소문자로 변환한 Normalized 컬럼을 검색하세요.")
     if (key === "skipDuplicates") fail(key, "고유 제약과 upsert를 쓰세요.")
     if (/^(contains|startsWith|endsWith)$/.test(key)) {

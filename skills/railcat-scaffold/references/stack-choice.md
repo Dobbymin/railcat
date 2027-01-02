@@ -22,7 +22,7 @@ Run `node <this skill dir>/scripts/recommend-stack.mjs --public <yes|no> --stora
 
 For developers, show the recommendation and reason first, then the existing options. Accept any other choice.
 
-For non-developers, MUST NOT ask about stack, package manager, structure, CSS, database, or repo layout. Use the recommendation and defaults: `bun`, `tailwind-shadcn`, `four-layer`, no separate backend. Explain the result in one or two plain Korean sentences. What may be asked and when is defined in `skills/railcat/references/non-developer.md`.
+For non-developers, MUST NOT ask about stack, package manager, structure, CSS, database, or repo layout. Use the recommendation and defaults: `bun`, `tailwind-shadcn`, `four-layer`, no separate backend. Explain the result in one or two plain Korean sentences. When `<railcat skill dir>/references/non-developer.md` exists (`../railcat` next to this skill), it defines what may be asked and when.
 
 This recommendation is for a new app without its own separate server. If a developer chooses NestJS or axum, use its existing PostgreSQL setup, never SQLite.
 

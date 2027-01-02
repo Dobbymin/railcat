@@ -61,6 +61,16 @@ railcat run status --run g1
 
 `next`, `heartbeat`, `release`, `intend`, `resolve`, `resume`, `cancel`, `supervise`와 `railcat model`도 있습니다. 끊긴 실행은 `status`가 알려 줄 뿐이며, 아래처럼 등록하지 않으면 자동으로 재개하지 않습니다. 계획의 `limits`에는 `budget`의 모든 항목을 적습니다. 실행에 적용되는 항목은 시작할 때 정해집니다. 나중에 `budget`에 추가한 항목은 새 실행부터 적용되고, 뺀 항목은 그 항목으로 시작한 실행에 남습니다.
 
+### CLI별 모델 조회와 선택
+
+`railcat models`는 허용된 CLI를 실행해 버전, 로그인 상태, 전체 모델 목록과 등급별 최신 모델을 보여 줍니다. `--cli claude`처럼 지정하면 해당 CLI만 조회합니다. 조회할 때 프로젝트 코드는 보내지 않습니다.
+
+`railcat model --role debater --cli claude`는 모델과 등급, 선택 이유를 출력합니다. 기본 등급은 `researcher`와 `steward`가 `light`, `worker`와 `verifier`가 `standard`, `reviewer`, `debater`, `architect`가 `deep`입니다. `--difficulty low`나 `high`로 한 단계 낮추거나 높일 수 있습니다. `debater`는 파일을 수정하지 않습니다.
+
+`--model`이 가장 우선이고 다음은 `models.roles`입니다. 지정한 모델이 목록에 없어도 그대로 표시합니다. 둘 다 없으면 해당 등급의 최신 모델을 고릅니다. 목록을 읽지 못했거나 해당 계열이 없으면 Claude는 `haiku`, `sonnet`, `opus` 중 해당 등급의 별칭을 쓰고 나머지는 모델명을 비워 CLI 기본값을 씁니다. 자동 선택을 끄려면 `--cli`를 생략하세요.
+
+Claude Code가 2.1.354보다 오래됐고 Opus 5.6이나 Sonnet 5.6이 목록에 없으면 빠진 모델과 `claude update` 명령을 안내합니다. 업데이트는 사용자가 직접 실행합니다. [Claude Code 모델 설정](https://code.claude.com/docs/en/model-config)
+
 ### 예약으로 이어 가기
 
 끊긴 실행을 예약으로 이어 가려면 두 가지를 직접 정합니다. `.railcat/config.yaml`에 `automation: {enabled: true}`를 적고, 이어 갈 실행과 명령을 등록합니다. 둘 중 하나라도 없으면 아무것도 시작하지 않습니다.

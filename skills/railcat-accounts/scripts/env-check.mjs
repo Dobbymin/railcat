@@ -40,25 +40,25 @@ try {
   }
   const example = fs.existsSync(path.join(dir, ".env.example")) ? read(".env.example") : "";
   const known = new Set([...example.matchAll(NAME)].map(([, name]) => name));
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isFile() || !envFile(entry.name) || !ignored(entry.name)) continue;
-    const text = read(entry.name);
+  for (const file of fs.readdirSync(dir)) {
+    if (!envFile(file) || !ignored(file) || !fs.statSync(path.join(dir, file)).isFile()) continue;
+    const text = read(file);
     const found = new Map();
     let other = 0;
     for (const match of text.matchAll(NAME)) {
       const [line, name, value] = match;
       if (PUBLIC.test(name) && SECRET.test(name)) {
         const number = text.slice(0, match.index + line.indexOf(name)).split("\n").length;
-        console.log(`${entry.name}: ${number}번째 줄 경고: 브라우저에 공개되는 이름에 비밀 정보가 포함될 수 있습니다`);
+        console.log(`${file}: ${number}번째 줄 경고: 브라우저에 공개되는 이름에 비밀 정보가 포함될 수 있습니다`);
         bad = true;
       }
       if (known.has(name)) found.set(name, /^\s*(?:""|''|``)?\s*(?:#.*)?$/.test(value));
       else other++;
     }
     for (const [name, empty] of found) {
-      console.log(`${entry.name}: ${name} ${empty ? "비어 있음" : "값 있음"}${PUBLIC.test(name) ? " 브라우저에 공개됨" : ""}`);
+      console.log(`${file}: ${name} ${empty ? "비어 있음" : "값 있음"}${PUBLIC.test(name) ? " 브라우저에 공개됨" : ""}`);
     }
-    if (other) console.log(`${entry.name}: .env.example에 없는 항목 ${other}개 (이름은 표시하지 않음)`);
+    if (other) console.log(`${file}: .env.example에 없는 항목 ${other}개 (이름은 표시하지 않음)`);
   }
   if (!bad) console.log("환경 변수 Git 제외 검사 완료.");
   process.exitCode = bad ? 1 : 0;

@@ -69,6 +69,11 @@ describe("accounts env check", () => {
       }
     }
   });
+  it("reads an env file through a link", () => {
+    fs.writeFileSync(path.join(dir, "shared"), "NEXT_PUBLIC_SECRET=x\n");
+    fs.symlinkSync("shared", path.join(dir, ".env.local"));
+    assert.equal(run().status, 1);
+  });
   it("fails when only the pulled file is ignored, not its backup", () => {
     fs.writeFileSync(path.join(dir, ".gitignore"), ".env\n.env.local\n.env.production.local\n");
     assert.match(run().stdout, /\.env\.local\.backup: Git 제외 안 됨/);

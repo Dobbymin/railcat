@@ -1,6 +1,6 @@
 ---
 name: railcat-accounts
-description: Guide account, MCP and environment variable setup when needed or asked, including "깃허브 가입 도와줘", "MCP 설정해줘", "환경 변수가 뭐야", "Vercel 로그인", and "Supabase 연결해줘". This is not the engine's railcat setup.
+description: Walk the user through accounts, sign-in, MCP servers and environment variables one checked step at a time, skipping what is done, for GitHub, Vercel, Supabase and context7. Use whenever the user wants to sign up for, log in to or connect one of these ("깃허브 가입 도와줘", "깃허브 연결해줘", "컴퓨터에 깃허브 로그인", "Vercel 로그인", "Supabase 연결해줘"), set up or remove an MCP server ("MCP 설정해줘"), asks about environment variables or .env files ("환경 변수가 뭐야", "API 키 어디에 넣어"), or pastes a token, key or password into the chat. Load it BEFORE running any sign-in, MCP or env command, because a secret pasted in the chat MUST NOT be used. Not the engine's railcat setup.
 ---
 
 # railcat-accounts
@@ -13,7 +13,7 @@ Questions, tables and reports MUST be Korean. Commands and technical names stay 
 
 Use when a stage needs a missing account, MCP server or environment variable, or the user asks. Do only what is needed now: GitHub at project start, Vercel just before first publication, Supabase only when the app stores data and is about to be published, MCP when the work needs it. A direct request starts that target. Never front-load sign-ups.
 
-Run `node <railcat skill dir>/scripts/audience.mjs get`. In non-developer mode use plain words, explain each term once, and follow the one-step flow below. In developer mode give commands at once in one list; the same checks, approvals and safety apply.
+Run `node <railcat skill dir>/scripts/audience.mjs get` (`<railcat skill dir>` is the `railcat` folder next to this skill's). In non-developer mode use plain words, explain each term once, and follow the one-step flow below. In developer mode give commands at once in one list; the same checks, approvals and safety apply.
 
 ## 1. Flow
 

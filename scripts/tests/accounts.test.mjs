@@ -55,9 +55,24 @@ describe("accounts env check", () => {
     fs.writeFileSync(path.join(dir, ".env"), 'MULTI="first\nLEAKED_NAME=secret\nlast"\nPEM=-----BEGIN PRIVATE KEY-----\nPEMBODY=\n-----END PRIVATE KEY-----\nnot a valid secret line\nGOOD=ok\n');
     const result = run();
     assert.equal(result.status, 0);
-    assert.match(result.stdout, /읽을 수 없는 줄 1개/);
+    assert.match(result.stdout, /대문자가 아닌 줄 1개/);
     assert.match(result.stdout, /GOOD 값 있음/);
     assert.doesNotMatch(result.stdout, /LEAKED_NAME|PEMBODY|secret|first|last|not a valid/);
+  });
+  it("ends quoted values where dotenv does", () => {
+    const body = "c2VjcmV0X2Jhc2U2NA==";
+    for (const text of ["CERT=`line1\n" + body + "\n`\n", `WIN="C:\\\\app\\\\"\nCERT="line1\n${body}\n"\n`, `BROKEN="a\n${body}\n`]) {
+      fs.writeFileSync(path.join(dir, ".env"), text);
+      assert.doesNotMatch(run().stdout, /c2Vj|line1|app/, text);
+    }
+    for (const before of ['WIN="C:\\\\app\\\\"', "PASS='abc\\'"]) {
+      fs.writeFileSync(path.join(dir, ".env"), `${before}\r\nNEXT_PUBLIC_SECRET=x\r\n`);
+      assert.equal(run().status, 1, before);
+    }
+  });
+  it("fails when only the pulled file is ignored, not its backup", () => {
+    fs.writeFileSync(path.join(dir, ".gitignore"), ".env\n.env.local\n.env.production.local\n");
+    assert.match(run().stdout, /\.env\.local\.backup: Git 제외 안 됨/);
   });
   it("exits 2 outside a repository", () => {
     const other = fs.mkdtempSync(path.join(base, "outside-"));

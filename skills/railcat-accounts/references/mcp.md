@@ -6,27 +6,28 @@ An MCP server is a connector that lets an AI tool read current documents or a se
 
 List first. If the same name exists, do not add it again; show its address and ask if different. `agy mcp add` overwrites an entry with the same name. Check the official pages in the table before giving any command or screen.
 
-Back up an existing config before the first change outside any repository, readable by the user only. Files can contain tokens: never print or commit them. macOS, with the appropriate source selected:
+Back up an existing config before the first change outside any repository, readable by the user only. Files can contain tokens: never print or commit them. macOS, with Claude Code's file as the example:
 
 ```sh
-mkdir -p -m 700 ~/.railcat/backups/mcp-$(date +%Y%m%d)
-chmod 700 ~/.railcat/backups/mcp-$(date +%Y%m%d)
-cp -p <existing-config> ~/.railcat/backups/mcp-$(date +%Y%m%d)/
-chmod 600 ~/.railcat/backups/mcp-$(date +%Y%m%d)/<config-filename>
+backup=~/.railcat/backups/mcp-$(date +%Y%m%d-%H%M%S)
+mkdir -p "$backup" && chmod 700 "$backup"
+cp -p ~/.claude.json "$backup/" && chmod 600 "$backup"/.claude.json
 ```
 
-Windows PowerShell, user creates a private folder restricted to their account, then copies the selected existing file:
+Windows PowerShell, in a folder only this account can open:
 
 ```powershell
-$backup = Join-Path $HOME ('.railcat\backups\mcp-' + (Get-Date -Format yyyyMMdd))
+$backup = Join-Path $HOME ('.railcat\backups\mcp-' + (Get-Date -Format yyyyMMdd-HHmmss))
 New-Item -ItemType Directory -Force $backup | Out-Null
 icacls $backup /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F"
-Copy-Item -LiteralPath <existing-config> -Destination $backup
+Copy-Item -LiteralPath (Join-Path $HOME '.claude.json') -Destination $backup
 ```
 
-Sources: Claude Code `~/.claude.json` (user and local scope), Codex `~/.codex/config.toml`, Antigravity `~/.gemini/config/mcp_config.json`. Undo using remove commands, not a whole-file restore: configs also contain unrelated state. Backup is only for a damaged file.
+Files under the home folder (on Windows `$HOME\...`, `-LiteralPath` does not expand `~`): Claude Code `~/.claude.json` (user and local scope), Codex `~/.codex/config.toml`, Antigravity `~/.gemini/config/mcp_config.json`. Undo using remove commands, not a whole-file restore: configs also contain unrelated state. Backup is only for a damaged file.
 
 ## Vercel MCP
+
+Vercel's own page, with its address, supported clients and terms: https://vercel.com/docs/agent-resources/vercel-mcp
 
 | Tool and official page | List, add, login, check and undo |
 |---|---|
@@ -49,7 +50,7 @@ After approval, with the variable already set, Codex: `codex mcp add context7-ke
 | Symptom | One fix at a time |
 |---|---|
 | Needs authentication | User completes login. https://code.claude.com/docs/en/mcp |
-| Failed to connect | Check network, address typo, then service status. https://mcp.vercel.com |
+| Failed to connect | Check network, address typo, then service status. https://www.vercel-status.com for Vercel, https://vercel.com/docs/agent-resources/vercel-mcp |
 | Pending approval | Run `claude` in that folder and approve. https://code.claude.com/docs/en/mcp |
 | Same name in two scopes | Inspect each scope, ask which to retain. https://code.claude.com/docs/en/mcp |
 | Browser does not open | `claude mcp login` or `codex mcp login` with `--no-browser`; address and code stay in user's terminal. https://learn.chatgpt.com/docs/extend/mcp |

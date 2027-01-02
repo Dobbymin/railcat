@@ -18,6 +18,7 @@ const (
 	OK          = "OK"
 	Unavailable = "LIST_UNAVAILABLE"
 	SignedOut   = "CLI_SIGNED_OUT"
+	Interrupted = "INTERRUPTED"
 )
 
 type Listing struct {
@@ -85,6 +86,9 @@ func Probe(top, cli string, timeout time.Duration) Listing {
 	var message string
 	run := func(input string, args ...string) (string, string) {
 		message = ""
+		if l.State == Interrupted { // the user stopped it: start nothing else
+			return "", verification.Blocked
+		}
 		dir, err := os.MkdirTemp("", "railcat-models-*")
 		if err != nil {
 			return "", verification.Blocked
@@ -95,7 +99,10 @@ func Probe(top, cli string, timeout time.Duration) Listing {
 			input += fmt.Sprintf(`{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":%s,"mcpServers":[]}}`+"\n", cwd)
 		}
 		out, stderr := Capped{Limit: 4 << 20}, Capped{Limit: 4 << 20}
-		result, _ := verification.Execute(dir, append([]string{binary}, args...), strings.NewReader(input), &out, &stderr, timeout)
+		result, reason := verification.Execute(dir, append([]string{binary}, args...), strings.NewReader(input), &out, &stderr, timeout)
+		if reason == "interrupted" {
+			l.State = Interrupted
+		}
 		if out.Over || stderr.Over || result == verification.Blocked {
 			return "", verification.Blocked
 		}
@@ -202,14 +209,13 @@ func list(cli, out string) (ids []string, signedOut bool) {
 				continue
 			}
 			for _, m := range v.Response.Response.Models {
-				if m.Value == "default" {
-					continue
-				}
 				id := m.ResolvedModel
 				if id == "" {
 					id = m.Value
 				}
-				ids = append(ids, strings.TrimSuffix(id, "[1m]"))
+				if id != "default" {
+					ids = append(ids, strings.TrimSuffix(id, "[1m]"))
+				}
 			}
 			break
 		}

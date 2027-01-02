@@ -21,7 +21,7 @@ func TestProbe(t *testing.T) {
 		{"claude", "2.1.345 (Claude Code)", `auth:status) echo '{"loggedIn":true,"email":"user@example.test"}';;`,
 			"-p --input-format stream-json --output-format stream-json --verbose --safe-mode --strict-mcp-config --no-session-persistence --tools ",
 			`test "$input" = '{"type":"control_request","request_id":"1","request":{"subtype":"initialize"}}' || exit 2`,
-			`{"type":"control_response","response":{"subtype":"success","request_id":"1","response":{"models":[{"value":"default"},{"value":"opus","resolvedModel":"claude-opus-9-10[1m]"},{"value":"claude-opus-9-10"},{"value":"haiku"},{"value":"user@example.test"}]}}}`,
+			`{"type":"control_response","response":{"subtype":"success","request_id":"1","response":{"models":[{"value":"default"},{"value":"default","resolvedModel":"claude-opus-9-10"},{"value":"opus","resolvedModel":"claude-opus-9-10[1m]"},{"value":"claude-opus-9-10"},{"value":"haiku"},{"value":"user@example.test"}]}}}`,
 			`echo '{"loggedIn":false}'; exit 1`, `{"type":"control_response","response":{"subtype":"success","request_id":"1","response":{"models":[]}}}`, []string{"claude-opus-9-10", "haiku"}},
 		{"codex", "codex-cli 0.180.0", `login:status) echo 'Logged in using ChatGPT' >&2;;`, "debug models", "",
 			`{"models":[{"slug":"gpt-6.3-astra","visibility":"list"},{"slug":"hidden","visibility":"hide"},{"slug":"gpt-reserve","visibility":"list"}]}`,

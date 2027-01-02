@@ -23,6 +23,9 @@ func Provider(cli string) string { return families[cli].provider }
 var efforts = []string{"low", "medium", "high", "xhigh"}
 var digits = regexp.MustCompile("^[0-9]+$")
 
+// A snapshot date or build number says nothing about which version is newer.
+var date = regexp.MustCompile(`-20[0-9]{2}-?[0-9]{2}-?[0-9]{2}\b`)
+
 type candidate struct {
 	id, family string
 	version    []int
@@ -32,7 +35,7 @@ type candidate struct {
 
 func parse(id, maker string, agy bool) candidate {
 	c := candidate{id: id}
-	parts := strings.FieldsFunc(id, func(r rune) bool { return r == '-' || r == '.' })
+	parts := strings.FieldsFunc(date.ReplaceAllString(id, ""), func(r rune) bool { return r == '-' || r == '.' })
 	if len(parts) > 0 && parts[0] == maker {
 		parts = parts[1:]
 	}
@@ -49,8 +52,8 @@ func parse(id, maker string, agy bool) candidate {
 			c.preview = true
 		case part == "latest", part == "customtools":
 		case digits.MatchString(part):
-			if len(part) == 8 && strings.HasPrefix(part, "20") {
-				continue
+			if c.preview || len(part) > 2 || len(part) == 2 && part[0] == '0' {
+				continue // preview-05-06, -001
 			}
 			n, err := strconv.Atoi(part)
 			if err != nil {
@@ -124,9 +127,20 @@ var requirements = []struct {
 	{"claude", "2.1.354", "claude update", []string{"claude-opus-5-6", "claude-sonnet-5-6"}},
 }
 
+func older(a, b string) bool {
+	numbers := func(s string) (v []int) {
+		for part := range strings.SplitSeq(s, ".") {
+			n, _ := strconv.Atoi(part)
+			v = append(v, n)
+		}
+		return v
+	}
+	return slices.Compare(numbers(a), numbers(b)) < 0
+}
+
 func (l Listing) Notice() string {
 	for _, r := range requirements {
-		if l.CLI != r.cli || l.Version == "" || slices.Compare(parse(l.Version, "", false).version, parse(r.minimum, "", false).version) >= 0 {
+		if l.CLI != r.cli || l.Version == "" || !older(l.Version, r.minimum) {
 			continue
 		}
 		var missing []string

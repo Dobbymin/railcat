@@ -39,7 +39,11 @@ func selectCLI(s config.Settings, req execution.ModelRequest, cli string) execut
 	r.Detail = l.Notice()
 	if rec.Model != "" {
 		if !slices.Contains(l.IDs, strings.TrimPrefix(rec.Model, provider+"/")) {
-			rec.Reason += ", user choice kept, not in the list"
+			if l.State == catalog.OK {
+				rec.Reason += ", user choice kept, not in the list"
+			} else {
+				rec.Reason += ", user choice kept, list unavailable"
+			}
 		}
 	} else {
 		var reason string
@@ -96,7 +100,7 @@ func models(s config.Settings, cli string, machine bool, out io.Writer) int {
 			row.Notices = append(row.Notices, notice)
 		}
 		if row.CLI == "agy" && cli == "" {
-			row.Notices = row.NewerClaude(rows[0].Listing)
+			row.Notices = append(row.Notices, row.NewerClaude(rows[0].Listing)...)
 		}
 		fmt.Fprintf(&b, "%s %s version=%s login=%s\n", row.CLI, row.State, row.Version, row.Login)
 		for _, tier := range tiers {
@@ -122,6 +126,9 @@ func models(s config.Settings, cli string, machine bool, out io.Writer) int {
 	}
 	if _, err := io.WriteString(out, b.String()); err != nil {
 		return 1
+	}
+	if slices.ContainsFunc(rows, func(r overview) bool { return r.State == catalog.Interrupted }) {
+		return 2
 	}
 	return 0
 }

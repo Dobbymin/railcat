@@ -10,6 +10,8 @@ func TestPick(t *testing.T) {
 		cli, ids, light, standard, deep string
 	}{
 		{"claude", "claude-haiku-4 claude-sonnet-5-5 claude-sonnet-5-20261231 claude-opus-9-9 claude-opus-9-10-preview claude-opus-9-10", "claude-haiku-4", "claude-sonnet-5-5", "claude-opus-9-10"},
+		{"gemini", "gemini-3-flash-lite gemini-3-flash gemini-3-pro-preview-11-06 gemini-3-pro-001 gemini-3.1-pro", "gemini-3-flash-lite", "gemini-3-flash", "gemini-3.1-pro"},
+		{"codex", "gpt-6-luna gpt-6-sol gpt-6-astra-2026-09-01 gpt-6-astra-20261120 gpt-6.3-astra", "gpt-6-luna", "gpt-6-sol", "gpt-6.3-astra"},
 		{"codex", "gpt-9-reserve gpt-7.4-luna gpt-7.1-sol-customtools gpt-7.10-astra gpt-7.9-astra", "gpt-7.4-luna", "gpt-7.1-sol-customtools", "gpt-7.10-astra"},
 		{"agy", "claude-neon-99 gemini-helium-high gemini-helium-low gemini-helium-medium gemini-neon-low gemini-neon-xhigh", "gemini-helium-low", "gemini-helium-medium", "gemini-neon-xhigh"},
 		{"gemini", "gemini-3-flash-lite gemini-3-flash-latest gemini-pro-orchestrator-neon gemini-3-pro-preview gemini-3-pro", "gemini-3-flash-lite", "gemini-3-flash-latest", "gemini-3-pro"},

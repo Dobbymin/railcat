@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/Dobbymin/railcat/internal/execution"
 )
@@ -99,4 +102,41 @@ esac`)
 	}
 	fake("agy", "echo malformed")
 	check("model --role worker --cli agy", "model= reason=", "list unavailable", "CLI default")
+}
+
+// Ctrl-C stops the lookup. It must not go on with the next probe or answer OK.
+func TestModelsInterrupted(t *testing.T) {
+	s := newSandbox(t, "models: {providers: [anthropic]}\n")
+	for args, stop := range map[string]string{"model --role worker --cli claude": "--version", "models --cli claude": "-p"} {
+		dir := t.TempDir()
+		script := `#!/bin/sh
+echo "$1" >> "$FAKE/calls"
+if [ "$1" = ` + stop + ` ]; then : > "$FAKE/ready"; exec /bin/sleep 20; fi
+[ "$1" = auth ] && echo '{"loggedIn":true}' || echo 2.1.400`
+		if err := os.WriteFile(filepath.Join(dir, "claude"), []byte(script), 0700); err != nil {
+			t.Fatal(err)
+		}
+		cmd := s.command(strings.Fields(args)...)
+		cmd.Env = append(cmd.Env, "PATH="+dir, "FAKE="+dir)
+		var out bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &out, nil
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		for range 200 {
+			if _, err := os.Stat(filepath.Join(dir, "ready")); err == nil {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		cmd.Process.Signal(syscall.SIGINT)
+		cmd.Wait()
+		if code := cmd.ProcessState.ExitCode(); code != 2 || !strings.Contains(out.String(), "INTERRUPTED") {
+			t.Error(args, code, out.String())
+		}
+		calls, _ := os.ReadFile(filepath.Join(dir, "calls"))
+		if !strings.HasSuffix(strings.TrimSpace(string(calls)), stop) {
+			t.Error(args, string(calls))
+		}
+	}
 }

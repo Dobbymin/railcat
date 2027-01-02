@@ -14,7 +14,7 @@ Ask all four kinds in plain Korean. The one-time Audience mode question is the e
 
 ## B. The idea
 
-Ask one question at a time in plain Korean, each with a recommended answer, a reason and an example. Use only these topics: who uses it, what they do, what must be kept, who can see what and what can wait. Ask only what changes what gets built: usually three to five questions, never more than six. For everything else take the recommended answer and list it in the plan confirmation as something you decided.
+Ask one question at a time in plain Korean, each with a recommended answer, a reason and an example. Use only these topics: who uses it, what they do, what must be kept, who can see what and what can wait. Ask only what changes what gets built: usually three to five questions, never more than six, including any follow-up questions while drafting. Once six questions have been asked, decide the rest with recommended answers and go straight to section E plan confirmation. For everything else take the recommended answer and list it in the plan confirmation as something you decided.
 
 > 예약 내역은 누가 볼 수 있나요?
 > 예약한 사람과 가게 직원만 볼 수 있게 하는 걸 권해요. 다른 손님에게 연락처가 보이지 않으니까요.

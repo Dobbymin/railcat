@@ -18,7 +18,7 @@ At the start of each new project (init, idea, prd, mvp or scaffold), before anyt
 - When `RAILCAT_AUTOMATION` is set or nobody can answer, use `developer` for this run and MUST NOT save.
 - In an existing project with a user present, run `get` once per session before the first request, also for a code task and when a command already named the playbook. `developer`, `unset` or an error changes nothing: no question and no notice.
 - In `non-developer` mode, including right after switching to it, read and follow `references/non-developer.md` before any other question. In `developer` mode do not read it.
-- New project and `unset`: ask once: "개발 경험이 있으신가요? (있음: 개발자 모드 / 없음: 비개발자 모드)". Run `set developer` or `set non-developer` with the same script, then show the corresponding notice below.
+- New project and `unset`: ask once: "개발 경험이 있으신가요? (있음: 개발자 모드 / 없음: 비개발자 모드)". Run `set developer` or `set non-developer` with the same script, then show the corresponding notice below. Ask that question alone and wait for the answer before any Git, GitHub or planning check.
 - New project with a saved value: do not ask; show its notice once. Developer: "현재 개발자 모드입니다. 바꾸려면 \"비개발자 모드로 바꿔줘\"라고 말씀하세요." Non-developer: "현재 비개발자 모드입니다. 바꾸려면 \"개발자 모드로 바꿔줘\"라고 말씀하세요."
 - Existing project and `unset`: MUST NOT ask, save or show a notice; use `developer`. Existing project with a value: use it without a notice.
 - At any time, in any project, when asked "개발자 모드로 바꿔줘" or "비개발자 모드로 바꿔줘", run the corresponding `set` and confirm in one Korean line.

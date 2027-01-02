@@ -31,6 +31,7 @@ type Settings struct {
 	High, Critical []string        `json:"-"`
 	// Providers is nil when no layer restricts them. Empty allows none.
 	Providers []string          `json:"providers,omitempty"`
+	MaxUsage  int               `json:"max_usage,omitempty"`
 	Models    map[string]string `json:"models,omitempty"` // by role, as provider/model
 	Budget    map[string]int64  `json:"budget,omitempty"` // project limits by dimension
 	Parallel  int               `json:"parallel"`         // tasks claimed at once in the project
@@ -48,6 +49,7 @@ type layer struct {
 	Risk       struct{ High, Critical []string }
 	Models     struct {
 		Providers []string
+		MaxUsage  int `yaml:"max_usage"`
 		Roles     map[string]string
 	}
 	Budget map[string]int64
@@ -76,7 +78,7 @@ func parse(b []byte) (layer, error) {
 		}
 	}
 	for k, n := range fields {
-		allowed := map[string]string{"execution": "mode", "git": "workflow", "review": "max_rounds", "automation": "enabled", "risk": "high critical", "packs": "scaffold migrate deploy observability", "models": "providers roles", "budget": "*"}[k]
+		allowed := map[string]string{"execution": "mode", "git": "workflow", "review": "max_rounds", "automation": "enabled", "risk": "high critical", "packs": "scaffold migrate deploy observability", "models": "providers roles max_usage", "budget": "*"}[k]
 		if allowed == "" {
 			continue
 		}
@@ -103,6 +105,12 @@ func parse(b []byte) (layer, error) {
 					if !slices.Contains(Roles, v.Content[j].Value) || v.Content[j+1].Tag != "!!str" {
 						return l, invalid
 					}
+				}
+			}
+			if k == "models" && n.Content[i].Value == "max_usage" {
+				var limit int
+				if v.Tag != "!!int" || v.Decode(&limit) != nil || limit < 1 || limit > 100 {
+					return l, invalid
 				}
 			}
 			if k == "budget" && v.Tag != "!!int" {
@@ -242,6 +250,9 @@ func Load() (Settings, error) {
 			autoSet = true
 		}
 		// Restrictions all apply: providers intersect and the lowest limit wins.
+		if m := l.Models.MaxUsage; m > 0 && (s.MaxUsage == 0 || m < s.MaxUsage) {
+			s.MaxUsage = m
+		}
 		if p := l.Models.Providers; p != nil {
 			if s.Providers == nil {
 				s.Providers = p

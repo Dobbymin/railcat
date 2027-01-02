@@ -15,6 +15,7 @@ import (
 	"unicode"
 
 	"github.com/Dobbymin/railcat/internal/budget"
+	"github.com/Dobbymin/railcat/internal/catalog"
 	"github.com/Dobbymin/railcat/internal/config"
 	"github.com/Dobbymin/railcat/internal/execution"
 	"github.com/Dobbymin/railcat/internal/policy"
@@ -44,7 +45,7 @@ var commands = map[string]string{
 	"run resume":    "run|",
 	"run cancel":    "run|",
 	"run supervise": "run|ttl",
-	"run claim":     "run task owner|amount pid ttl role difficulty model provider available",
+	"run claim":     "run task owner|amount pid ttl role difficulty model provider available cli",
 	"run heartbeat": "run task owner version|ttl",
 	"run release":   "run task owner version|",
 	"run finish":    "run task owner version status|result used",
@@ -52,6 +53,7 @@ var commands = map[string]string{
 	"run resolve":   "run task owner version op state|external-id",
 	"model":         "role|difficulty model provider available cli",
 	"models":        "|cli",
+	"quota":         "|cli",
 }
 
 func execute(args []string, settings config.Settings, machine bool, in io.Reader, out io.Writer) int {
@@ -103,7 +105,7 @@ func execute(args []string, settings config.Settings, machine bool, in io.Reader
 		return ""
 	}
 	// A scheduled command works on its own run, and what the user decides stays with the user.
-	if own := os.Getenv(execution.UnattendedEnv); own != "" && name != "model" && name != "models" && name != "run next" && name != "run status" &&
+	if own := os.Getenv(execution.UnattendedEnv); own != "" && name != "model" && name != "models" && name != "quota" && name != "run next" && name != "run status" &&
 		(value("run") != own || name == "run resume" || name == "run cancel") {
 		return print(execution.Response{Status: "BLOCKED", Code: "UNATTENDED"}, machine, out)
 	}
@@ -114,6 +116,9 @@ func execute(args []string, settings config.Settings, machine bool, in io.Reader
 
 	if set["cli"] && value("cli") == "" {
 		return fail("INVALID_COMMAND")
+	}
+	if name == "quota" {
+		return quota(settings, value("cli"), machine, out)
 	}
 	if name == "models" {
 		return models(settings, value("cli"), machine, out)
@@ -177,7 +182,25 @@ func execute(args []string, settings config.Settings, machine bool, in io.Reader
 	case "run supervise":
 		r = e.Supervise(run, ttl)
 	case "run claim":
-		r = e.Claim(execution.Claim{Run: run, Task: task, Owner: owner, Amounts: budget.Amounts(amount), PID: pid, TTL: ttl, Model: model})
+		claim := execution.Claim{Run: run, Task: task, Owner: owner, Amounts: budget.Amounts(amount), PID: pid, TTL: ttl, Model: model}
+		if cli := value("cli"); cli != "" {
+			provider, failure := cliProvider(cli, model.Provider)
+			if failure.Code != "" {
+				return print(failure, machine, out)
+			}
+			claim.Model.Provider = provider
+			if settings.MaxUsage > 0 && (settings.Providers == nil || slices.Contains(settings.Providers, provider)) {
+				q := catalog.Usage(execution.Toplevel(settings.Root), cli, probeTimeout)
+				claim.CheckUsage = func(model string, limited bool) execution.Response {
+					fallback := ""
+					if limited {
+						fallback = "only the run budget applies"
+					}
+					return q.Check(settings, model, fallback)
+				}
+			}
+		}
+		r = e.Claim(claim)
 	case "run heartbeat":
 		if !set["ttl"] {
 			ttl = 0 // keep the TTL of the claim

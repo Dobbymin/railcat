@@ -15,6 +15,8 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 
 ## 0. Secrets (every section)
 
+With a user present run `node <railcat skill dir>/scripts/audience.mjs get` once per session (`../railcat` next to this skill). Only for `non-developer`, read and follow `../railcat/references/non-developer.md` before the pack question. For `developer`, `unset` or an error, continue without a question or notice. Never ask the mode here. Workers and `RAILCAT_AUTOMATION` skip this check.
+
 | Rule | Requirement |
 |---|---|
 | Production env | Lives only on the server, e.g. `/home/<user>/<app>-prod.env`. The repo has only `.env.prod.example`. |

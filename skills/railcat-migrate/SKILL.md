@@ -7,6 +7,8 @@ description: Move an existing server, database or piece of infrastructure to ano
 
 Moves something that works to another technology without losing behavior or data.
 
+With a user present run `node <railcat skill dir>/scripts/audience.mjs get` once per session (`../railcat` next to this skill). Only for `non-developer`, read and follow `../railcat/references/non-developer.md` before the pack question. For `developer`, `unset` or an error, continue without a question or notice. Never ask the mode here. Workers and `RAILCAT_AUTOMATION` skip this check.
+
 First, also for a move with a guide: `packs.migrate: false` in `.railcat/config.yaml` or `.railcat/local.yaml` → stop and ask whether to turn it on. Without the key, go on.
 
 This file is the common procedure for every migration. A technology guide adds the concrete steps for one target:

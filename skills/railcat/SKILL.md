@@ -16,12 +16,14 @@ Questions, summaries, and reports MUST be in Korean. Code, file paths, branch na
 At the start of each new project (init, idea, prd, mvp or scaffold), before anything writes `.railcat/config.yaml`, MUST run `node <railcat skill dir>/scripts/audience.mjs get` once per project start. A new project has no `.railcat/config.yaml`, no planning document (`idea.md`, `prd.md`, `mvp.md`), and no application code; everything else is an existing project.
 
 - When `RAILCAT_AUTOMATION` is set or nobody can answer, use `developer` for this run and MUST NOT save.
-- New project and `unset`: ask once: "개발 경험이 있으신가요? (있음: 개발자 모드 / 없음: 비개발자 모드)". Run `set developer` or `set non-developer` with the same script, then show the corresponding notice below.
+- In an existing project with a user present, run `get` once per session before the first request, also for a code task and when a command already named the playbook. `developer`, `unset` or an error changes nothing: no question and no notice.
+- In `non-developer` mode, including right after switching to it, read and follow `references/non-developer.md` before any other question. In `developer` mode do not read it.
+- New project and `unset`: ask once: "개발 경험이 있으신가요? (있음: 개발자 모드 / 없음: 비개발자 모드)". Run `set developer` or `set non-developer` with the same script, then show the corresponding notice below. Ask that question alone and wait for the answer before any Git, GitHub or planning check.
 - New project with a saved value: do not ask; show its notice once. Developer: "현재 개발자 모드입니다. 바꾸려면 \"비개발자 모드로 바꿔줘\"라고 말씀하세요." Non-developer: "현재 비개발자 모드입니다. 바꾸려면 \"개발자 모드로 바꿔줘\"라고 말씀하세요."
 - Existing project and `unset`: MUST NOT ask, save or show a notice; use `developer`. Existing project with a value: use it without a notice.
 - At any time, in any project, when asked "개발자 모드로 바꿔줘" or "비개발자 모드로 바꿔줘", run the corresponding `set` and confirm in one Korean line.
 - On exit 2 or a refused write, explain why it was not saved and use the answer for this session only. MUST NOT write it to the project's `.railcat/config.yaml` or edit the global file by hand.
-- The mode changes explanations and defaults only. It is not `execution.mode`; MUST NOT lower risk, review, verification, CI, or approval of merge, deploy, cost or data deletion.
+- The mode changes explanations and defaults. In `non-developer` mode one combined consent replaces several separate questions. It is not `execution.mode`; MUST NOT lower risk, review, verification, CI, or approval of merge, deploy, cost or data deletion.
 
 ## Routing
 
@@ -94,6 +96,7 @@ When `RAILCAT_AUTOMATION` is set, you are that command and nobody can answer:
 Run these stages in order when starting from scratch or running `/railcat:init`:
 
 Before step 1, follow [Audience mode](#audience-mode); skip when already done in this project start.
+In `non-developer` mode follow the order and questions in `references/non-developer.md` instead.
 
 1. **Git/GitHub bootstrap** — `railcat-github` skill section 0.5 (`gh` install, remote setup, first commit). MUST run before any stage.
 2. **Docs path** — `railcat-docs` skill section 1.

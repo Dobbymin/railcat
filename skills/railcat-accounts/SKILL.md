@@ -13,7 +13,7 @@ Questions, tables and reports MUST be Korean. Commands and technical names stay 
 
 Use when a stage needs a missing account, MCP server or environment variable, or the user asks. Do only what is needed now: GitHub at project start, Vercel just before first publication, Supabase only when the app stores data and is about to be published, MCP when the work needs it. A direct request starts that target. Never front-load sign-ups.
 
-Run `node <railcat skill dir>/scripts/audience.mjs get` (`<railcat skill dir>` is the `railcat` folder next to this skill's). On `unset`, follow the Audience rule of the `railcat` skill. In non-developer mode use plain words, explain each term once, and follow the one-step flow below. In developer mode give commands at once in one list; the same checks, approvals and safety apply.
+Run `node <railcat skill dir>/scripts/audience.mjs get` (`<railcat skill dir>` is the `railcat` folder next to this skill's). On `unset`, follow the Audience rule of the `railcat` skill. In non-developer mode use plain words, explain each term once, and follow the one-step flow below. For `non-developer` only, `../railcat/references/non-developer.md` defines what else may be asked; its one installation question may cover several programs when it lists every exact command and effect. In developer mode give commands at once in one list; the same checks, approvals and safety apply.
 
 ## 1. Flow
 

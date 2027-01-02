@@ -2,6 +2,7 @@
 Run the `railcat` skill full pipeline (steps 1–9) in order:
 
 Before step 1, follow the `railcat` skill Audience mode section; skip when already done in this project start.
+In `non-developer` mode follow the order and questions in the `railcat` skill's `references/non-developer.md` instead.
 
 1. Git/GitHub bootstrap — `railcat-github` skill section 0.5 (gh 설치, 원격 연동, 첫 커밋). Do it before any stage.
 2. Resolve the docs path (`railcat-docs` skill section 1).

@@ -8,7 +8,7 @@ roles: []
 adapters: [claude]
 ---
 
-Use the `railcat-docs` skill: settle the planning level (section 1-1), then Stage A (idea). At the quick level write `prd.md` instead of `idea.md`.
+Use the `railcat-docs` skill: audience mode first (section 0), then the planning level (section 1-1), then Stage A (idea). At the quick level write `prd.md` instead of `idea.md`.
 
 Initial idea from the user: $ARGUMENTS
 

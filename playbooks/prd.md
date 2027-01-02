@@ -10,7 +10,7 @@ adapters: [claude]
 
 Request: $ARGUMENTS
 
-Use the `railcat-docs` skill. Settle the planning level first (section 1-1); a leading `quick`, `standard` or `deep` is the level of a new plan. An existing PRD keeps its own.
+Use the `railcat-docs` skill. Start with audience mode (section 0), then settle the planning level (section 1-1); a leading `quick`, `standard` or `deep` is the level of a new plan. An existing PRD keeps its own.
 
 - **quick plan** (new, or `level: quick` in `prd.md`): write or update the single `prd.md`, without `idea.md` and without Stage B-2. Finish with the approval gate.
 - **A change to an approved PRD**: follow "Changing an approved document" (section 4) and ask again only about the affected items.

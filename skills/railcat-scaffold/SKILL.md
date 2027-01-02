@@ -15,6 +15,8 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 
 ## 1. Preconditions
 
+First, before anything below, run `node <railcat skill dir>/scripts/audience.mjs get` and follow the "Audience mode" section of `<railcat skill dir>/SKILL.md` (`../railcat` next to this skill). Skip when already done in this project start.
+
 0. This skill is the optional `scaffold` pack. When `packs.scaffold` is `false` in `.railcat/config.yaml`, or in `.railcat/local.yaml` which wins over it, stop and ask whether to turn it on; MUST NOT scaffold or change the value without a yes. A missing value does not block.
 1. The repo MUST be empty except `.git`, `.github`, `.railcat`, `docs`, `README.md`, `LICENSE`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`. Otherwise stop: scaffolding runs only on a new repo. Existing projects get docs, GitHub flow, and agent rules only; to move an existing server to Rust, use the `railcat-migrate` skill. The scripts also stop when a `docs/conventions/` file they write already exists, or a file they would write through is a symlink: ask before moving it.
 2. Work through the railcat GitHub flow (`railcat-github` skill): create an issue `[scaffold] FE 프로젝트 생성` or `[scaffold] BE 프로젝트 생성` (type `chore`, ask first), branch, scaffold, commit, PR. MUST NOT scaffold on the default branch.
@@ -22,8 +24,6 @@ Questions, reports, issue/PR text MUST be Korean. Code, paths, commands stay as-
 4. Run scripts with `bun run <script>`. `bun test` and `bun build` are bun built-ins, not the package scripts.
 
 ## 2. Options
-
-Follow the `railcat` skill Audience mode section; skip when already done in this project start.
 
 Read `.railcat/config.yaml` → `repo.*`, `frontend.*`, `backend.*`, and `desktop.*`. Ask only missing values, in one round (numbered, with the recommended answer first so "응" accepts all):
 

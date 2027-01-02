@@ -54,6 +54,14 @@ describe("audience", () => {
     fs.rmdirSync(file); fs.rmdirSync(dir); fs.symlinkSync(home, dir); assert.equal(run("set", "developer").status, 2);
   });
   it("points each project start to the procedure", () => {
-    for (const p of ["playbooks/init.md", "skills/railcat-docs/SKILL.md", "skills/railcat-scaffold/SKILL.md"]) assert.match(fs.readFileSync(p, "utf8"), /Audience mode section; skip when already done in this project start/);
+    const before = (file, first, later) => {
+      const text = fs.readFileSync(file, "utf8");
+      assert.ok(text.includes(first) && text.indexOf(first) < text.indexOf(later), `${file}: audience mode must come before ${later}`);
+    };
+    before("playbooks/init.md", "Audience mode section", "1. Git/GitHub bootstrap");
+    before("playbooks/idea.md", "section 0", "section 1-1");
+    before("playbooks/prd.md", "section 0", "section 1-1");
+    before("skills/railcat-docs/SKILL.md", "audience.mjs get", "## 1. Resolve the docs path");
+    before("skills/railcat-scaffold/SKILL.md", "audience.mjs get", "0. This skill is the optional");
   });
 });

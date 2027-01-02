@@ -25,27 +25,30 @@ try {
   const bom = content.startsWith("\ufeff") ? "\ufeff" : "";
   content = content.slice(bom.length);
   const lines = content.match(/[^\n]*\n|[^\n]+$/g) || [];
-  let found = -1, current = "unset", hasContent = false, marker = false;
+  // Only forms this line-based reader fully understands are accepted: anything else is refused, never guessed.
+  const scalar = /^(audience:[ \t]*)(?:('(?:[^']|'')*'|"(?:[^"\\]|\\.)*"|[^\s#'"]+)((?:[ \t]+#.*|[ \t]*))|(#.*)?)$/;
+  let found = -1, key = -1, current = "unset", marker = false;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].replace(/\r?\n$/, "");
     if (!line.trim() || /^\s*#/.test(line)) continue;
-    if (/^[ \t]/.test(line)) continue;
+    // indented lines, and a list that starts in column 0, belong to the key above
+    if (/^(?:[ \t]|-(?:\s|$))/.test(line)) {
+      if (key === -1 || key === found) throw Error("지원하지 않는 YAML 형식입니다");
+      continue;
+    }
     if (/^---(?:\s*(?:#.*)?)?$/.test(line)) {
-      if (marker || hasContent) throw Error("여러 YAML 문서는 지원하지 않습니다");
+      if (marker || key !== -1) throw Error("여러 YAML 문서는 지원하지 않습니다");
       marker = true; continue;
     }
     if (/^\.\.\.(?:\s*(?:#.*)?)?$/.test(line)) throw Error("YAML 문서 끝 표시는 지원하지 않습니다");
-    if (hasContent && /^-(?:\s|$)/.test(line)) continue; // a list under the key above may start in column 0
-    if (/^-(?:\s|$)|^(['"])audience\1\s*:/.test(line) || !/^[^\s{}\[\],:#][^:]*:(?:\s|$)/.test(line)) throw Error("지원하지 않는 YAML 형식입니다");
-    hasContent = true;
-    if (!/^audience:(?:\s|$)/.test(line)) continue;
+    if (!/^[\w.-]+:(?:\s|$)/.test(line)) throw Error("지원하지 않는 YAML 형식입니다");
+    key = i;
+    if (!/^audience:/.test(line)) continue;
     if (found !== -1) throw Error("audience 키가 중복되었습니다");
     found = i;
-    const match = line.match(/^(audience:[ \t]*)(?:('(?:[^']|'')*'|"(?:[^"\\]|\\.)*"|[^\s#]+))?([ \t]*(?:#.*)?)$/);
+    const match = line.match(scalar);
     if (!match) throw Error("audience 값을 읽을 수 없습니다");
-    let value = match[2] || "";
-    if (value.startsWith("'")) value = value.slice(1, -1).replace(/''/g, "'");
-    else if (value.startsWith('"')) { try { value = JSON.parse(value); } catch { throw Error("audience 값을 읽을 수 없습니다"); } }
+    const value = (match[2] || "").replace(/^(['"])(.*)\1$/, "$2");
     if (value && !["developer", "non-developer"].includes(value)) throw Error("알 수 없는 audience 값입니다");
     current = value || "unset";
   }
@@ -54,11 +57,13 @@ try {
   else {
     const newline = content.includes("\r\n") ? "\r\n" : "\n";
     if (found !== -1) {
-      lines[found] = lines[found].replace(/^(audience:[ \t]*)(?:('(?:[^']|'')*'|"(?:[^"\\]|\\.)*"|[^\s#]+))?([ \t]*(?:#.*?)?)(\r?\n)?$/, (_, prefix, value, suffix, end) => prefix + (/[ \t]$/.test(prefix) ? "" : " ") + args[1] + (!value && suffix.startsWith("#") ? " " : "") + suffix + (end || ""));
+      const [, text, end] = lines[found].match(/^(.*?)(\r?\n)?$/);
+      const [, prefix, , suffix, comment] = text.match(scalar);
+      lines[found] = prefix.trimEnd() + (prefix.slice(9) || " ") + args[1] + (comment ? " " + comment : suffix || "") + (end || "");
       content = lines.join("");
     } else {
       if (content && !content.endsWith("\n")) content += newline;
-      if (!hasContent) content += "schema_version: 2" + newline;
+      if (key === -1) content += "schema_version: 2" + newline;
       content += "audience: " + args[1] + newline;
     }
     if (!folder) fs.mkdirSync(dir, { mode: 0o700 });

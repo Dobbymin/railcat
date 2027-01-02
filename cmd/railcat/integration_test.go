@@ -260,7 +260,6 @@ func TestCaseFolding(t *testing.T) {
 func TestGlobalAudienceDoesNotChangeEngine(t *testing.T) {
 	home := project(t)
 	global := filepath.Join(home, ".railcat/config.yaml")
-	write(t, team, "schema_version: 2\n")
 	var baseline []string
 	for i, audience := range []string{"", "developer", "non-developer", "garbage"} {
 		content := "schema_version: 2\n"
@@ -268,6 +267,7 @@ func TestGlobalAudienceDoesNotChangeEngine(t *testing.T) {
 			content += "audience: " + audience + "\n"
 		}
 		write(t, global, content)
+		write(t, team, "version: 1\n") // setup migrates it again
 		results := []string{}
 		for _, test := range []struct{ args, body string }{
 			{"config", ""},

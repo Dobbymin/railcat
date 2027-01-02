@@ -43,7 +43,7 @@ describe("audience", () => {
     write("key: value"); assert.equal(run("set", "developer").status, 0); assert.equal(fs.readFileSync(file, "utf8"), "key: value\naudience: developer\n");
   });
   it("refuses unsupported files without changing them", () => {
-    for (const s of ["audience: garbage\n", "\"audience\": developer\n", "- a: b\n", "{}\n", "key: x\n---\nkey: y\n", "key: x\n...\n", "audience: developer\naudience: developer\n", "x".repeat(1048577)]) {
+    for (const s of ["audience: garbage\n", "\"audience\": developer\n", "- a: b\n", "audience:\n  foo: bar\n", "audience:\n- developer\n", "audience:\n  # note\n  developer\n", "audience : developer\n", "  schema_version: 2\n  audience: developer\n", "audience: developer#x\n", "audience: &a developer\n", "? a\n: b\n", "{}\n", "key: x\n---\nkey: y\n", "key: x\n...\n", "audience: developer\naudience: developer\n", "x".repeat(1048577)]) {
       write(s); assert.equal(run("get").status, 2); assert.equal(run("set", "developer").status, 2); assert.equal(fs.readFileSync(file, "utf8"), s);
     }
     assert.equal(run("set", "bad").status, 1);

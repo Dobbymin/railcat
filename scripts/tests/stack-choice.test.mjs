@@ -11,12 +11,14 @@ const run = (...args) => spawnSync(process.execPath, [script, ...args], { encodi
 test("documented examples match recommendations", () => {
   assert.ok(rows.length >= 8);
   const conditions = new Set();
-  for (const [idea, pub, storage, login, stack, db] of rows) {
+  for (const [idea, pub, storage, login, stack, db, auth] of rows) {
     const result = run("--public", pub, "--storage", storage, "--login", login);
     assert.equal(result.status, 0, idea);
     const actual = JSON.parse(result.stdout);
     assert.equal(actual.stack, stack, idea);
     assert.equal(actual.db, db === "null" ? null : db, idea);
+    assert.equal(actual.auth, auth === "null" ? null : auth, idea);
+    assert.equal(actual.reason.includes("비밀번호를 잊으면 되찾을 수 없습니다."), login === "yes", idea);
     assert.match(actual.reason, stack === "next" ? /검색과 링크 공유/ : /도구나 개인용/, idea);
     assert.match(actual.reason, db === "null" ? /저장할 정보는 없습니다/ : /이 컴퓨터에 저장/, idea);
     if (storage === "no" && login === "no") assert.equal(actual.db, null);

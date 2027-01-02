@@ -20,7 +20,7 @@ For a repo scaffolded by railcat, fill the template's tables from the rows below
 | Tauri | `bun run dev` (starts the UI on port 1420) | The window shows the home page |
 | GPUI | `cargo run -p desktop` | The window shows the first view |
 
-For SQLite use `DATABASE_URL=file:./data/verify.db` for the build and server, so verification does not touch user data. POST a memo, stop and restart the server with the same URL, and GET it to confirm persistence.
+For SQLite use `DATABASE_URL=file:./data/verify.db` for the build and server, so verification does not touch user data. POST a memo, stop and restart the server with the same URL, and GET it to confirm persistence. For login apps, use `/login` instead of `/api/memos` for the ready check (the latter returns 401 without a session). Sign up, sign out, sign in, restart and confirm the memo remains; confirm a second user cannot see the first user's memo. See [login.md](login.md).
 
 The PostgreSQL database is new on every run, so checks create the rows they need. With axum, both dev servers forward `/api` to port 3000, so the server MUST use that port.
 

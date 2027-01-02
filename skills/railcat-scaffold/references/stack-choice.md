@@ -8,17 +8,17 @@ Read the approved idea or PRD first. Derive these answers and ask only when the 
 
 Run `node <this skill dir>/scripts/recommend-stack.mjs --public <yes|no> --storage <yes|no> --login <yes|no>`.
 
-| 아이디어 | public | storage | login | stack | db |
-|---|---|---|---|---|---|
-| 공개 회사 소개 | yes | no | no | next | null |
-| 공개 상품 카탈로그 | yes | yes | no | next | sqlite-prisma |
-| 공개 게시판과 회원 도구 | yes | yes | yes | next | sqlite-prisma |
-| 공개 페이지와 로그인 대시보드 | yes | no | yes | next | sqlite-prisma |
-| 개인 계산기 | no | no | no | vite-react | null |
-| 브라우저 테마 미리보기 | no | no | no | vite-react | null |
-| 개인 메모장 | no | yes | no | vite-react | sqlite-prisma |
-| 회원 전용 도구 | no | no | yes | vite-react | sqlite-prisma |
-| 회원 전용 업무 기록 | no | yes | yes | vite-react | sqlite-prisma |
+| 아이디어 | public | storage | login | stack | db | auth |
+|---|---|---|---|---|---|---|
+| 공개 회사 소개 | yes | no | no | next | null | null |
+| 공개 상품 카탈로그 | yes | yes | no | next | sqlite-prisma | null |
+| 공개 게시판과 회원 도구 | yes | yes | yes | next | sqlite-prisma | username-password |
+| 공개 페이지와 로그인 대시보드 | yes | no | yes | next | sqlite-prisma | username-password |
+| 개인 계산기 | no | no | no | vite-react | null | null |
+| 브라우저 테마 미리보기 | no | no | no | vite-react | null | null |
+| 개인 메모장 | no | yes | no | vite-react | sqlite-prisma | null |
+| 회원 전용 도구 | no | no | yes | vite-react | sqlite-prisma | username-password |
+| 회원 전용 업무 기록 | no | yes | yes | vite-react | sqlite-prisma | username-password |
 
 For developers, show the recommendation and reason first, then the existing options. Accept any other choice.
 

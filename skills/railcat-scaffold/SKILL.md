@@ -38,6 +38,7 @@ Read `.railcat/config.yaml` → `repo.*`, `frontend.*`, `backend.*`, and `deskto
 | Structure | `four-layer`, `fsd`, `conventional` | `four-layer`, `fsd` |
 | Backend | none, `nestjs`, `axum`, nestjs-fastify, fastapi, django, spring | `nestjs`, `axum` |
 | Local data (frontend-only apps) | none, `sqlite-prisma` | none, `sqlite-prisma` |
+| Login (SQLite apps) | none, `username-password` | none, `username-password` |
 | Database (backend only) | `postgres-prisma` (axum: `postgres-sqlx`), mysql, drizzle, typeorm | `postgres-prisma`, `postgres-sqlx` (axum) |
 | Desktop app | none, `tauri`, `gpui` | `tauri`, `gpui` |
 | Repo layout (when both frontend and backend) | `turborepo`, bun-workspace, nx, separate repos | `turborepo` |
@@ -59,7 +60,7 @@ backend: { stack: nestjs, structure: feature-module, db: postgres-prisma }      
 desktop: null                                                                             # or { stack: tauri } | { stack: gpui }
 ```
 
-Set `frontend.db: sqlite-prisma` for local data; omit `frontend.db` when no data is stored. Never use it with a separate backend or a monorepo.
+Set `frontend.db: sqlite-prisma` for local data; omit `frontend.db` when no data is stored. Never use it with a separate backend or a monorepo. Set `frontend.auth: username-password` for login with SQLite; otherwise omit `frontend.auth`.
 
 If any choice is outside Tier 1, say (in Korean) that it is best-effort, then follow section 7 for it.
 
@@ -70,6 +71,8 @@ bash <this skill dir>/scripts/scaffold-frontend.sh <vite|next> <four-layer|fsd> 
 ```
 
 When `frontend.db` is `sqlite-prisma`, append the fourth argument `sqlite`: `bash <this skill dir>/scripts/scaffold-frontend.sh <vite|next> <four-layer|fsd> . sqlite`. MUST NOT add a database to an app that stores nothing. See [references/sqlite.md](references/sqlite.md).
+
+For `frontend.auth: username-password`, append the fifth argument `login`: `bash <this skill dir>/scripts/scaffold-frontend.sh <vite|next> <four-layer|fsd> . sqlite login`. See [references/login.md](references/login.md). Existing apps cannot add login automatically.
 
 `vite-react` → `vite`. The script:
 1. Runs `bunx shadcn@latest init -t <vite|next> -b radix -p nova` in a temp dir and copies the result in.
@@ -188,6 +191,7 @@ Mocked tests, a passing build, or a process that only starts do not show that th
    - Frontend: the home page in a browser, without console errors.
    - Server: `GET /api/health` → 200 `{"status":"UP"}` with a real database; `DOWN` is a failure. Tier 2: one real request to the generated app.
    - SQLite: POST a memo, stop and restart the server, then GET it and confirm it remains, using the separate verification database in [references/verify.md](references/verify.md).
+   - SQLite with login: sign up, sign out, sign in, restart and confirm the memo remains; confirm a second user cannot see the first user's memo.
    - Desktop: the real window.
    - Rust base alone: it has no app. Record it with `verify.sh skip "실행할 앱 없음"`.
 5. Report, and put the same lines in the PR body:

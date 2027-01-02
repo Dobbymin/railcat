@@ -156,6 +156,8 @@ Write from `references/prd.md`. Sections in this order:
 
 If a requirement cannot be derived from `idea.md`, ask the user (Stage A protocol). MUST NOT invent requirements.
 
+For an app with login, show "아이디와 비밀번호로 가입하고, 비밀번호를 잊으면 되찾을 수 없다" before PRD approval and record it as a requirement in `prd.md`. This also applies at the quick level.
+
 ### Stage B-2 — principles (`docs/PRODUCT.md`, `docs/SECURITY.md`)
 
 Runs right after the PRD is approved, as part of the same command. Also run it when an approved PRD exists but either file is missing. Never at the quick level.

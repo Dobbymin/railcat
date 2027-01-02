@@ -35,6 +35,18 @@ describe("scaffold scripts and existing files", () => {
     }
   });
 
+  it("rejects invalid login options before creating the target", () => {
+    for (const [db, login] of [["sqlite", "bad"], ["", "login"]]) {
+      const dir = path.join(tmp, `auth-${db}-${login}`)
+      const res = spawnSync("bash", [path.join(DIR, "scaffold-frontend.sh"), "vite", "four-layer", dir, db, login], {
+        encoding: "utf8", env: { ...process.env, RAILCAT_MONOREPO: "" },
+      })
+      assert.notEqual(res.status, 0)
+      assert.match(res.stderr, /login|sqlite/i)
+      assert.equal(fs.existsSync(dir), false)
+    }
+  });
+
   it("protects database.md in SQLite mode", () => {
     for (const symlink of [false, true]) {
       const dir = tree("sqlite-" + symlink, { "docs/conventions/database.md": "mine" })

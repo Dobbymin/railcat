@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# Usage: scaffold-frontend.sh <vite|next> <four-layer|fsd> <target-dir> [sqlite]
+# Usage: scaffold-frontend.sh <vite|next> <four-layer|fsd> <target-dir> [sqlite [login]]
 # RAILCAT_MONOREPO=1: app only (no lockfile, lefthook, .nvmrc); the monorepo root owns those.
 # Tier 1 frontend: official CLI (shadcn init → Vite/Next + Tailwind v4 + shadcn/ui) + railcat overlay.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
-stack=$1 structure=$2 target=$3 db=${4:-}
+stack=$1 structure=$2 target=$3 db=${4:-} login=${5:-}
 mono=${RAILCAT_MONOREPO:-}
 case $db in ""|sqlite) ;; *) echo "database must be empty or sqlite" >&2; exit 1;; esac
+case $login in ""|login) ;; *) echo "fifth argument must be empty or login" >&2; exit 1;; esac
+if [ -n "$login" ] && [ "$db" != sqlite ]; then
+  echo "login requires sqlite" >&2
+  exit 1
+fi
 if [ -n "$db" ] && [ -n "$mono" ]; then
   echo "sqlite cannot be used with RAILCAT_MONOREPO" >&2
   exit 1
@@ -64,6 +69,12 @@ if [ -n "$db" ]; then
   cp -R "$T/sqlite/$stack/." .
   cat "$T/sqlite/agents/AGENTS.sqlite.md" >> AGENTS.md
 fi
+if [ -n "$login" ]; then
+  cp -R "$T/login/common/." .
+  cp -R "$T/login/$stack/." .
+  if [ -d "$T/login/screens" ]; then cp -R "$T/login/screens/." "src/$layer2/"; fi
+  if [ -f "$T/login/agents/AGENTS.login.md" ]; then cat "$T/login/agents/AGENTS.login.md" >> AGENTS.md; fi
+fi
 for f in "${conventions[@]}"; do sed "s/YYYY-MM-DD/$(date +%F)/" "$f" > "docs/conventions/$(basename "$f")"; done
 
 # 4. dependencies and scripts
@@ -113,6 +124,18 @@ if [ -n "$db" ]; then
     scripts.dev="prisma migrate deploy && $dev" scripts.start="prisma migrate deploy && $start"
   printf '.output/\nserver/db/generated/\ndata/*\n!data/.gitkeep\n' >> .gitignore
   printf '\n.output/\nserver/db/generated/\ndata/\n' >> .prettierignore
+fi
+
+if [ -n "$login" ]; then
+  bun add better-auth@~1.7.32
+  bunx shadcn@latest add input field -y
+  (umask 077; touch .env.local)
+  chmod 600 .env.local
+  if ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?BETTER_AUTH_SECRET[[:space:]]*=' .env.local; then
+    secret=$(openssl rand -hex 32)
+    printf '\nBETTER_AUTH_SECRET=%s\n' "$secret" >> .env.local
+  fi
+  printf '\n# openssl rand -hex 32\nBETTER_AUTH_SECRET=\n' >> .env.example
 fi
 
 [ -z "$mono" ] && bun install
